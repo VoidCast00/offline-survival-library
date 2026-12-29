@@ -24,6 +24,29 @@
     li.className = 'themes';
     li.appendChild(b);
     if (nav) nav.appendChild(li);
+    // the answer of the AI: fetch the changing part again until it is finished
+    (function again(wait) {
+      var box = document.getElementById('job');
+      if (!box || box.hasAttribute('data-over')) return;
+      setTimeout(function () {
+        var x = new XMLHttpRequest();
+        x.open('GET', location.pathname + '?part=1');
+        x.timeout = 15000;
+        x.onload = function () {
+          if (x.status !== 200) { location.reload(); return; }
+          box.outerHTML = x.responseText;                 // made and escaped by our own server
+          if (document.querySelector('#job[data-over]')) {
+            var s = document.querySelector('.stop'), a = document.querySelector('.again'), b = document.querySelector('.again [name=before]');
+            if (s) s.hidden = true;
+            if (a) a.hidden = false;
+            if (b) b.value = document.querySelector('.answer') ? location.pathname.split('/')[2] : '';
+          }
+          again(1200);
+        };
+        x.onerror = x.ontimeout = function () { again(4000); };
+        x.send();
+      }, wait);
+    })(700);
     list = document.querySelectorAll('[data-print]');
     for (i = 0; i < list.length; i++) {
       list[i].hidden = false;

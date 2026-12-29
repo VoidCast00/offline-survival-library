@@ -4,15 +4,16 @@
 #   start-ai.sh             normal start
 #   start-ai.sh --yes       no countdown      --dry-run  only show the decision
 #   start-ai.sh --no-ai     emergency pages   --model FILE.gguf  use this model
+#   start-ai.sh --share     other devices in your network may use the AI, for example the library website on a server
 # start-ai.bat is the same program for Windows. Change both together.
 # shellcheck disable=SC2155,SC2015,SC2086
 VER=1
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
-DRY=0 YES=0 NOAI=0 USERMODEL=''
+DRY=0 YES=0 NOAI=0 USERMODEL='' LISTEN=127.0.0.1
 while [ $# -gt 0 ]; do case $1 in
-  --dry-run) DRY=1;; --yes|-y) YES=1;; --no-ai) NOAI=1;; --model) USERMODEL=$2; shift;;
+  --dry-run) DRY=1;; --yes|-y) YES=1;; --no-ai) NOAI=1;; --share) LISTEN=0.0.0.0;; --model) USERMODEL=$2; shift;;
   --version) echo "$VER"; exit 0;;
-  *) sed -n '2,7p' "${BASH_SOURCE[0]}" | cut -c3-; exit 0;; esac; shift; done
+  *) sed -n '2,8p' "${BASH_SOURCE[0]}" | cut -c3-; exit 0;; esac; shift; done
 
 say(){ printf '%s\n' "$*"; }
 gb(){ local t=$(( ($1*10+512)/1024 )); printf '%d.%d GB' $((t/10)) $((t%10)); }
@@ -226,7 +227,7 @@ start_kobold(){ # plan : 0 when the AI really answers
   PORT=$(free_port "$PORT0") || return 1
   if [ -n "$PY" ] && [ -f "$(dirname "$ASK")/mcp_server.py" ]; then printf '{"mcpServers": {"library": {"command": "%s", "args": ["%s"]}}}' "$(json_str "$PY")" "$(json_str "$(dirname "$ASK")/mcp_server.py")" > "$WORK/mcp.json"; mcp=(--mcpfile "$WORK/mcp.json"); fi
   say ''; say "Starting: $(describe "$p")$([ -n "$extra" ] && echo ', safest settings')"; say "Loading $(gb $((M_MB[i]-M_DISK[i]))) from disk. From a USB or slow disk this can take 10 minutes or more. Ctrl+C cancels."
-  start "$WORK/koboldcpp.log" "$BIN" --model "${M_PATH[$i]}" --host 127.0.0.1 --port "$PORT" "${ARGS[@]}" "${mcp[@]}"; KPID=$LASTPID; T0=$SECONDS
+  start "$WORK/koboldcpp.log" "$BIN" --model "${M_PATH[$i]}" --host "$LISTEN" --port "$PORT" "${ARGS[@]}" "${mcp[@]}"; KPID=$LASTPID; T0=$SECONDS
   while kill -0 "$KPID" 2>/dev/null && [ $n -lt 900 ]; do sleep 2; n=$((n+1)); tick $KPID
     r=$(http 4 "127.0.0.1:$PORT" /api/extra/version | tr -d '\0'); case $r in *KoboldCpp*'"llm": true'*|*KoboldCpp*'"llm":true'*)
       # one tiny answer proves that the model and the graphics driver work

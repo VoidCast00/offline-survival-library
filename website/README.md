@@ -53,3 +53,15 @@ The builder copies these to `5-software/website/` in the library:
 `reader.py` shows pages from the Kiwix archives (Wikipedia, iFixit, Q&A sites and others) in the style of this site, at `/a/ARCHIVE/PAGE`.
 It keeps text, pictures, tables, formulas and repair steps. It drops scripts, styles, menus, forms and links to the internet.
 Maps, and pages with something missing, can be opened in the archive server itself.
+
+## Questions to the AI
+
+"Ask the AI" sends questions to KoboldCpp. It may run on this computer or on another one in your home network. The website searches the library, gives the pages it found to the AI, checks the quotes in the answer and links the sources.
+
+For an AI on another computer:
+
+1. Add its address to `.index/country.json`: `"ai": ["http://ADDRESS-OF-THAT-PC:5001"]`, then restart the website.
+2. Start the AI there with `bash start-ai.sh --share`.
+3. If that computer has a firewall, let only the server in. With ufw: `sudo ufw allow from ADDRESS-OF-THE-SERVER to any port 5001 proto tcp`.
+
+Everyone who can open the website can then ask. KoboldCpp has no password here, so never open its port to the internet.

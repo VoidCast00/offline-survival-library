@@ -64,23 +64,32 @@ def complete(messages, level, max_tokens, **kw):
     if not d.get('choices'): raise AIError(f'Unexpected reply: {str(d)[:200]}')
     return d['choices'][0]['message'], d['choices'][0].get('finish_reason')
 
-def stream(messages, level, show):
-    """Stream the final answer; returns (answer, finish_reason)."""
-    ans, why, thinking = '', None, False
-    with post({'messages': messages, 'temperature': 0.3, 'max_tokens': OUT[level], 'stream': True, **think_args(level)}) as r:
+def events(messages, level, **kw):
+    """The final answer piece by piece: ('think' | 'text' | 'end', text)."""
+    why = None
+    with post({'messages': messages, 'temperature': 0.3, 'max_tokens': OUT[level], 'stream': True, **think_args(level), **kw}) as r:
         for line in r:
             line = line.decode('utf8', 'replace').strip()
             if not line.startswith('data:') or line == 'data: [DONE]': continue
             try: ch = json.loads(line[5:])['choices'][0]
             except (ValueError, KeyError, IndexError): continue
             why = ch.get('finish_reason') or why; d = ch.get('delta') or {}
-            if d.get('reasoning_content'):
-                if show: print(dim(d['reasoning_content']), end='', flush=True)
-                elif not thinking: print(dim('(thinking...)'), flush=True)
-                thinking = True
-            if d.get('content'):
-                if thinking and not ans: print('\n' if show else '')
-                ans += d['content']; print(d['content'], end='', flush=True)
+            if d.get('reasoning_content'): yield 'think', d['reasoning_content']
+            if d.get('content'): yield 'text', d['content']
+    yield 'end', why
+
+def stream(messages, level, show):
+    """Print the final answer while it is written; returns (answer, finish_reason)."""
+    ans, why, thinking = '', None, False
+    for kind, t in events(messages, level):
+        if kind == 'end': why = t
+        elif kind == 'think':
+            if show: print(dim(t), end='', flush=True)
+            elif not thinking: print(dim('(thinking...)'), flush=True)
+            thinking = True
+        else:
+            if thinking and not ans: print('\n' if show else '')
+            ans += t; print(t, end='', flush=True)
     print(); return ans.strip(), why
 
 class Finder:
@@ -192,24 +201,32 @@ def check(ans, sources, question=''):
     if miss: probs.append('Numbers not found in the sources: ' + ', '.join(miss[:8]))
     return probs
 
-def ask(q, history, opt):
-    """Answer one question. Returns a dict used by the tests."""
-    t0 = time.time(); f = Finder(opt.steps); used = opt.mode
-    print(dim('Looking in the library...'))
-    if opt.mode in ('auto', 'tools'):
+def gather(f, q, history, mode='auto'):
+    """Fill the finder with sources. Returns the way that worked."""
+    used = mode
+    if mode in ('auto', 'tools'):
         ok = f.tools(q, history, 'low'); used = 'tools'
-        if not ok and opt.mode == 'auto': print(dim('  (switching to JSON mode)')); used = 'json'; ok = f.json(q, history)
-    elif opt.mode == 'json': ok = f.json(q, history)
-    else: ok = False
+        if not ok and mode == 'auto': print(dim('  (switching to JSON mode)')); used = 'json'; f.json(q, history)
+    elif mode == 'json': f.json(q, history)
     if not f.sources: used = 'plain'; f.plain(q)
-    t1 = time.time(); src, size = [], 0
+    return used
+
+def prompt(f, q, history):
+    """(sources that fit, messages for the final answer)"""
+    src, size = [], 0
     for s in f.sources[:MAX_SOURCES]:
         if not src and len(s['text']) > SRC_CHARS + 7000: s = {**s, 'text': s['text'][:SRC_CHARS]}
         if size + len(s['text']) > SRC_CHARS + min(7000, SRC_CHARS // 4 if src else 7000): break
         src.append(s); size += len(s['text'])
     body = '\n\n'.join(f'[{i}] {s["title"]} ({s["where"]})\n{for_ai(s)}' for i, s in enumerate(src, 1)) or '(nothing was found)'
     prev = ''.join(f'Earlier question: {a}\nEarlier answer: {b[:700]}\n\n' for a, b in history[-1:])
-    msgs = [{'role': 'system', 'content': ANSWER}, {'role': 'user', 'content': f'SOURCES\n{body}\n\n{prev}QUESTION: {q}'}]
+    return src, [{'role': 'system', 'content': ANSWER}, {'role': 'user', 'content': f'SOURCES\n{body}\n\n{prev}QUESTION: {q}'}]
+
+def ask(q, history, opt):
+    """Answer one question. Returns a dict used by the tests."""
+    t0 = time.time(); f = Finder(opt.steps)
+    print(dim('Looking in the library...'))
+    used = gather(f, q, history, opt.mode); t1 = time.time(); src, msgs = prompt(f, q, history)
     lvl = opt.think; print(dim(f'Answering from {len(src)} source(s), thinking: {lvl}\n')); ans, why = stream(msgs, lvl, not opt.hide)
     while not ans and lvl != 'off':
         lvl = LEVELS[LEVELS.index(lvl)-1]; print(dim(f'(thinking used up the space; retrying with {lvl})')); ans, why = stream(msgs, lvl, not opt.hide)

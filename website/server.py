@@ -3,7 +3,7 @@
 
     python3 server.py --library PATH --port 8092 [--open]
 
-It only reads. It never writes to the library and accepts only GET and HEAD.
+It only reads. It never writes to the library. It accepts GET and HEAD, and POST only for questions to the AI.
 """
 import argparse
 import html
@@ -11,6 +11,7 @@ import http.server
 import json
 import os
 import re
+import secrets
 import signal
 import socket
 import socketserver
@@ -29,6 +30,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:            # needed by the embeddable Python on Windows
     sys.path.insert(0, str(HERE))
 from fieldmd import E, Markdown, split_sections  # noqa: E402
+import askai  # noqa: E402
 import reader  # noqa: E402
 
 CHUNK = 64 * 1024
@@ -103,7 +105,7 @@ SAVE = {'.epub': 'application/epub+zip', '.apk': 'application/vnd.android.packag
 KIND = {'.pdf': 'PDF', '.epub': 'EPUB book', '.html': 'Saved web page', '.htm': 'Saved web page', '.txt': 'Text', '.md': 'Page', '.zim': 'ZIM archive',
         '.apk': 'Android app', '.iso': 'Disk image', '.exe': 'Windows program', '.zip': 'ZIP file', '.gz': 'Archive file', '.appimage': 'Linux program'}
 READABLE = ('.pdf', '.epub', '.html', '.htm', '.txt', '.md')
-CSP = "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+CSP = "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 LOOPBACK = ('localhost', '127.0.0.1', '::1')
 
 
@@ -144,7 +146,7 @@ class Library:
         self.root = Path(root).resolve()
         self.db_path = self.root / '.index' / 'pages.db'
         self.files, self.dirs, self.warnings = {}, {}, {}
-        self.country, self.numbers, self.servers = '', [], []
+        self.country, self.numbers, self.servers, self.ais = '', [], [], []
         self.db_slots = threading.Semaphore(3)
         self.load()
 
@@ -158,6 +160,7 @@ class Library:
             c = json.loads((self.root / '.index' / 'country.json').read_text(encoding='utf-8'))
             self.country, self.numbers = str(c['name']), [(str(n), str(t)) for n, t in c['numbers']][:4]
             self.servers = [x for x in c.get('kiwix', []) if re.fullmatch(r'https?://[A-Za-z0-9._:-]+', x)]     # optional: archive servers to try
+            self.ais = [x for x in c.get('ai', []) if re.fullmatch(r'https?://[A-Za-z0-9._:-]+', x)]              # optional: computers where the AI may run
         except (OSError, ValueError, KeyError, TypeError):
             pass
         todo, seen = [d for d in ('2-survival', '3-knowledge', '4-global', '5-software')], set()
@@ -558,8 +561,9 @@ class Kiwix:
 
 # ---------------------------------------------------------------- the pages
 class Site:
-    def __init__(self, library, kiwix, public=False, ai='http://127.0.0.1:5001'):
-        self.lib, self.kiwix, self.public, self.ai = library, kiwix, public, ai.rstrip('/')
+    def __init__(self, library, kiwix, public=False, ai=None, desk=None):
+        self.lib, self.kiwix, self.public, self.ai = library, kiwix, public, ai
+        self.desk = desk or askai.Desk(library.root, [ai] if ai else ['http://127.0.0.1:5001', *library.ais], kiwix)
 
     # ---- frame
     def there(self, u):
@@ -1100,32 +1104,82 @@ class Site:
 <p>To open an archive without the server: install a {reader}, then open the <code>.zim</code> file with it. The file names are in the list below.</p></div>'''
 
     # ---- AI and help
-    def ai_page(self):
-        steps = '''<h2>How to start it</h2><ol>
-<li>Use a PC with the library disk connected. Close games and other heavy programs.</li>
-<li>Open the top folder of the library.</li>
-<li>Windows: double-click <code>start-ai.bat</code>. Linux: open a terminal there and run <code>bash start-ai.sh</code>.</li>
-<li>Wait. Loading can take several minutes.</li></ol>'''
+    AI_CAUTION = '''<div class="caution"><p><b>The AI can be confidently wrong.</b> In an emergency use <a href="/">the emergency pages</a>.</p>
+<p>Never act on an AI answer alone for medicine, doses, bleach, water, wild plants, mushrooms, wounds, gas, electricity or canning.</p></div>'''
+
+    def ask_form(self, text='', before='', label='Your question'):
+        return f'''<form class="ask" action="/ai" method="post"><label for="question">{label}</label>
+<textarea id="question" name="question" rows="3" maxlength="{askai.MAX_QUESTION}" required>{E(text)}</textarea>
+<fieldset class="topics"><legend>Answer</legend><label><input type="radio" name="level" value="low" checked> Normal</label><label><input type="radio" name="level" value="high"> Think longer (slow)</label></fieldset>
+<input type="hidden" name="token" value="{self.desk.token}"><input type="hidden" name="before" value="{E(before)}">
+<button type="submit">Ask</button></form>'''
+
+    def ai_page(self, problem='', text=''):
+        ready, on = self.desk.ready(), self.desk.ai()
         missing = [f for f in ('start-ai.sh', 'start-ai.bat') if not self.lib.has(f)]
+        steps = '''<ol>
+<li>Use the PC with the AI. Close games and other heavy programs.</li>
+<li>Open the top folder of the library.</li>
+{how}</li>
+<li>Wait. Loading can take several minutes. Then reload this page.</li></ol>'''.replace('{how}', '<li>Open a terminal there and run <code>bash start-ai.sh --share</code>. The Windows starter cannot share the AI yet.' if self.public else
+                                 '<li>Windows: double-click <code>start-ai.bat</code>. Linux: open a terminal there and run <code>bash start-ai.sh</code>.')
         if missing:
             steps += f'<p class="note">Not on this copy of the library: {" and ".join(f"<code>{f}</code>" for f in missing)}.</p>'
-        if self.public:
-            state = '<p class="note"><b>The AI does not run on this server.</b> It runs on a PC with enough memory. This page cannot see if it is running.</p>'
+        note = f'<p class="note" role="alert"><b>{E(problem)}</b></p>' if problem else ''
+        if on and ready:
+            state = f'''<p class="meta">The AI is on. It looks in the library first and shows its sources. An answer takes a few minutes. You can leave this page and come back.</p>{note}{self.ask_form(text)}
+<p class="meta">One question is answered at a time. Questions are not saved on the disk. They are forgotten after an hour.</p>'''
         else:
-            def probe():
-                with NO_PROXY.open(self.ai + '/api/extra/version', timeout=1.2) as r:
-                    return b'KoboldCpp' in r.read(2000)
-            ok = in_time(probe, 1.4)
-            state = '<p class="note good" role="status"><b>KoboldCpp is running on this PC.</b></p>' if ok else '<p class="note" role="status"><b>KoboldCpp does not answer on this PC.</b> It may be off, or still loading. Reload this page to check again.</p>'
-        guide = ' Read <a href="/read/AI-GUIDE.md">the AI guide</a> for the details.' if self.lib.has('AI-GUIDE.md') else ''
-        body = f'''<h1>Ask the AI</h1>
-{state}
-<div class="caution"><p><b>The AI can be confidently wrong.</b> In an emergency use <a href="/">the emergency pages</a>.</p>
-<p>Never act on an AI answer alone for medicine, doses, bleach, water, wild plants, mushrooms, wounds, gas, electricity or canning.</p></div>
-{steps}
-<h2>How to ask</h2>
-<p>There is no chat on this site. The first choice in the start-ai menu checks quotes and numbers against the sources. A chat page does not.{guide}</p>'''
-        return self.frame('Ask the AI', body, '/ai')
+            why = 'Asking needs the folder <code>5-software/ai/tools</code>, which is not in this copy of the library.' if not ready else 'It runs on a PC, not on this website. That PC must be on, with the AI started.'
+            state = f'''{note}<div class="note" role="status"><p><b>{"The AI is off." if ready else "Asking is not possible here."}</b> {why}</p></div>
+<h2>Search without the AI</h2>{self.search_form(text)}<h2>How to start the AI</h2>{steps}'''
+        guide = '<p><a href="/read/AI-GUIDE.md">More about the AI</a></p>' if self.lib.has('AI-GUIDE.md') else ''
+        return self.frame('Ask the AI', f'<h1>Ask the AI</h1>{state}{self.AI_CAUTION}{guide}', '/ai')
+
+    def source_link(self, where):
+        p = askai.place(where)
+        if p and p[0] == 'archive':
+            return f'/a/{q(p[1])}/{q(p[2])}', self.book_title(p[1])
+        if p and self.lib.has(p[1]):
+            page = f'page {p[2]}' if p[2] else ''
+            return (self.href(p[1]) if p[1].endswith('.md') else self.at_page(p[1], p[2] or 1) or self.href(p[1])), page
+        return None, where
+
+    def ai_part(self, job):
+        """The part of the answer page that changes while the AI works."""
+        d, st = self.desk, job.state
+        n = d.place(job) if st == 'waiting' else 0
+        now = {'waiting': f'Waiting. {n} question{"" if n == 1 else "s"} before yours.', 'looking': 'Looking in the library...', 'thinking': 'Reading the sources and thinking...', 'writing': 'Writing...',
+               'stopped': 'Stopped.', 'error': job.error, 'done': ''}[st]
+        out = [f'<div id="job"{" data-over" if job.over else ""}>']
+        if now:
+            secs = int(time.monotonic() - (job.started or job.made))
+            out.append(f'<p class="note{"" if job.over else " busy"}"><b>{E(now)}</b>{"" if job.over else f" {secs // 60}:{secs % 60:02d}"}</p>')
+        if job.steps and not job.answer:
+            out.append('<ul class="did">' + ''.join(f'<li>{E(x[:160])}</li>' for x in job.steps[-8:]) + '</ul>')
+        if job.answer:
+            out.append(f'<div class="answer art">{askai.show(job.answer, len(job.sources))}</div>')
+        if job.over and job.problems:
+            out.append('<div class="caution"><p><b>Check these before you rely on them</b></p><ul>' + ''.join(f'<li>{E(x)}</li>' for x in job.problems) + '</ul></div>')
+        if job.sources and job.answer:
+            li = []
+            for i, (title, where) in enumerate(job.sources, 1):
+                u, more = self.source_link(where)
+                title = re.sub(r' \[[\w.-]+\]$', '', title)
+                p = askai.place(where)
+                if p and p[0] == 'doc' and self.lib.has(p[1]):
+                    title = self.lib.title(p[1])
+                li.append(f'<li id="source-{i}"><b>[{i}]</b> ' + (f'<a href="{E(u)}">{E(title)}</a>' if u else E(title)) + (f' <span class="meta">{E(more)}</span>' if more else '') + '</li>')
+            out.append(f'<h2>Sources</h2><ul class="from" role="list">{"".join(li)}</ul>')
+        return ''.join(out) + '</div>'
+
+    def ai_job(self, job):
+        stop = '' if job.over else f'''<noscript><meta http-equiv="refresh" content="4"></noscript>
+<form class="stop" action="/ai/{job.id}/stop" method="post"><input type="hidden" name="token" value="{self.desk.token}"><button class="btn two" type="submit">Stop</button></form>'''
+        again = f'<div class="again"{"" if job.over else " hidden"}><h2>Ask more</h2>{self.ask_form("", job.id if job.answer else "", "Next question")}<p><a href="/ai">Start a new topic</a></p></div>'
+        return self.frame('Answer', f'''<nav class="crumbs" aria-label="Where you are"><ol role="list"><li><a href="/ai">Ask the AI</a></li></ol></nav>
+<h1 class="question">{E(job.question)}</h1>
+{self.ai_part(job)}{stop}{self.AI_CAUTION}{again}''', '/ai')
 
     def help(self):
         links = ''.join(f'<li><a href="/read/{f}">{t}</a></li>' for f, t in (('START-HERE.md', 'START HERE: the full guide and file list'), ('AI-GUIDE.md', 'Guide for the AI')) if self.lib.has(f))
@@ -1271,7 +1325,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             args = {k: v[0] for k, v in urllib.parse.parse_qs(query, max_num_fields=20).items()}
         except ValueError:
             return self.send_error(400, 'Bad address')
-        site = Site(self.site.lib, self.site.kiwix, self.site.public, self.site.ai)
+        site = Site(self.site.lib, self.site.kiwix, self.site.public, self.site.ai, self.site.desk)
         site.pub = self.archive_link(host)
         site.phone = bool(re.search(r'Android|iPhone|iPad|Mobile', self.headers.get('User-Agent', '')))
         try:
@@ -1285,6 +1339,41 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.html(site.error(500, 'Something went wrong', 'This page could not be shown. The disk may have a problem. Try another page.'), 500)
 
     do_HEAD = do_GET
+
+    def do_POST(self):
+        """Only for the AI: a new question, or stop."""
+        m = re.fullmatch(r'/ai(?:/([\w-]{10,40})/stop)?', self.path)
+        if not m:
+            return self.send_error(501, 'Not supported')
+        if not self.host_name():
+            return self.send_error(421, 'This host name is not allowed here')
+        size = self.headers.get('Content-Length', '')
+        if not re.fullmatch(r'\d{1,5}', size) or int(size) > 20000 or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
+            return self.send_error(400, 'Bad form')
+        data = self.rfile.read(int(size))
+        self.server.waiting.pop(self.connection, None)
+        try:
+            form = {k: v[0] for k, v in urllib.parse.parse_qs(data.decode('utf-8'), max_num_fields=10).items()}
+        except ValueError:
+            return self.send_error(400, 'Bad form')
+        site = self.site
+        ok = secrets.compare_digest(form.get('token', '').encode(), site.desk.token.encode())
+        if m[1]:
+            job = site.desk.jobs.get(m[1])
+            if job and ok:
+                site.desk.cancel(job)
+            to = f'/ai/{m[1]}'
+        else:
+            text = form.get('question', '')
+            if not ok:
+                return self.html(site.ai_page('The page was too old. Please send the question again.', text), 403)
+            if not site.desk.ready() or not site.desk.ai(fresh=True):
+                return self.html(site.ai_page('The AI does not answer.', text), 503)
+            job = site.desk.add(text, form.get('level', ''), self.client_address[0], form.get('before', ''))
+            if isinstance(job, str):
+                return self.html(site.ai_page(job, text), 429 if text.strip() else 400)
+            to = f'/ai/{job.id}'
+        self.start(303, 'text/plain', 0, {'Location': to})
 
     def archive_link(self, host):
         k = self.site.kiwix
@@ -1311,6 +1400,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.html(site.read(rest, int(page) if page else None))
         if head == 'file':
             return self.library_file(rest, 'save' in args)
+        if head == 'ai' and rest:
+            job = site.desk.jobs.get(rest)
+            if not job:
+                return self.html(site.error(404, 'This answer is gone', 'Answers are only kept for an hour. Ask again.'), 404)
+            return self.html(site.ai_part(job) if 'part' in args else site.ai_job(job))
         if head == 'a':
             return self.archive_page(site, rest)
         if head == 'static':
@@ -1464,7 +1558,7 @@ def options(argv=None):
     a.add_argument('--allow-host', action='append', default=[], metavar='NAME', help='host name or address that visitors may use; repeat for more')
     a.add_argument('--kiwix', type=address, metavar='URL', help='archive server used for searches, for example http://127.0.0.1:8090')
     a.add_argument('--kiwix-link', type=address, metavar='URL', help='archive server address put in links (default with --host: the name the visitor used, port 8090)')
-    a.add_argument('--ai-url', type=address, default='http://127.0.0.1:5001', metavar='URL', help='where KoboldCpp runs on this PC')
+    a.add_argument('--ai-url', type=address, metavar='URL', help='where KoboldCpp runs (default: this computer, then the "ai" list in .index/country.json)')
     a.add_argument('--max-requests', type=int, default=32, help='requests answered at the same time (default 32)')
     a.add_argument('--quiet', action='store_true', help='no line per request')
     a.add_argument('--open', action='store_true', help='open the site in the browser (not with a public --host)')

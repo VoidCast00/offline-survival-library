@@ -18,6 +18,7 @@ import threading
 import time
 import unittest
 import urllib.parse
+from html import unescape as html_unescape
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -41,7 +42,7 @@ def free_port():
 class Site:
     def __init__(self, *args, library=LIB, port=None, kiwix=DEAD):
         port = port or free_port()
-        cmd = [sys.executable, '-I', str(SERVER), '--library', str(library), '--port', str(port), '--ai-url', DEAD, *args]
+        cmd = [sys.executable, '-I', str(SERVER), '--library', str(library), '--port', str(port), *([] if '--ai-url' in args else ['--ai-url', DEAD]), *args]
         if kiwix:
             cmd += ['--kiwix', kiwix]
         self.p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -54,6 +55,15 @@ class Site:
         self.port = int(re.search(r'is at http://.*:(\d+)/', self.first)[1])
         self.log = []
         threading.Thread(target=lambda: self.log.extend(self.p.stderr), daemon=True).start()
+
+    def post(self, path, headers=(), **form):
+        c = http.client.HTTPConnection('127.0.0.1', self.port, timeout=20)
+        try:
+            c.request('POST', path, urllib.parse.urlencode(form), {'Content-Type': 'application/x-www-form-urlencoded', **dict(headers)})
+            r = c.getresponse()
+            return r.status, r.headers, r.read().decode('utf-8', 'replace')
+        finally:
+            c.close()
 
     def get(self, path, method='GET', host=None, headers=(), timeout=20, raw=False):
         c = http.client.HTTPConnection('127.0.0.1', self.port, timeout=timeout)
@@ -393,7 +403,8 @@ class Main(unittest.TestCase):
             self.assertEqual(code, 200)
             self.assertLess(time.monotonic() - t, 2, u)
         self.assertIn('The archive server does not answer', self.s.get('/archives')[2])
-        self.assertIn('KoboldCpp does not answer', self.s.get('/ai')[2])
+        self.assertIn('The AI is off', self.s.get('/ai')[2])
+        self.assertNotIn('<textarea', self.s.get('/ai')[2])
 
     def test_big_file_does_not_fill_memory(self):
         big = max((p for p in LIB.glob('5-software/*/*') if p.is_file()), key=lambda p: p.stat().st_size)
@@ -459,7 +470,7 @@ class Starting(unittest.TestCase):
             for h in ('evil.example', '192.168.1.10', 'x.library.test'):
                 self.assertEqual(x.get('/', host=h)[0], 421, h)
             page = x.get('/ai', host='library.test')[2]
-            self.assertIn('does not run on this server', page)
+            self.assertIn('It runs on a PC, not on this website', page)
             self.assertNotIn(str(LIB), x.get('/help', host='library.test')[2])
             self.assertEqual(x.get('/', 'POST', host='library.test')[0], 501)
             self.assertEqual(x.get('/file/.index/pages.db', host='library.test')[0], 404)
@@ -644,6 +655,124 @@ class Archive(unittest.TestCase):
                 self.assertLess(time.monotonic() - t, 2.5, u)
         finally:
             x.stop()
+
+
+class AskAI(unittest.TestCase):
+    """A pretend KoboldCpp. The real AI is never asked."""
+    DOC = '2-survival/water/treatment/epa-emergency-disinfection-of-drinking-water-2017.pdf'
+    ANSWER = '## Steps\n1. **Boil** it [1].\n2. Wait <script>evil()</script> [x](javascript:evil()) [9]\n   - at least "nine thousand purple monkeys" 9973 minutes\n\nDone [1, 2]'
+
+    def setUp(self):
+        if not (LIB / '5-software/ai/tools/ask.py').is_file() or not (LIB / self.DOC).is_file():
+            self.skipTest('no AI tools in this library')
+        test = self
+        test.seen, test.aborted, test.slow, test.broken = [], [], 0, False
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def out(self, data):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_GET(self):
+                self.out(b'{"result":"KoboldCpp","version":"1"}')
+
+            def do_POST(self):
+                b = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                if self.path.endswith('/abort'):
+                    test.aborted.append(b)
+                    return self.out(b'{}')
+                test.seen.append(b)
+                if test.broken:
+                    return self.send_error(500)
+                if not b['stream']:
+                    call = {'id': 'x', 'type': 'function', 'function': {'name': 'read_document', 'arguments': json.dumps({'path': test.DOC})}}
+                    first = not any(m['role'] == 'tool' for m in b['messages'])
+                    return self.out(json.dumps({'choices': [{'message': {'content': '', 'tool_calls': [call]} if first else {'content': 'DONE'}}]}).encode())
+                self.send_response(200)
+                self.end_headers()
+                bits = [('reasoning_content', 'secret thoughts')] + [('content', test.ANSWER[i:i + 20]) for i in range(0, len(test.ANSWER), 20)]
+                try:
+                    for k, v in bits:
+                        self.wfile.write(f'data: {json.dumps({"choices": [{"delta": {k: v}}]})}\n\n'.encode())
+                        self.wfile.flush()
+                        time.sleep(test.slow)
+                    self.wfile.write(b'data: {"choices": [{"delta": {}, "finish_reason": "stop"}]}\n\ndata: [DONE]\n\n')
+                except OSError:
+                    pass
+
+            def log_message(self, *a):
+                pass
+        self.k = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
+        self.k.daemon_threads = True
+        threading.Thread(target=self.k.serve_forever, daemon=True).start()
+        self.x = Site('--ai-url', f'http://127.0.0.1:{self.k.server_port}')
+        self.token = re.search(r'name="token" value="([^"]+)"', self.x.get('/ai')[2])[1]
+
+    def tearDown(self):
+        self.x.stop()
+        self.k.shutdown()
+        self.k.server_close()
+
+    def ask(self, q='how do I disinfect water', **k):
+        code, h, page = self.x.post('/ai', question=q, token=self.token, **k)
+        return h['Location'] if code == 303 else (code, page)
+
+    def wait(self, u, what='data-over', seconds=15):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            page = self.x.get(u + '?part=1')[2]
+            if what in page:
+                return page
+            time.sleep(.05)
+        self.fail(f'no {what}: {page}')
+
+    def test_answer(self):
+        u = self.ask(level='high')
+        part = self.wait(u)
+        for good in ('<h3>Steps</h3>', '<ol><li><strong>Boil</strong> it [<a href="#source-1">1</a>]', '&lt;script&gt;', 'id="source-1"', 'Quote not found', '9973 minutes', 'do not exist', self.DOC):
+            self.assertIn(good, part)
+        for bad in ('<script', 'href="javascript', 'secret thoughts'):
+            self.assertNotIn(bad, part)
+        self.assertEqual(self.seen[-1]['reasoning_effort'], 'high')
+        self.assertEqual(len({b['genkey'] for b in self.seen}), 1)
+        link = html_unescape(re.search(r'id="source-1"><b>\[1\]</b> <a href="([^"#]+)', part)[1])
+        self.assertEqual(self.x.get(link)[0], 200)
+        self.assertIn('Ask more', self.x.get(u)[2])
+        self.wait(self.ask('and for a child?', before=u.split('/')[2]))
+        self.assertIn('Earlier question: how do I disinfect water', self.seen[-1]['messages'][-1]['content'])
+        self.assertNotIn('disinfect water', ''.join(self.x.log))
+
+    def test_only_our_own_form(self):
+        self.assertEqual(self.x.post('/ai', question='x')[0], 403)
+        self.assertEqual(self.x.post('/ai', question='x', token='wrong')[0], 403)
+        self.assertEqual(self.x.post('/ai', headers={'Host': 'evil.example'}, question='x', token=self.token)[0], 421)
+        self.assertEqual(self.x.post('/ai', headers={'Content-Type': 'text/plain'}, question='x', token=self.token)[0], 400)
+        self.assertEqual(self.x.post('/ai', question='x' * 30000, token=self.token)[0], 400)
+        self.assertEqual(self.x.post('/search', question='x', token=self.token)[0], 501)
+        self.assertEqual(self.ask('  ')[0], 400)
+        self.assertEqual(self.x.get('/ai?question=water')[0], 200)
+        self.assertEqual(self.x.get('/ai/' + 'a' * 22)[0], 404)
+        self.assertEqual(self.seen, [])
+
+    def test_stop_and_one_at_a_time(self):
+        self.slow = .4
+        u = self.ask()
+        self.wait(u, 'Writing')
+        self.assertEqual(self.ask()[0], 429)
+        self.x.post(u + '/stop', token='wrong')
+        self.assertNotIn('data-over', self.x.get(u + '?part=1')[2])
+        self.x.post(u + '/stop', token=self.token)
+        self.assertIn('Stopped', self.wait(u, seconds=4))
+        self.assertEqual(self.aborted[0]['genkey'], self.seen[0]['genkey'])
+        self.slow = 0
+        self.assertIn('class="answer', self.wait(self.ask()))
+
+    def test_ai_goes_away(self):
+        self.broken = True
+        self.assertIn('stopped answering', self.wait(self.ask()))
+        self.broken = False
+        self.assertIn('class="answer', self.wait(self.ask()))
 
 
 class SmallCopy(unittest.TestCase):
