@@ -846,8 +846,10 @@ class Lending(AskAI):
         return ''
 
     def tearDown(self):
-        self.quit()
-        super().tearDown()
+        try:
+            self.quit()
+        finally:
+            super().tearDown()
 
     def call(self, path, body=b'{}', key='', kind='application/json', method='POST', **k):
         c = http.client.HTTPConnection('127.0.0.1', self.port, timeout=30)
