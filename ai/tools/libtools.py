@@ -24,11 +24,17 @@ def root():
         if r and (Path(r)/'INDEX.md').is_file(): return Path(r).resolve()
     raise ToolError('Library folder not found. Set LIBRARY_DIR to the folder that contains 1-emergency.')
 
+def own_servers():
+    """Archive servers the owner wrote into settings.json, for example on a home server."""
+    try: v = json.loads((root()/'settings.json').read_text(encoding='utf-8-sig')).get('kiwix', [])
+    except (OSError, ValueError, AttributeError, ToolError): return []
+    return [str(x).rstrip('/') for x in ([v] if isinstance(v, str) else v if isinstance(v, list) else []) if str(x).startswith(('http://', 'https://'))]
+
 _server = None
 def server():
     global _server
     if _server: return _server
-    for s in SERVERS:
+    for s in [*SERVERS, *own_servers()]:
         if not s: continue
         try:
             urllib.request.urlopen(s + '/catalog/v2/root.xml', timeout=3).read(); _server = s; return s

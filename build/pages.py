@@ -31,7 +31,7 @@ def numbers_page(c):
     o += [f"| Number | For | {c['language']} word |", '|---|---|---|'] if local else ['| Number | For |', '|---|---|']
     o += [f"| **{n['number']}** | {n['for']} |" + (f" {n['local']} |" if local else '') for n in c['numbers']]
     o += ['', c['numbers_from'], '', '## Sirens and alerts', '', '| Sound | Length | Meaning |', '|---|---|---|'] + [f"| {s['sound']} | {s['length']} | {s['meaning']} |" for s in c['sirens']]
-    o += ['', f"{c['siren_note']} {c['sirens_from']}", '', '## Do this first when you hear a warning', ''] + [f'{i}. {s}' for i, s in enumerate(c['steps'], 1)] + ['', c['steps_from'], '']
+    o += ['', f"{c['siren_note']} {c['sirens_from']}", '', '## Do this first when you hear a warning', ''] + [f'{i}. {s}' for i, s in enumerate(c['steps'], 1)] + ['', c['steps_from'], '', 'In an air raid or attack, also see `air-raid-and-shelling.md`.', '']
     o += ['## Do not', '', '- Do not call emergency numbers to ask what a siren means. Call only if you need help.', '- Do not go outside to look.', '', '## What to say on the phone', '', 'Say slowly: **what** happened, **where**, **when**, and **how many** are hurt. [1: p. 84]', '']
     if c['words']: o += [f"## {c['language']} words", '', f"| {c['language']} | English |", '|---|---|'] + [f'| {a} | {b} |' for a, b in c['words']] + ['']
     o += ['## Source files', '', '`[1: p. 5]` means source 1, PDF page 5. Web pages were checked on the date shown, some only through search results. **Numbers and siren rules can change: check them once a year.**', '', f'1. `{UNMAS}`']

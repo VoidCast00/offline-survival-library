@@ -45,6 +45,15 @@ The emergency pages, the books they name and the website always come along, abou
 
 **Want more later, or stopped halfway?** Run it again and choose the same folder. It knows what you chose, keeps what you have, and only fetches what is new.
 
+**A newer version of this project?** This renews the pages, the website and the tools of your library. It downloads no books or archives and deletes nothing:
+
+```
+git pull
+./build.sh --update --out /media/me/usb-disk/library
+```
+
+Your own settings (`settings.json`) and notes (`MY-NOTES.md`, shown in START-HERE) stay as they are.
+
 Maps differ: Slovakia is 0.5 GB, Germany 3.9 GB, the USA 16.6 GB. A map above 5 GB is not ticked by itself, except in `full`. An AI adds 1.6 GB (small) or 4.3 GB (small and medium) and can be ticked with any choice.
 
 Without questions:

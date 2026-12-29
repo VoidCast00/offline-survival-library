@@ -21,7 +21,7 @@ Other computers:
 - **Mac:** open Terminal, type `bash `, drag `start.sh` into the window, press Enter. Not tested on a real Mac.
 - **No program works?** Open `1-emergency` by hand. PDFs open in any browser.
 
-## Blackout
+{{notes}}## Blackout
 
 1. Put the disk with this library into a laptop that works.
 2. Start it as above. It needs no internet and no other computer.
@@ -42,7 +42,8 @@ Other computers:
 - **Print the pages in `1-emergency`.** The website has a page for that. Paper needs no power.
 - Phone maps need their regions downloaded while there is still internet.
 - Check the files every few months. On Linux: `sha256sum --quiet -c CHECKSUMS.sha256` in this folder. No output means all is well.
-- `BUILD-REPORT.md` says what is missing from this copy. To add something, run the builder again, choose this folder and tick more.
+- `BUILD-REPORT.md`, if it is there, says what could not be downloaded. To add something, run the builder again, choose this folder and tick more.
+- **Your own notes** go into a file named `MY-NOTES.md` in this folder: where the second copy is, which disk to take, addresses at home. The builder shows them on this page and never changes that file.
 
 ## Every file
 

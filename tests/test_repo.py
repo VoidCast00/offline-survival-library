@@ -118,6 +118,28 @@ class Repo(unittest.TestCase):
             r = subprocess.run([sys.executable, str(R / 'build/build.py'), '--country', 'CZ', '--size', 'pocket', '--out', d, '--yes'], capture_output=True, text=True)
             self.assertNotEqual(r.returncode, 0); self.assertIn('is for Poland', r.stdout); self.assertIn('Nothing was changed', r.stderr); self.assertEqual(os.listdir(d), ['.build'])
 
+    def test_update_keeps_what_belongs_to_the_owner(self):
+        with tempfile.TemporaryDirectory() as d:
+            lib = Path(d) / 'my library'; run = lambda: subprocess.run([sys.executable, str(R / 'build/build.py'), '--update', '--out', str(lib)], capture_output=True, text=True)
+            r = run(); self.assertNotEqual(r.returncode, 0); self.assertIn('no library', r.stderr); self.assertFalse(lib.exists())
+            book = lib / '2-survival/food/x/mine.txt'; book.parent.mkdir(parents=True); book.write_text('=== page 1 ===\nmy own turnip book\n'); (lib / '1-emergency').mkdir(); (lib / '1-emergency/burns.md').write_text('old'); (lib / '.index').mkdir()
+            (lib / '.index/country.json').write_text('{"code": "SK", "ai": ["http://192.168.1.10:5001"]}'); (lib / 'start-ai.sh').write_text('old'); notes = '# My notes\n\n## The second copy\n\nIn the **red** box.\n'; (lib / 'MY-NOTES.md').write_text(notes)
+            zim = lib / '3-knowledge/repair/ifixit_en_all_2020-01.zim'; ifixit = next(j['path'] for j in self.cat('SK') if 'ifixit' in j['path']); zim = lib / Path(ifixit).parent / 'ifixit_en_all_2020-01.zim'; zim.parent.mkdir(parents=True, exist_ok=True); zim.write_text('z')
+            for _ in range(2):
+                r = run(); self.assertEqual(r.returncode, 0, r.stderr); start = (lib / 'START-HERE.md').read_text()
+                self.assertIn('## Notes for this copy\n\n### The second copy\n\nIn the **red** box.\n\n## Blackout', start); self.assertNotIn('{{', start)
+            self.assertEqual(((lib / 'MY-NOTES.md').read_text(), book.read_text()[-5:], (lib / 'start-ai.sh').read_text(), zim.read_text()), (notes, 'book\n', 'old', 'z')); self.assertIn('Cool', (lib / '1-emergency/burns.md').read_text())
+            self.assertIn('192.168.1.10', (lib / 'settings.json').read_text()); self.assertEqual(build.recall(lib)['parts'], ['repair']); self.assertTrue((lib / '5-software/website/server.py').is_file())
+            sums = (lib / 'CHECKSUMS.sha256').read_text(); self.assertNotIn('MY-NOTES', sums); self.assertNotIn('settings.json', sums); self.assertIn('  START-HERE.md\n', sums); self.assertFalse(list(lib.rglob('*.pdf')))
+        for k, c in C.items(): self.assertIn('`air-raid-and-shelling.md`', pages.numbers_page(c), k)
+
+    def test_ai_tools_read_the_owners_settings(self):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, 'INDEX.md').write_text('# x'); code = 'import sys; sys.path[:0] = sys.argv[1:]; import libtools; print(libtools.own_servers())'; t = R / 'ai/tools'
+            for text, want in (('{"kiwix": ["http://192.168.1.10:8090/"]}', "['http://192.168.1.10:8090']"), ('{"kiwix": "http://a:1"}', "['http://a:1']"), ('{"kiwix": 5}', '[]'), ('{"kiwix": ["file:///etc"]}', '[]'), ('[1]', '[]'), ('{broken', '[]'), (None, '[]')):
+                f = Path(d, 'settings.json'); f.unlink(missing_ok=True); text and f.write_text(text)
+                r = subprocess.run([sys.executable, '-B', '-c', code, str(t), str(t / 'vendor')], capture_output=True, text=True, env=os.environ | {'LIBRARY_DIR': d}); self.assertEqual(r.stdout.strip(), want, (text, r.stderr))
+
     def test_nothing_private(self):
         """No home folders, e-mail addresses, private network addresses or machine names."""
         bad = re.compile(r'/home/(?!me\b)\w+|/mnt/\w+|[\w.+-]+@(?:gmail|outlook|proton|yahoo)[\w.]*|\b192\.168\.(?!1\.10\b)\d+\.\d+|\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.(?!0\.9\b)\d+\.\d+|\w+\.ts\.net', re.I)

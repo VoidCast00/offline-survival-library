@@ -43,8 +43,8 @@ def named():
     return {x for p in (REPO / 'content/emergency').glob('*.md') for x in re.findall(r'`(2-survival/[^`]+\.\w+)`', p.read_text(encoding='utf-8'))} | {pages.UNMAS}
 
 
-def catalogue(c, countries, extra=()):
-    """Everything that can be fetched for this country, as dicts with part, kind, path, bytes, urls. Part '' always comes along."""
+def catalogue(c, countries, extra=(), online=True):
+    """Everything that can be fetched for this country, as dicts with part, kind, path, bytes, urls. Part '' always comes along. online=False: do not ask for the sizes of maps."""
     out, always, title = [], named(), {a[0]: a[1] for a in table('descriptions.tsv')}
     for path, b, sha, urls in table('documents.tsv'): out.append({'part': '' if path in always else 'book-' + path.split('/')[1], 'kind': 'doc', 'path': path, 'name': title[path], 'bytes': int(b), 'sha': sha, 'urls': urls.split()})
     for d in c['documents']: out.append({'part': '', 'kind': 'doc', 'path': f"4-global/{pages.slug(c)}/{d['path']}", 'bytes': 5_000_000, 'sha': '-', 'urls': [d['url']]})
@@ -54,7 +54,7 @@ def catalogue(c, countries, extra=()):
     for part, codes in (('extra', extra), ('neighbours', c['neighbours'])):
         for x in codes:
             for m in countries[x]['maps']: maps.setdefault(m, part)
-    with ThreadPoolExecutor(8) as ex: sizes = dict(zip(maps, ex.map(map_size, maps)))
+    with ThreadPoolExecutor(8) as ex: sizes = dict(zip(maps, ex.map(map_size if online else lambda m: 0, maps)))
     return out + [{'part': p, 'kind': 'zim', 'path': f'4-global/maps/{m}.zim', 'name': 'Map: ' + re.sub(r'^maps_en_|_\d{4}-\d\d$', '', m).replace('-', ' ').title(), 'bytes': sizes[m], 'urls': [map_url(m)]} for m, p in maps.items()]
 
 
@@ -95,7 +95,7 @@ def recall(lib):
     for f in ('.build/choice.json', '.index/country.json'):
         try: d = json.loads((lib / f).read_text(encoding='utf-8'))
         except (OSError, ValueError): continue
-        if isinstance(d, dict) and (d.get('country') or d.get('code')): return {'country': d.get('country') or d['code'], 'parts': [x for x in d.get('parts', []) if x in PARTS], 'ai': d.get('ai') if d.get('ai') in AI else None, 'maps': d.get('maps', []) if 'parts' in d else [], 'without': [str(x) for x in d.get('without', [])]}
+        if isinstance(d, dict) and (d.get('country') or d.get('code')): return {'country': d.get('country') or d['code'], 'parts': [x for x in d.get('parts', []) if x in PARTS], 'ai': d.get('ai') if str(d.get('ai')) in AI else None, 'maps': d.get('maps', []) if 'parts' in d else [], 'without': [str(x) for x in d.get('without', [])]}
     return {}
 
 
@@ -136,13 +136,14 @@ def run(jobs, lib, workers):
     with ThreadPoolExecutor(workers) as ex: list(ex.map(one, jobs))
 
 
-def copy_tools(lib):
+def copy_tools(lib, tidy=True):
     skip = shutil.ignore_patterns('__pycache__', '*.pyc')
     shutil.copytree(REPO / 'website', lib / '5-software/website', dirs_exist_ok=True, ignore=skip)
     shutil.copytree(REPO / 'ai/tools', lib / '5-software/ai/tools', dirs_exist_ok=True, ignore=skip); shutil.copy2(REPO / 'ai/models.json', lib / '5-software/ai/')
     shutil.copy2(REPO / 'launcher/README.md', lib / '5-software/ai/README.md')
     for f in ('start.sh', 'start-ai.bat'): shutil.copy2(REPO / 'launcher' / f, lib)
-    shutil.copy2(REPO / 'launcher/start-ai.sh', lib / '5-software/ai/'); (lib / 'start-ai.sh').unlink(missing_ok=True)      # it was in the top folder before
+    shutil.copy2(REPO / 'launcher/start-ai.sh', lib / '5-software/ai/')
+    if tidy: (lib / 'start-ai.sh').unlink(missing_ok=True)      # it was in the top folder before
     k = lib / '2-survival/shelter/knots'; k.mkdir(parents=True, exist_ok=True); shutil.copy2(REPO / 'content/knots/essential-knots.md', k)
     for f in ('LICENSE', 'LICENSE-CONTENT.md'): shutil.copy2(REPO / f, lib)
 
@@ -171,8 +172,9 @@ def with_kiwix(lib, work):
 def checksums(lib):
     """CHECKSUMS.sha256 for every file. Big files that did not change are not read again."""
     f = lib / 'CHECKSUMS.sha256'; old, when = {}, 0
-    if f.is_file(): when = f.stat().st_mtime; old = {l[66:]: l[:64] for l in f.read_text(encoding='utf-8').splitlines()}
-    names = sorted(p.relative_to(lib).as_posix() for p in lib.rglob('*') if p.is_file() and '.build' not in p.parts and '__pycache__' not in p.parts and p != f and p.suffix != '.part' and p != lib / 'settings.json')
+    if f.is_file(): when = f.stat().st_mtime; old = {l[66:].removeprefix('./'): l[:64] for l in f.read_text(encoding='utf-8').splitlines()}
+    OWN = {lib / x for x in ('settings.json', 'MY-NOTES.md')}                   # the owner may change these at any time
+    names = sorted(p.relative_to(lib).as_posix() for p in lib.rglob('*') if p.is_file() and '.build' not in p.parts and '__pycache__' not in p.parts and p != f and p.suffix != '.part' and p not in OWN)
     def one(n):
         s = (lib / n).stat(); return old[n] if n in old and s.st_size > 50e6 and max(s.st_mtime, s.st_ctime) < when else sha256(lib / n)
     with ThreadPoolExecutor(3) as ex: hs = list(ex.map(one, names))
@@ -212,6 +214,26 @@ def parts_file(lib, cat, jobs):
     (lib / '.index/parts.json').write_text(json.dumps([{'title': ALWAYS, 'have': True}] + rows, ensure_ascii=False, indent=0), encoding='utf-8')
 
 
+def indexes(lib, code, cat, jobs):
+    env = os.environ | {'PYTHONUTF8': '1'}
+    subprocess.run([sys.executable, str(HERE / 'index.py'), str(lib), code], check=True, env=env); parts_file(lib, cat, jobs); subprocess.run([sys.executable, str(HERE / 'search_index.py'), str(lib)], check=True, env=env)
+
+
+def update(lib, countries):
+    """Renew everything that comes from this repository: pages, website, tools, indexes. Downloads nothing and deletes nothing."""
+    old = recall(lib)
+    if not (lib / '1-emergency').is_dir() or old.get('country') not in countries: sys.exit(f'There is no library in {lib}. Nothing was changed.')
+    c = countries[old['country']]; bad = pages.problems(c)
+    if bad: sys.exit(f"countries/{c['code']}.json has a problem:\n  " + '\n  '.join(bad))
+    cat = catalogue(c, countries, [x for x in old['maps'] if x in countries], online=False)
+    if not (lib / '.build/choice.json').is_file():                 # an old library: what is there is what was chosen
+        ai = next((k for k in ('uncensored', 'standard') if any(j.get('ai') == k and there(lib, j) for j in cat)), 'none')
+        remember(lib, c, {j['part'] for j in cat if j['part'] in PARTS and there(lib, j)}, ai, old['maps'])
+    say(f"Updating {lib} ({c['name']}). Books, archives and programs stay as they are.\n\n1. Emergency pages, website and tools"); n = pages.render(REPO / 'content', lib, c); copy_tools(lib, tidy=False); say(f"  {n} pages")
+    say('\n2. Writing the indexes'); indexes(lib, c['code'], cat, [])
+    say('\n3. Writing checksums'); say(f'  {checksums(lib)} files\n\nDone. If the website is running, stop it and start it again.'); return 0
+
+
 def main():
     countries = {f.stem: pages.load(REPO / 'countries', f.stem) for f in sorted((REPO / 'countries').glob('*.json'))}
     code = lambda x: next((k for k, c in countries.items() if x.strip().lower() in (k.lower(), c['name'].lower())), x.upper())
@@ -224,12 +246,14 @@ def main():
     a.add_argument('--ai', choices=AI, help='AI to include: the small one, from medium up also the medium one'); a.add_argument('--also-maps', default='', metavar='CC,CC', help='maps of more countries, or "neighbours"')
     a.add_argument('--big-map', action='store_true', help='include the map even if it is bigger than 5 GB'); a.add_argument('--out', type=Path, help='folder for the library (default ./library-CC)')
     a.add_argument('--change-country', action='store_true', help='allow changing the country of a library that is already there')
+    a.add_argument('--update', action='store_true', help='with --out: renew the pages, website and tools of a library from this version of the builder. Downloads nothing')
     a.add_argument('--yes', '-y', action='store_true', help='do not ask'); a.add_argument('--dry-run', action='store_true', help='only show what would be downloaded')
     a.add_argument('--parallel', type=int, default=4, metavar='N', help='downloads at the same time (default 4)'); o = a.parse_args()
     asking = sys.stdin.isatty() and not o.yes
     wrong = [x for x in o.add if x not in PARTS]
     if wrong: sys.exit(f"Unknown part: {', '.join(wrong)}. The parts are: {', '.join(PARTS)}")
     folder = lambda p: Path(p).expanduser().resolve()
+    if o.update: return update(folder(o.out), countries) if o.out else a.error('say which library, for example --update --out /media/me/usb-disk/library')
     old = recall(folder(o.out)) if o.out else {}
     if not o.country and old.get('country') in countries: o.country = old['country']; print(f"This library is for {countries[o.country]['name']}.")
     if not o.country and o.list: o.country = next(iter(countries))
@@ -292,8 +316,8 @@ def main():
     say('\n2. Downloading'); run(sorted(jobs, key=lambda j: j['bytes']), lib, max(1, min(o.parallel, 8)))
     say('\n3. Making everything searchable'); bad = extract.documents(lib) + with_kiwix(lib, lambda base: extract.collections(lib, base))
     for x in bad: say('  ' + x)
-    miss = report(lib, c, chosen, ai, jobs, notes + bad, [j['name'] for j in cat if key(j) in skip and j['part'] in chosen | {'readers', 'ai'}]); env = os.environ | {'PYTHONUTF8': '1'}
-    say('\n4. Writing the indexes'); subprocess.run([sys.executable, str(HERE / 'index.py'), str(lib), o.country], check=True, env=env); parts_file(lib, cat, jobs); subprocess.run([sys.executable, str(HERE / 'search_index.py'), str(lib)], check=True, env=env)
+    miss = report(lib, c, chosen, ai, jobs, notes + bad, [j['name'] for j in cat if key(j) in skip and j['part'] in chosen | {'readers', 'ai'}])
+    say('\n4. Writing the indexes'); indexes(lib, o.country, cat, jobs)
     say('\n5. Writing checksums'); say(f'  {checksums(lib)} files')
     lost = f"{miss} file{' is' if miss == 1 else 's are'} missing. BUILD-REPORT.md says which and how to add {'it' if miss == 1 else 'them'}.\n" if miss else ''
     print(f'\nDone: {lib}\n{lost}Start it:  bash "{lib}/start.sh"\nPrint the pages in 1-emergency. Paper needs no power.')
