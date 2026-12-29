@@ -1,0 +1,148 @@
+{
+  "code": "UA",
+  "name": "Ukraine",
+  "adjective": "Ukrainian",
+  "language": "Ukrainian",
+  "numbers": [
+    {
+      "number": "112",
+      "for": "All emergencies",
+      "local": "екстрена допомога (ekstrena dopomoha)",
+      "short": "All emergencies"
+    },
+    {
+      "number": "103",
+      "for": "Ambulance",
+      "local": "швидка (shvydka)",
+      "short": "Ambulance"
+    },
+    {
+      "number": "101",
+      "for": "Fire and rescue",
+      "local": "пожежники (pozhezhnyky)",
+      "short": "Fire and rescue"
+    },
+    {
+      "number": "102",
+      "for": "Police",
+      "local": "поліція (politsiia)",
+      "short": "Police"
+    },
+    {
+      "number": "104",
+      "for": "Gas leak",
+      "local": "газова служба (hazova sluzhba)"
+    }
+  ],
+  "numbers_from": "[2] [3]",
+  "call": {
+    "ambulance": "103 or 112",
+    "fire": "101 or 112",
+    "police": "102 or 112",
+    "gas": "104 or 101"
+  },
+  "sirens": [
+    {
+      "sound": "**Broken wailing siren, or rows of short car and factory horns**",
+      "length": "3 to 5 minutes",
+      "meaning": "**\"Attention everyone\"** (Увага всім). A message follows. In practice often an **air raid**"
+    },
+    {
+      "sound": "Announcement on radio, TV, loudspeakers or the alert app. In some regions also a siren of up to 3 minutes",
+      "length": "Varies",
+      "meaning": "**All clear** (Відбій)"
+    }
+  ],
+  "sirens_from": "[4] [5]",
+  "siren_note": "**Do not take a second siren as the all clear** unless an announcement says so. The rule differs between regions.",
+  "steps": [
+    "**Air raid possible: take cover now.** Do not wait for the message. You may have only a few minutes. See `air-raid-and-shelling.md`.",
+    "**Turn on radio, TV or the alert app** and do what the message says.",
+    "**Stay in the shelter until the all clear is announced.** Another attack is possible after it."
+  ],
+  "steps_from": "[4] [5]",
+  "words": [
+    [
+      "УВАГА (uvaha)",
+      "Attention, warning"
+    ],
+    [
+      "Повітряна тривога (povitriana tryvoha)",
+      "Air raid"
+    ],
+    [
+      "Відбій (vidbii)",
+      "All clear"
+    ],
+    [
+      "Небезпека (nebezpeka)",
+      "Danger"
+    ],
+    [
+      "Укриття (ukryttia)",
+      "Shelter"
+    ],
+    [
+      "Підвал (pidval)",
+      "Cellar"
+    ],
+    [
+      "Евакуація (evakuatsiia)",
+      "Evacuation"
+    ],
+    [
+      "Допоможіть! (dopomozhit)",
+      "Help!"
+    ],
+    [
+      "Пожежа! (pozhezha)",
+      "Fire!"
+    ],
+    [
+      "Поранений (poranenyi)",
+      "Injured"
+    ],
+    [
+      "Мені потрібен лікар (meni potriben likar)",
+      "I need a doctor"
+    ],
+    [
+      "Питна вода (pytna voda)",
+      "Drinking water"
+    ],
+    [
+      "Міни (miny)",
+      "Mines"
+    ]
+  ],
+  "sources": [
+    {
+      "title": "Ukrainian Interior Ministry: service 112 in all regions",
+      "url": "https://mvs.gov.ua/mvs-specprojekti/sluzba-112-usi-ekstreni-sluzbi-za-jedinim-nomerom",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "Government of Ukraine: numbers 101, 102, 103, 104",
+      "url": "https://www.kmu.gov.ua/news/moz-rekomenduye-yak-povoditis-v-razi-avarij-v-budinkah",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "State Emergency Service of Ukraine: warning signals",
+      "url": "https://dsns.gov.ua/uk/news/ostanni-novini/rozyasnennya-dsns-shhodo-signaliv-opovishhennya-informuvannya-naselennya-pro-zagrozu-viniknennya-abo-viniknennya-nadzvicainix-situacii",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "Lviv regional administration: air raid and all clear",
+      "url": "https://old.loda.gov.ua/news?id=65750",
+      "checked": "29 December 2026"
+    }
+  ],
+  "maps": [],
+  "maps_note": "Kiwix has no separate map of Ukraine. Use the CoMaps phone app in `5-software/phone-maps` and download the regions while there is internet.",
+  "neighbours": [
+    "SK",
+    "PL",
+    "HU"
+  ],
+  "documents": []
+}

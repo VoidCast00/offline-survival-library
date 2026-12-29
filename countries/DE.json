@@ -1,0 +1,148 @@
+{
+  "code": "DE",
+  "name": "Germany",
+  "adjective": "German",
+  "language": "German",
+  "numbers": [
+    {
+      "number": "112",
+      "for": "Fire and ambulance",
+      "local": "Feuerwehr, Rettungsdienst",
+      "short": "Fire and ambulance"
+    },
+    {
+      "number": "110",
+      "for": "Police",
+      "local": "Polizei",
+      "short": "Police"
+    },
+    {
+      "number": "116 117",
+      "for": "Doctor on call, not life-threatening",
+      "local": "Ärztlicher Bereitschaftsdienst"
+    }
+  ],
+  "numbers_from": "[2: p. 38]",
+  "call": {
+    "ambulance": "112",
+    "fire": "112",
+    "police": "110",
+    "gas": "112"
+  },
+  "sirens": [
+    {
+      "sound": "**Rising and falling**",
+      "length": "1 minute",
+      "meaning": "**Warning** (Warnung): danger"
+    },
+    {
+      "sound": "**Steady**",
+      "length": "1 minute",
+      "meaning": "**All clear** (Entwarnung)"
+    },
+    {
+      "sound": "Steady with two breaks",
+      "length": "1 minute",
+      "meaning": "Calls the fire brigade. Not a warning for you"
+    }
+  ],
+  "sirens_from": "[2: p. 12] [3]",
+  "siren_note": "Some towns have extra signals of their own. Not every place has sirens. A national test, the Warntag, is held on the second Thursday of September.",
+  "steps": [
+    "**Find out what is happening.** The siren only tells you to get information.",
+    "**Turn on local radio** or a warning app. In a power cut use a car, wind-up or battery radio.",
+    "**Do what the message says.**",
+    "**Bombs or shelling possible?** Take cover first. See `air-raid-and-shelling.md`."
+  ],
+  "steps_from": "[2: p. 15] [3]",
+  "words": [
+    [
+      "ACHTUNG",
+      "Attention, warning"
+    ],
+    [
+      "Warnung",
+      "Warning"
+    ],
+    [
+      "Entwarnung",
+      "All clear"
+    ],
+    [
+      "Probealarm",
+      "Test"
+    ],
+    [
+      "Gefahr",
+      "Danger"
+    ],
+    [
+      "Hochwasser",
+      "Flood"
+    ],
+    [
+      "Schutzraum",
+      "Shelter"
+    ],
+    [
+      "Keller",
+      "Cellar"
+    ],
+    [
+      "Evakuierung",
+      "Evacuation"
+    ],
+    [
+      "Hilfe!",
+      "Help!"
+    ],
+    [
+      "Feuer!",
+      "Fire!"
+    ],
+    [
+      "Verletzt",
+      "Injured"
+    ],
+    [
+      "Ich brauche einen Arzt",
+      "I need a doctor"
+    ],
+    [
+      "Trinkwasser",
+      "Drinking water"
+    ],
+    [
+      "Minen",
+      "Mines"
+    ]
+  ],
+  "sources": [
+    {
+      "file": "4-global/germany/bbk-guide-ENGLISH.pdf",
+      "title": "Federal Office of Civil Protection, in English"
+    },
+    {
+      "title": "Federal Office of Civil Protection: how warnings work",
+      "url": "https://www.bbk.bund.de/DE/Warnung-Vorsorge/Bundesweiter-Warntag/Wie-wird-gewarnt/wie-wird-gewarnt_node.html",
+      "checked": "29 December 2026"
+    }
+  ],
+  "maps": [
+    "maps_en_germany_2026-06"
+  ],
+  "neighbours": [
+    "AT",
+    "CZ",
+    "PL"
+  ],
+  "documents": [
+    {
+      "url": "https://www.bbk.bund.de/SharedDocs/Downloads/EN/Mediathek/Publikationen/ratgeber-englisch_download.pdf?__blob=publicationFile&v=12",
+      "path": "bbk-guide-ENGLISH.pdf",
+      "title": "Preparing for crises and disasters, German Federal Office of Civil Protection (in English)",
+      "about": "Official German household advice: supplies, power cuts, warnings, documents, shelter, emergency numbers.",
+      "caution": "Current when this list was made. Check for a newer edition."
+    }
+  ]
+}

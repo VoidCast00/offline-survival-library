@@ -1,0 +1,189 @@
+{
+  "code": "SK",
+  "name": "Slovakia",
+  "adjective": "Slovak",
+  "language": "Slovak",
+  "numbers": [
+    {
+      "number": "112",
+      "for": "All emergencies (also by SMS)",
+      "local": "tiesňová linka",
+      "short": "All emergencies"
+    },
+    {
+      "number": "155",
+      "for": "Ambulance",
+      "local": "záchranná služba",
+      "short": "Ambulance"
+    },
+    {
+      "number": "150",
+      "for": "Fire",
+      "local": "hasiči",
+      "short": "Fire"
+    },
+    {
+      "number": "158",
+      "for": "Police",
+      "local": "polícia",
+      "short": "Police"
+    },
+    {
+      "number": "159",
+      "for": "City police",
+      "local": "mestská polícia"
+    },
+    {
+      "number": "18 300",
+      "for": "Mountain rescue",
+      "local": "horská záchranná služba"
+    }
+  ],
+  "numbers_from": "[3: p. 2, 14, 15, 18]",
+  "call": {
+    "ambulance": "155 or 112",
+    "fire": "150 or 112",
+    "police": "158 or 112",
+    "gas": "150 or 112"
+  },
+  "sirens": [
+    {
+      "sound": "**Rising and falling**",
+      "length": "2 minutes",
+      "meaning": "**General danger.** In wartime also an air raid, with the spoken words \"VZDUŠNÝ POPLACH\""
+    },
+    {
+      "sound": "**Steady**",
+      "length": "6 minutes",
+      "meaning": "**Water danger** (flood wave, dam)"
+    },
+    {
+      "sound": "**Steady, once**",
+      "length": "2 minutes",
+      "meaning": "**All clear**"
+    },
+    {
+      "sound": "Steady, second Friday of the month at 12:00",
+      "length": "2 minutes",
+      "meaning": "Test only"
+    }
+  ],
+  "sirens_from": "[2]",
+  "siren_note": "After the siren, a spoken message follows on radio, TV or the town loudspeakers.",
+  "steps": [
+    "**Rising and falling: go inside the nearest building.** At home, bring everyone together and stay in.",
+    "**Steady for 6 minutes: do not hide in a cellar.** Go to higher ground.",
+    "**Close and seal windows, doors and vents.** Turn off air conditioning.",
+    "**Turn on radio or TV** and do what the message says. In a power cut use a battery radio.",
+    "**In a car:** park and go into the nearest building.",
+    "**Children at school:** do not go to collect them. The school looks after them.",
+    "**Stay until the message says it is over.**"
+  ],
+  "steps_from": "[2] [3: p. 2]",
+  "words": [
+    [
+      "POZOR",
+      "Attention, warning"
+    ],
+    [
+      "Všeobecné ohrozenie",
+      "General danger"
+    ],
+    [
+      "Vzdušný poplach",
+      "Air raid"
+    ],
+    [
+      "Ohrozenie vodou",
+      "Water danger"
+    ],
+    [
+      "Chemické ohrozenie",
+      "Chemical danger"
+    ],
+    [
+      "Koniec ohrozenia",
+      "Danger over, all clear"
+    ],
+    [
+      "Skúška sirén",
+      "Siren test"
+    ],
+    [
+      "Úkryt",
+      "Shelter"
+    ],
+    [
+      "Pivnica",
+      "Cellar"
+    ],
+    [
+      "Evakuácia",
+      "Evacuation"
+    ],
+    [
+      "Pomoc!",
+      "Help!"
+    ],
+    [
+      "Horí!",
+      "Fire!"
+    ],
+    [
+      "Zranený",
+      "Injured"
+    ],
+    [
+      "Potrebujem lekára",
+      "I need a doctor"
+    ],
+    [
+      "Pitná voda",
+      "Drinking water"
+    ],
+    [
+      "Nebezpečenstvo",
+      "Danger"
+    ],
+    [
+      "Míny",
+      "Mines"
+    ]
+  ],
+  "sources": [
+    {
+      "file": "4-global/slovakia/warning-sirens-SLOVAK.html",
+      "title": "Slovak Interior Ministry, in Slovak"
+    },
+    {
+      "file": "4-global/slovakia/civil-protection-brochure-crisis-or-war-SLOVAK.pdf",
+      "title": "Slovak Interior Ministry, in Slovak"
+    }
+  ],
+  "maps": [
+    "maps_en_slovakia_2026-06"
+  ],
+  "neighbours": [
+    "CZ",
+    "PL",
+    "HU",
+    "AT",
+    "UA"
+  ],
+  "documents": [
+    {
+      "url": "https://www.minv.sk/?varovanie-obyvatelstva-1",
+      "path": "warning-sirens-SLOVAK.html",
+      "title": "Warning the population, Slovak Interior Ministry (in Slovak)",
+      "about": "What each siren signal means and what to do.",
+      "caution": "In Slovak."
+    },
+    {
+      "url": "https://www.minv.sk/swift_data/source/images/co-robit-v-pripade-krizy-alebo-ozbrojeneho-konfliktu.pdf",
+      "path": "civil-protection-brochure-crisis-or-war-SLOVAK.pdf",
+      "title": "What to do in a crisis or armed conflict, Slovak Interior Ministry (in Slovak)",
+      "about": "Official Slovak household advice: supplies, evacuation, sirens, emergency numbers.",
+      "caution": "In Slovak."
+    }
+  ]
+}

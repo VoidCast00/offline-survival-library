@@ -1,0 +1,113 @@
+{
+  "code": "GB",
+  "name": "United Kingdom",
+  "adjective": "British",
+  "language": "English",
+  "numbers": [
+    {
+      "number": "999",
+      "for": "All emergencies: police, ambulance, fire, coastguard",
+      "local": "",
+      "short": "All emergencies"
+    },
+    {
+      "number": "112",
+      "for": "The same as 999",
+      "local": "",
+      "short": "Same as 999"
+    },
+    {
+      "number": "111",
+      "for": "Medical help that is urgent, not life-threatening",
+      "local": "",
+      "short": "Medical, not urgent"
+    },
+    {
+      "number": "101",
+      "for": "Police, not an emergency",
+      "local": "",
+      "short": "Police, not urgent"
+    },
+    {
+      "number": "105",
+      "for": "Power cut (England, Scotland, Wales)",
+      "local": ""
+    },
+    {
+      "number": "03457 643 643",
+      "for": "Power cut (Northern Ireland)",
+      "local": ""
+    },
+    {
+      "number": "0800 111 999",
+      "for": "Gas leak or carbon monoxide (England, Scotland, Wales)",
+      "local": ""
+    },
+    {
+      "number": "0800 002 001",
+      "for": "Gas leak (Northern Ireland)",
+      "local": ""
+    }
+  ],
+  "numbers_from": "[2] [3] [4] [5] [6]",
+  "call": {
+    "ambulance": "999 or 112",
+    "fire": "999 or 112",
+    "police": "999 or 112",
+    "gas": "0800 111 999 (Northern Ireland: 0800 002 001)"
+  },
+  "sirens": [
+    {
+      "sound": "**Phone: loud siren-like sound and vibration**, even on silent",
+      "length": "About 10 seconds",
+      "meaning": "**Emergency Alert.** Read the message. It says what to do"
+    }
+  ],
+  "sirens_from": "[7]",
+  "siren_note": "There is no national system of public sirens. Some places keep local ones, for example for floods or near industrial sites. Ask your council what yours means. The alert needs a phone on 4G or 5G, not Wi-Fi alone.",
+  "steps": [
+    "**Read the alert and do what it says.**",
+    "**Driving?** Do not touch the phone. Stop when it is safe, then read it.",
+    "**Turn on local radio or TV** for more. In a power cut use a battery or car radio.",
+    "**Local siren and you do not know why?** Go inside and turn on the radio."
+  ],
+  "steps_from": "[7]",
+  "words": [],
+  "sources": [
+    {
+      "title": "GOV.UK: urgent help and reporting a crime (999, 112, 101)",
+      "url": "https://www.gov.uk/guidance/get-urgent-help-and-report-a-crime-homes-for-ukraine",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "NHS 111",
+      "url": "https://www.swast.nhs.uk/nhs-111/",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "GOV.UK Prepare: power cuts",
+      "url": "https://beready.campaign.gov.uk/be-informed-about-hazards/power-cuts/",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "National Gas: emergency contacts",
+      "url": "https://www.nationalgas.com/emergency-contacts",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "nidirect: energy and utilities, Northern Ireland",
+      "url": "https://www.nidirect.gov.uk/articles/energy-power-supply-and-utilities",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "GOV.UK: Emergency Alerts",
+      "url": "https://www.gov.uk/alerts",
+      "checked": "29 December 2026"
+    }
+  ],
+  "maps": [
+    "maps_en_united-kingdom_2026-06"
+  ],
+  "neighbours": [],
+  "documents": []
+}

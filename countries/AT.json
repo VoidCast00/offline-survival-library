@@ -1,0 +1,177 @@
+{
+  "code": "AT",
+  "name": "Austria",
+  "adjective": "Austrian",
+  "language": "German",
+  "numbers": [
+    {
+      "number": "112",
+      "for": "All emergencies",
+      "local": "Euro-Notruf",
+      "short": "All emergencies"
+    },
+    {
+      "number": "144",
+      "for": "Ambulance",
+      "local": "Rettung",
+      "short": "Ambulance"
+    },
+    {
+      "number": "122",
+      "for": "Fire",
+      "local": "Feuerwehr",
+      "short": "Fire"
+    },
+    {
+      "number": "133",
+      "for": "Police",
+      "local": "Polizei",
+      "short": "Police"
+    },
+    {
+      "number": "140",
+      "for": "Mountain rescue",
+      "local": "Bergrettung"
+    },
+    {
+      "number": "128",
+      "for": "Gas leak",
+      "local": "Gasnotruf"
+    },
+    {
+      "number": "141",
+      "for": "Doctor on call, not life-threatening",
+      "local": "Ärztenotdienst"
+    }
+  ],
+  "numbers_from": "[2]",
+  "call": {
+    "ambulance": "144 or 112",
+    "fire": "122 or 112",
+    "police": "133 or 112",
+    "gas": "128 or 122"
+  },
+  "sirens": [
+    {
+      "sound": "**Steady**",
+      "length": "3 minutes",
+      "meaning": "**Warning** (Warnung): danger is coming"
+    },
+    {
+      "sound": "**Rising and falling**",
+      "length": "1 minute",
+      "meaning": "**Alarm**: danger now"
+    },
+    {
+      "sound": "**Steady**",
+      "length": "1 minute",
+      "meaning": "**All clear** (Entwarnung)"
+    },
+    {
+      "sound": "Steady, Saturdays at 12:00 (not in Vienna)",
+      "length": "15 seconds",
+      "meaning": "Test only"
+    },
+    {
+      "sound": "Steady, 3 times",
+      "length": "15 seconds each",
+      "meaning": "Calls the fire brigade. Not a warning for you"
+    }
+  ],
+  "sirens_from": "[3]",
+  "siren_note": "All signals are tested across Austria on the first Saturday of October, 12:00 to 13:00.",
+  "steps": [
+    "**Steady for 3 minutes:** turn on radio or TV (ORF) and follow the advice.",
+    "**Rising and falling: go to a protected room now.** Then turn on radio or TV (ORF).",
+    "**Wait for the all clear:** steady for 1 minute. Keep listening for limits on daily life."
+  ],
+  "steps_from": "[3]",
+  "words": [
+    [
+      "ACHTUNG",
+      "Attention, warning"
+    ],
+    [
+      "Warnung",
+      "Warning"
+    ],
+    [
+      "Alarm",
+      "Alarm, danger now"
+    ],
+    [
+      "Entwarnung",
+      "All clear"
+    ],
+    [
+      "Probealarm",
+      "Test"
+    ],
+    [
+      "Gefahr",
+      "Danger"
+    ],
+    [
+      "Hochwasser",
+      "Flood"
+    ],
+    [
+      "Schutzraum",
+      "Shelter"
+    ],
+    [
+      "Keller",
+      "Cellar"
+    ],
+    [
+      "Evakuierung",
+      "Evacuation"
+    ],
+    [
+      "Hilfe!",
+      "Help!"
+    ],
+    [
+      "Feuer!",
+      "Fire!"
+    ],
+    [
+      "Verletzt",
+      "Injured"
+    ],
+    [
+      "Ich brauche einen Arzt",
+      "I need a doctor"
+    ],
+    [
+      "Trinkwasser",
+      "Drinking water"
+    ],
+    [
+      "Minen",
+      "Mines"
+    ]
+  ],
+  "sources": [
+    {
+      "title": "Government of Austria: emergency numbers, in English",
+      "url": "https://www.oesterreich.gv.at/en/themen/notfaelle_unfaelle_und_kriminalitaet/notrufnummern",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "Government of Austria: siren signals",
+      "url": "https://www.oesterreich.gv.at/.syndication?pageId=7243f7f6-9534-41de-b4b1-7c8db5dc6ea3",
+      "checked": "29 December 2026"
+    }
+  ],
+  "maps": [
+    "maps_en_austria_2026-06"
+  ],
+  "neighbours": [
+    "SK",
+    "CZ",
+    "HU",
+    "DE"
+  ],
+  "documents": []
+}

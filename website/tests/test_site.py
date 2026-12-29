@@ -1,0 +1,620 @@
+#!/usr/bin/env python3
+"""Tests for the library website. Standard library only.  usage: python3 tests/test_site.py [LIBRARY]
+Starts its own servers on free local ports and stops them. Never contacts a real archive server or port 5001."""
+import http.client
+import json
+import http.server
+import os
+import re
+import shutil
+import signal
+import socket
+import sqlite3
+import stat
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.parse
+from html.parser import HTMLParser
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+SERVER = HERE.parent / 'server.py'
+LIB = Path(os.environ.get('LIBRARY_DIR') or (sys.argv.pop(1) if len(sys.argv) > 1 and not sys.argv[1].startswith('-') and os.path.isdir(sys.argv[1]) else HERE.parents[2]))
+COLLECTED = '3-knowledge/collections-text/water/005-water.txt'
+DEAD = 'http://127.0.0.1:9'          # nothing listens there
+COUNTRY = json.loads((LIB / '.index/country.json').read_text(encoding='utf-8'))
+NUMS = [n for n, _ in COUNTRY['numbers']]
+PAGES = sorted(p.stem for p in (LIB / '1-emergency').glob('*.md') if p.name != 'INDEX.md')
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0))
+        return s.getsockname()[1]
+
+
+class Site:
+    def __init__(self, *args, library=LIB, port=None, kiwix=DEAD):
+        port = port or free_port()
+        cmd = [sys.executable, '-I', str(SERVER), '--library', str(library), '--port', str(port), '--ai-url', DEAD, *args]
+        if kiwix:
+            cmd += ['--kiwix', kiwix]
+        self.p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.first = ''
+        while 'is at http' not in self.first:
+            line = self.p.stdout.readline()
+            if not line:
+                raise RuntimeError(self.p.stderr.read())
+            self.first += line
+        self.port = int(re.search(r'is at http://.*:(\d+)/', self.first)[1])
+        self.log = []
+        threading.Thread(target=lambda: self.log.extend(self.p.stderr), daemon=True).start()
+
+    def get(self, path, method='GET', host=None, headers=(), timeout=20, raw=False):
+        c = http.client.HTTPConnection('127.0.0.1', self.port, timeout=timeout)
+        try:
+            c.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
+            if host != '':
+                c.putheader('Host', host or f'127.0.0.1:{self.port}')
+            for k, v in dict(headers).items():
+                c.putheader(k, v)
+            c.endheaders()
+            r = c.getresponse()
+            body = r.read()
+            return r.status, r.headers, body if raw else body.decode('utf-8', 'replace')
+        finally:
+            c.close()
+
+    def stop(self, sig=signal.SIGTERM):
+        if self.p.poll() is None:
+            self.p.send_signal(sig)
+        code = self.p.wait(10)
+        self.p.stdout.close()
+        return code
+
+
+class Text(HTMLParser):
+    """Visible text inside class="src", with the numbers of numbered lists."""
+    VOID = {'br', 'hr', 'meta', 'link', 'input', 'img'}
+
+    def __init__(self):
+        super().__init__()
+        self.depth, self.out, self.lists, self.ids, self.links, self.res = 0, [], [], set(), [], []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if a.get('id'):
+            assert a['id'] not in self.ids, 'double id ' + a['id']
+            self.ids.add(a['id'])
+        if self.depth and tag in ('h1', 'h2', 'h3', 'p', 'li', 'td', 'th', 'div', 'pre', 'blockquote', 'section', 'article'):
+            self.out.append(' ')                 # blocks are apart on the screen
+        if tag == 'a' and a.get('href') is not None:
+            self.links.append(a['href'])
+        self.res += [a[k] for k in ('src', 'action', 'style', 'onclick') if a.get(k)] + ([a['href']] if tag == 'link' else [])
+        if tag in self.VOID:
+            return
+        if self.depth or 'src' in (a.get('class') or '').split():
+            self.depth += 1
+            if tag in ('ol', 'ul'):
+                self.lists.append(int(a.get('start', 1)) if tag == 'ol' else None)
+            if tag == 'li' and self.lists[-1] is not None:
+                self.out.append(f' {self.lists[-1]}. ')
+                self.lists[-1] += 1
+
+    def handle_endtag(self, tag):
+        if self.depth and tag not in self.VOID:
+            self.depth -= 1
+            if tag in ('ol', 'ul'):
+                self.lists.pop()
+
+    def handle_data(self, d):
+        if self.depth:
+            self.out.append(d)
+
+
+def parse(page):
+    t = Text()
+    t.feed(page)
+    return t
+
+
+def plain(md):
+    """The words of a markdown file, worked out without the site's renderer."""
+    out = []
+    for line in md.split('\n'):
+        line = re.sub(r'^\s*(> ?)+', '', line)
+        if re.fullmatch(r'\s*\|?[\s:|-]+\|[\s:|-]*', line):
+            continue
+        line = re.sub(r'^#{1,6} ', '', line)
+        line = re.sub(r'^\s*- ', '', line)
+        if line.lstrip().startswith('|'):
+            line = line.replace('|', ' ')
+        line = line.replace('\\*', '\x01').replace('**', '')
+        line = re.sub(r'\*(?=\S)([^*]+)\*', r'\1', line).replace('`', '').replace('\x01', '*')
+        out.append(line)
+    return '\n'.join(out)
+
+
+squash = lambda s: re.sub(r'\s+', '', s)
+numbers = lambda s: re.findall(r'\d+(?:[.,]\d+)*', s)
+wordlist = lambda s: re.findall(r'\w+', s.lower())
+
+
+class Main(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.s = Site()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.s.stop()
+        bad = [x for x in cls.s.log if x.startswith(('error', 'Traceback'))]
+        assert not bad, bad[:5]
+
+    # ---- the words
+    def test_emergency_text_is_unchanged(self):
+        self.assertGreaterEqual(len(PAGES), 21)
+        for n in PAGES:
+            with self.subTest(n):
+                src = plain((LIB / f'1-emergency/{n}.md').read_text(encoding='utf-8'))
+                code, _, page = self.s.get(f'/emergency/{n}')
+                self.assertEqual(code, 200)
+                got = ''.join(parse(page).out)
+                self.assertEqual(numbers(got), numbers(src))
+                self.assertEqual(wordlist(got), wordlist(src))
+                self.assertEqual(squash(got), squash(src))       # every character, in order
+                self.assertNotIn('**', got)
+
+    def test_print_all_has_every_page_unchanged(self):
+        code, _, page = self.s.get('/print')
+        self.assertEqual(code, 200)
+        got = squash(''.join(parse(page).out))
+        for n in PAGES:
+            self.assertIn(squash(plain((LIB / f'1-emergency/{n}.md').read_text(encoding='utf-8'))), got, n)
+        self.assertEqual(page.count('class="sheet'), len(PAGES))
+
+    def test_home_shows_every_page_and_number(self):
+        _, _, page = self.s.get('/')
+        for n in PAGES:
+            self.assertEqual(page.count(f'href="/emergency/{n}"'), 1, n)
+        for u in ('/', '/emergency/burns', '/search?q=x', '/ai', '/nothing'):
+            page = self.s.get(u)[2]
+            for n in NUMS:
+                self.assertIn(f'<b>{n}</b>', page)
+
+    def test_crosses_only_on_things_forbidden(self):
+        for n in PAGES:
+            for li in re.findall(r'<li class="no">(.{0,40})', self.s.get(f'/emergency/{n}')[2]):
+                self.assertRegex(re.sub('<[^>]+>', '', li), r'^(Do not|Never|No )')
+
+    def test_only_the_list_is_in_the_red_box(self):
+        for n in PAGES:
+            for box in re.findall(r'<section class="dont">(.*?)</section>', self.s.get(f'/emergency/{n}')[2], re.S):
+                self.assertTrue(box.rstrip().endswith('</ul>'), n)
+
+    def test_citations_open_real_pages(self):
+        total, count = 0, {}
+        for n in PAGES:
+            text = (LIB / f'1-emergency/{n}.md').read_text(encoding='utf-8')
+            src = dict(re.findall(r'^(\d+)\. `([^`]+)`', text.split('## Source files')[1], re.M))
+            want = []
+            for c in re.findall(r'(?<!`)\[(\d[^\]]*)\]', text):
+                for one in c.split('; '):
+                    k, _, pp = one.partition(': p. ')
+                    if k not in src:                      # a web page: must be in the list, but has no file
+                        self.assertRegex(text, rf'(?m)^{k}\. .+`https://', (n, k))
+                        continue
+                    want += [(src[k], int(re.match(r'\d+', p)[0])) for p in pp.split(', ')] if pp else [(src[k], None)]
+            page = self.s.get(f'/emergency/{n}')[2]
+            got = []
+            for span in re.findall(r'<span class="cite">(.*?)</span>', page):
+                for u in re.findall(r'href="([^"]+)"', span):
+                    m = re.fullmatch(r'/(?:file|read)/([^#?]+)(?:(?:#|\?)page=(\d+))?', u)
+                    got.append((urllib.parse.unquote(m[1]), int(m[2]) if m[2] else None))
+            self.assertEqual(got, want, n)
+            for rel, p in got:
+                total += 1
+                self.assertTrue((LIB / rel).is_file(), rel)
+                if rel not in count:
+                    count[rel] = self.pdf_pages(LIB / rel)
+                self.assertTrue(p is None or 1 <= p <= count[rel], f'{n}: {rel} page {p} of {count[rel]}')
+        print(f'\n  {total} citation links to {len(count)} files checked', end=' ')
+        self.assertGreater(total, 500)
+
+    @staticmethod
+    def pdf_pages(p):
+        if p.suffix == '.pdf' and shutil.which('pdfinfo'):
+            return int(re.search(r'Pages:\s+(\d+)', subprocess.run(['pdfinfo', str(p)], capture_output=True, text=True).stdout)[1])
+        return max(int(x) for x in re.findall(r'^=== page (\d+) ===', p.with_suffix('.txt').read_text(encoding='utf-8', errors='replace'), re.M))
+
+    def test_phones_get_the_text_of_the_page(self):
+        ua = {'User-Agent': 'Mozilla/5.0 (Linux; Android 15) Mobile'}
+        pc, phone = (self.s.get('/emergency/severe-bleeding', headers=h)[2] for h in ({}, ua))
+        rel = '2-survival/medical/first-aid/ifrc-first-aid-guidelines-2025.pdf'
+        self.assertIn(f'href="/file/{rel}#page=257"', pc)
+        self.assertIn(f'href="/read/{rel}?page=257"', phone)
+        self.assertNotIn('#page=', phone)
+        self.assertEqual(''.join(parse(pc).out), ''.join(parse(phone).out))
+        page = self.s.get(f'/read/{rel}?page=257', headers=ua)[2]
+        self.assertIn('Tourniquets should only be used', re.sub(r'\s+', ' ', page))
+        self.assertIn(f'href="/file/{rel}#page=257"', page)
+        for n in PAGES:
+            for u in set(re.findall(r'href="(/read/[^"]+page=\d+)"', self.s.get(f'/emergency/{n}', headers=ua)[2])):
+                self.assertEqual(self.s.get(u, headers=ua)[0], 200, u)
+
+    # ---- links
+    def test_every_internal_link(self):
+        todo, seen, ids, frags = ['/', '/search?q=clean+water', '/search?q=knots', '/archives?q=burn&topic=repair'], {}, {}, []
+        while todo:
+            u = todo.pop()
+            if u in seen:
+                continue
+            isfile = u.startswith('/file/')
+            code, h, body = self.s.get(u, 'HEAD' if isfile else 'GET')
+            seen[u] = code
+            self.assertEqual(code, 200, u)
+            if 'text/html' not in h['Content-Type'] or isfile:
+                continue
+            t = parse(body)
+            ids[u] = t.ids
+            for r in t.res:
+                self.assertTrue(r.startswith('/') and not r.startswith('//'), f'{u} loads {r}')
+            if u.startswith('/read/') and '?page=' in u:
+                continue                                # do not walk through every book
+            for link in t.links:
+                if link.startswith('tel:'):
+                    self.assertRegex(link, r'^tel:(' + '|'.join(re.sub('[^0-9]', '', n) for n in NUMS) + ')$')
+                    continue
+                if link.startswith(DEAD):
+                    continue
+                self.assertNotRegex(link, r'^[a-z]+:|^//', f'{u} links outside: {link}')
+                full = urllib.parse.urljoin(u, link.split('#')[0]) if link.split('#')[0] else u
+                if '#' in link and not full.startswith('/file/'):
+                    frags.append((u, full, link.split('#')[1]))
+                todo.append(full)
+        for u, full, f in frags:
+            if f != 'results':
+                self.assertIn(f, ids[full], f'{u} -> #{f}')
+        print(f'\n  {len(seen)} links checked', end=' ')
+        self.assertGreater(len(seen), 400)
+
+    def test_cautions_are_shown(self):
+        old = '2-survival/food/trapping/OLD-camp-life-in-the-woods-1881.pdf'
+        for u in ('/doc/' + old, '/read/' + old, '/browse/2-survival/food', '/search?q=strychnine'):
+            self.assertIn('OUTDATED, 1881', self.s.get(u)[2], u)
+        if (LIB / COLLECTED).exists():              # not in a small library
+            self.assertIn('Mixed quality', self.s.get('/doc/' + COLLECTED)[2])
+
+    # ---- safety
+    def test_traversal_is_refused(self):
+        bad = ['../../etc/passwd', '%2e%2e/%2e%2e/etc/passwd', '%252e%252e/%252e%252e/etc/passwd', '..%2f..%2fetc/passwd', '..\\..\\etc\\passwd', '..%5c..%5cetc%5cpasswd',
+               '/etc/passwd', '%2fetc%2fpasswd', '//etc/passwd', '.index/pages.db', '%2eindex/pages.db', '.index', '.build/manifest.tsv', '%2ebuild/manifest.tsv', './.index/warnings.json',
+               '1-emergency/../.index/warnings.json', '1-emergency/..%2f.index%2fwarnings.json', '1-emergency/burns.md%00.pdf', '1-emergency/burns.md::$DATA', '1-emergency//burns.md', 'C:/Windows/win.ini',
+               'C%3a%5cWindows%5cwin.ini', '1-emergency/burns.md.', '1-emergency/burns.md%20', '~/x', '%c0%ae%c0%ae/etc/passwd', 'a' * 1500, '%ff', '1-emergency', '']
+        for pre in ('/file/', '/doc/', '/read/', '/browse/', '/emergency/', '/static/', '/'):
+            for b in bad:
+                if (pre, b) in (('/browse/', '1-emergency'), ('/doc/', '1-emergency'), ('/', ''), ('/emergency/', '')):
+                    continue
+                code, _, body = self.s.get(pre + b)
+                self.assertIn(code, (400, 404), pre + b)
+                self.assertNotIn('root:', body)
+                self.assertNotIn('sha256', body)
+
+    def test_headers_and_methods(self):
+        code, h, _ = self.s.get('/')
+        self.assertIn("default-src 'none'", h['Content-Security-Policy'])
+        self.assertNotRegex(h['Content-Security-Policy'], r'https?:|\*|unsafe')
+        self.assertEqual(h['X-Content-Type-Options'], 'nosniff')
+        for m in ('POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH', 'TRACE', 'FOO'):
+            self.assertIn(self.s.get('/', m)[0], (405, 501), m)
+        code, h, body = self.s.get('/', 'HEAD')
+        self.assertEqual((code, body), (200, ''))
+        self.assertGreater(int(h['Content-Length']), 1000)
+        self.assertEqual(self.s.get('/' + 'x' * 5000)[0], 414)
+        h = self.s.get('/file/2-survival/power/outage/ready-gov-power-outages.html', 'HEAD')[1]
+        self.assertTrue(h['Content-Security-Policy'].startswith('sandbox; default-src'))
+
+    def test_host_check(self):
+        for h in ('evil.example', 'evil.example:80', '127.0.0.1.evil.example', '192.168.1.10', 'localhost@evil.example', 'localhost, evil', '', 'myserver.local', '[::2]', 'a' * 300):
+            self.assertIn(self.s.get('/', host=h)[0], (400, 421), h)
+        for h in ('localhost', 'LOCALHOST:1234', '127.0.0.1', '[::1]:80', 'localhost.'):
+            self.assertEqual(self.s.get('/', host=h)[0], 200, h)
+
+    def test_ranges(self):
+        rel = '2-survival/power/outage/cpsc-464-carbon-monoxide.pdf'
+        data, u = (LIB / rel).read_bytes(), '/file/' + rel
+        n = len(data)
+        code, h, body = self.s.get(u, raw=True)
+        self.assertEqual((code, body == data, h['Accept-Ranges'], h['Content-Type']), (200, True, 'bytes', 'application/pdf'))
+        for r, a, b in (('0-99', 0, 100), ('100-', 100, n), ('-50', n - 50, n), (f'0-{n * 5}', 0, n), (f'{n - 1}-', n - 1, n), (f'-{n * 2}', 0, n)):
+            code, h, body = self.s.get(u, headers={'Range': 'bytes=' + r}, raw=True)
+            self.assertEqual((code, body == data[a:b], h['Content-Range'], int(h['Content-Length'])), (206, True, f'bytes {a}-{b - 1}/{n}', b - a), r)
+        for r in (f'{n}-', '-0'):
+            code, h, _ = self.s.get(u, headers={'Range': 'bytes=' + r})
+            self.assertEqual((code, h['Content-Range']), (416, f'bytes */{n}'), r)
+        for r in ('5-2', 'x-y', '0-1,5-6', '-'):
+            self.assertEqual(self.s.get(u, headers={'Range': 'bytes=' + r}, raw=True)[2], data, r)
+        tag = h['ETag']
+        self.assertEqual(self.s.get(u, headers={'If-None-Match': tag})[0], 304)
+        self.assertEqual(self.s.get(u, headers={'Range': 'bytes=0-9', 'If-Range': '"old"'})[0], 200)
+        self.assertEqual(self.s.get(u, headers={'Range': 'bytes=0-9', 'If-Range': tag})[0], 206)
+
+    def test_search(self):
+        page = self.s.get('/search?q=boil+water')[2]
+        self.assertLess(page.index('Emergency pages</h2>'), page.index('Manuals and documents</h2>'))
+        self.assertIn('/emergency/no-clean-water', page)
+        self.assertRegex(page, r'/file/[^"]+\.pdf#page=\d+')
+        for q in ('"', "'", '""" OR', 'a AND', 'NEAR(', 'title:x', '*', '-', '^burn', 'burn*', '(((', '\\', '%', 'x' * 900, 'žltá voda', '日本語', '\x00', '\x02\x03', '<script>alert(1)</script>',
+                  "'; drop table pages; --", 'OR AND NOT', 'the', '{}[]', '112', ' ', 'water ' * 30, '\ud83d\ude00'.encode('utf-16', 'surrogatepass').decode('utf-16')):
+            u = '/search?q=' + urllib.parse.quote(q)
+            code, _, page = self.s.get(u)
+            self.assertEqual(code, 200, q)
+            self.assertNotIn('<script>alert', page)
+            self.assertNotIn('does not work', page, q)
+        self.assertEqual(self.s.get('/search?q=%ff%fe&q=2&' + '&'.join(f'a{i}=1' for i in range(50)))[0], 400)
+
+    def test_odd_page_numbers(self):
+        u = '/read/2-survival/power/outage/cpsc-464-carbon-monoxide.pdf?page='
+        for p, code in (('1', 200), ('2', 200), ('3', 404), ('0', 404), ('-1', 404), ('x', 404), ('9999999', 404), ('', 200)):
+            self.assertEqual(self.s.get(u + p)[0], code, p)
+
+    def test_without_archive_server(self):
+        for u in ('/archives', '/archives?q=burn&topic=medical', '/', '/emergency/burns', '/ai'):
+            t = time.monotonic()
+            code, _, page = self.s.get(u)
+            self.assertEqual(code, 200)
+            self.assertLess(time.monotonic() - t, 2, u)
+        self.assertIn('The archive server does not answer', self.s.get('/archives')[2])
+        self.assertIn('KoboldCpp does not answer', self.s.get('/ai')[2])
+
+    def test_big_file_does_not_fill_memory(self):
+        big = max((p for p in LIB.glob('5-software/*/*') if p.is_file()), key=lambda p: p.stat().st_size)
+        c = http.client.HTTPConnection('127.0.0.1', self.s.port, timeout=20)
+        c.request('GET', '/file/' + urllib.parse.quote(big.relative_to(LIB).as_posix()))
+        r, got = c.getresponse(), 0
+        self.assertEqual(int(r.headers['Content-Length']), big.stat().st_size)
+        while got < min(300e6, big.stat().st_size):
+            got += len(r.read(1 << 20))
+        status = Path(f'/proc/{self.s.p.pid}/status')
+        if status.exists():
+            mb = int(re.search(r'VmHWM:\s+(\d+)', status.read_text())[1]) / 1024
+            print(f'\n  peak server memory {mb:.0f} MB', end=' ')
+            self.assertLess(mb, 150)
+        c.close()
+
+
+class Starting(unittest.TestCase):
+    def test_port_taken_then_next(self):
+        with socket.socket() as s:
+            s.bind(('127.0.0.1', 0))
+            s.listen()
+            taken = s.getsockname()[1]
+            x = Site(port=taken)
+            try:
+                self.assertNotEqual(x.port, taken)
+                self.assertIn('is taken', x.first)
+                self.assertEqual(x.get('/')[0], 200)
+            finally:
+                x.stop()
+
+    def test_only_loopback_and_clean_stop(self):
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            x = Site()
+            if Path('/proc/net/tcp').exists():
+                rows = [r.split()[1] for r in Path('/proc/net/tcp').read_text().splitlines()[1:]]
+                self.assertEqual([r for r in rows if r.endswith(f':{x.port:04X}') and not r.startswith('0100007F')], [])
+            t = time.monotonic()
+            self.assertEqual(x.stop(sig), 0)
+            self.assertLess(time.monotonic() - t, 3)
+
+    def test_log(self):
+        x = Site()
+        x.get('/search?q=secretword')
+        x.get('/emergency/burns%0afake')
+        x.stop()
+        time.sleep(.2)
+        self.assertEqual(len(x.log), 2, x.log)
+        self.assertNotIn('secretword', ''.join(x.log))
+        x = Site('--quiet')
+        x.get('/')
+        x.stop()
+        time.sleep(.2)
+        self.assertEqual(x.log, [])
+
+    def test_server_mode(self):
+        """Listens on all addresses for a moment, but only for the invented name library.test."""
+        x = Site('--host', '0.0.0.0', '--allow-host', 'library.test', '--allow-host', '100.64.0.9', '--open')
+        try:
+            self.assertEqual(x.get('/', host='library.test')[0], 200)
+            self.assertEqual(x.get('/', host='LIBRARY.test:8092')[0], 200)
+            self.assertEqual(x.get('/', host='100.64.0.9:8092')[0], 200)
+            for h in ('evil.example', '192.168.1.10', 'x.library.test'):
+                self.assertEqual(x.get('/', host=h)[0], 421, h)
+            page = x.get('/ai', host='library.test')[2]
+            self.assertIn('does not run on this server', page)
+            self.assertNotIn(str(LIB), x.get('/help', host='library.test')[2])
+            self.assertEqual(x.get('/', 'POST', host='library.test')[0], 501)
+            self.assertEqual(x.get('/file/.index/pages.db', host='library.test')[0], 404)
+        finally:
+            x.stop()
+        time.sleep(.2)
+        self.assertIn('--open is ignored', ''.join(x.log))
+        self.assertNotIn('WARNING', ''.join(x.log))
+        x = Site('--host', '0.0.0.0')
+        try:
+            self.assertEqual(x.get('/', host='192.168.1.10')[0], 421)
+        finally:
+            x.stop()
+        time.sleep(.2)
+        self.assertIn('WARNING', ''.join(x.log))
+
+    def test_too_many_and_too_slow_visitors(self):
+        x = Site('--max-requests', '8')
+        try:
+            idle = [socket.create_connection(('127.0.0.1', x.port)) for _ in range(6)]
+            for s in idle[:3]:
+                s.sendall(b'GET / HTTP/1.1\r\nHost: loc')
+            time.sleep(.5)
+            self.assertEqual(x.get('/')[0], 503)
+            for _ in range(24):                         # dripping bytes does not keep a slot
+                time.sleep(.5)
+                try:
+                    idle[0].sendall(b'a')
+                except OSError:
+                    break
+            self.assertEqual(x.get('/')[0], 200)
+            for s in idle:
+                s.close()
+        finally:
+            x.stop()
+
+
+class Archive(unittest.TestCase):
+    """A pretend archive server."""
+    FEED = b'<?xml version="1.0"?><feed><entry><link href="/content/mdwiki_en_all_maxi_2025-11" /></entry><entry><link href="/content/zimgit-water_en_2024-08" /></entry></feed>'
+    HITS = b'<rss><channel><item><title>Burn &lt;b&gt;</title><link>/content/mdwiki_en_all_maxi_2025-11/Burn</link><description>&lt;b&gt;Burn&lt;/b&gt; text</description><book><title>MDWiki</title></book></item><item><title>Bad</title><link>javascript:alert(1)</link></item></channel></rss>'
+    slow = 0
+
+    def setUp(self):
+        test = self
+        test.asked = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                test.asked.append(self.path)
+                time.sleep(test.slow)
+                data = test.FEED if self.path.startswith('/catalog') else test.HITS
+                self.send_response(200)
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *a):
+                pass
+        self.k = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
+        self.k.daemon_threads = True
+        self.url = f'http://127.0.0.1:{self.k.server_port}'
+        threading.Thread(target=self.k.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        self.k.shutdown()
+        self.k.server_close()
+
+    def test_search_and_links(self):
+        x = Site(kiwix=self.url)
+        try:
+            page = x.get('/archives?q=burn&topic=medical')[2]
+            self.assertIn(f'href="{self.url}/content/mdwiki_en_all_maxi_2025-11/Burn"', page)
+            self.assertIn('Burn &lt;b&gt;', page)
+            self.assertNotIn('javascript:', page)
+            if (LIB / COLLECTED).exists():
+                self.assertIn(f'{self.url}/content/zimgit-water_en_2024-08/files/', x.get('/read/' + COLLECTED)[2])
+            self.assertTrue(any('books.name=mdwiki_en_all_maxi_2025-11&' in a for a in self.asked))
+        finally:
+            x.stop()
+
+    def test_links_use_the_visitors_name(self):
+        x = Site('--host', '0.0.0.0', '--allow-host', 'library.test', kiwix=self.url)
+        try:
+            page = x.get('/archives?q=burn', host='library.test:8092')[2]
+            self.assertIn('href="http://library.test:8090/content/mdwiki_en_all_maxi_2025-11/Burn"', page)
+            self.assertNotIn(self.url, page)
+        finally:
+            x.stop()
+        x = Site('--host', '0.0.0.0', '--allow-host', 'library.test', '--kiwix-link', 'http://wiki.test:1234', kiwix=self.url)
+        try:
+            self.assertIn('href="http://wiki.test:1234/content/', x.get('/archives?q=burn', host='library.test')[2])
+        finally:
+            x.stop()
+
+    def test_hanging_archive_server(self):
+        self.slow = 30
+        x = Site(kiwix=self.url)
+        try:
+            for u in ('/archives', '/archives?q=burn', '/', '/emergency/burns'):
+                t = time.monotonic()
+                self.assertEqual(x.get(u)[0], 200)
+                self.assertLess(time.monotonic() - t, 2.5, u)
+        finally:
+            x.stop()
+
+
+class SmallCopy(unittest.TestCase):
+    """A read-only copy with spaces in the path, hostile file content, a link that leads outside, and new pages."""
+    def test_read_only_with_spaces(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = Path(tmp) / 'my library ž (copy)'
+            shutil.copytree(LIB / '1-emergency', lib / '1-emergency')
+            (lib / '2-survival/water').mkdir(parents=True)
+            (lib / '.index').mkdir()
+            (Path(tmp) / 'secret.txt').write_text('root: secret')
+            (lib / '2-survival/water/out.txt').symlink_to(Path(tmp) / 'secret.txt')
+            (lib / '2-survival/water/hidden.txt').symlink_to(lib / '.index/warnings.json')
+            (lib / '2-survival/water/a b #1 & <i>.txt').write_text('=== page 1 ===\n<script>alert(1)</script> pump\n=== page 7 ===\nseven\n') if os.name != 'nt' else None
+            (lib / '2-survival/water/plain file #2.txt').write_text('=== page 1 ===\n<script>alert(1)</script> pump\n=== page 7 ===\nseven\n')
+            (lib / '1-emergency/new-topic.md').write_text('# New <b>topic</b>\n\n## Do this first\n\n1. One <img src=x>\n2. Two [x](javascript:alert(1)) [1: p. 7]\n\n```\n**raw** <b>\n```\n\n## Source files\n\n1. `2-survival/water/plain file #2.txt`\n')
+            (lib / '2-survival/INDEX.md').write_text('# 2-survival\n\nAbout.\n\n- `2-survival/water`: Water. (1 files)\n')
+            (lib / '2-survival/water/INDEX.md').write_text('# x\n\nWater.\n\n- `2-survival/water/plain file #2.txt` (1 KB): Pump <u>book</u> (X, 1999). About.\n- `2-survival/water/gone.pdf` (1 KB): Gone.\n')
+            (lib / '.index/warnings.json').write_text('{"2-survival/water/plain file #2.txt": "OUTDATED <x>"}')
+            db = sqlite3.connect(lib / '.index/pages.db')
+            db.execute("CREATE VIRTUAL TABLE pages using fts5(path unindexed, page unindexed, title, body, boost unindexed, tokenize='porter unicode61')")
+            db.execute("insert into pages values('1-emergency/burns.md',1,'Burns','pump burn',1.6)")
+            db.execute("insert into pages values('2-survival/water/plain file #2.txt',1,'f','<script>alert(1)</script> pump',1.0)")
+            db.commit()
+            db.close()
+            everything = [lib, *lib.rglob('*')]
+            for p in everything:
+                if not p.is_symlink():
+                    p.chmod(stat.S_IRUSR | (stat.S_IXUSR if p.is_dir() else 0))
+            before = {p: p.lstat().st_mtime_ns for p in [lib, *lib.rglob('*')]}
+            x = Site(library=lib)
+            try:
+                code, _, page = x.get('/emergency/new-topic')
+                self.assertEqual(code, 200)
+                self.assertIn('One &lt;img src=x&gt;', page)
+                self.assertNotIn('href="javascript', page)
+                self.assertIn('**raw** &lt;b&gt;', page)
+                self.assertIn('/read/2-survival/water/plain%20file%20%232.txt?page=7', page)
+                self.assertIn('/emergency/new-topic', x.get('/')[2])
+                for u in ('/browse/2-survival/water', '/search?q=pump', '/read/2-survival/water/plain%20file%20%232.txt'):
+                    code, _, page = x.get(u)
+                    self.assertEqual(code, 200, u)
+                    self.assertNotRegex(page, '<script>|<u>|<x>')
+                self.assertIn('Emergency pages</h2>', x.get('/search?q=pump')[2])
+                self.assertIn('Not on this copy', x.get('/browse/2-survival/water')[2])
+                self.assertNotIn('out.txt', x.get('/browse/2-survival/water')[2])
+                for f in ('out.txt', 'hidden.txt'):
+                    for pre in ('/file/', '/read/', '/doc/'):
+                        self.assertEqual(x.get(pre + '2-survival/water/' + f)[0], 404)
+                self.assertEqual(x.get('/emergency/burns')[0], 200)      # its sources are missing here
+                for u in ('/', '/archives', '/browse/2-survival', '/print', '/ai', '/help'):
+                    self.assertEqual(x.get(u)[0], 200, u)
+            finally:
+                x.stop()
+            self.assertEqual({p: p.lstat().st_mtime_ns for p in [lib, *lib.rglob('*')]}, before)
+            for p in everything:
+                if not p.is_symlink():
+                    p.chmod(0o700)
+            # broken or missing database: emergency pages are still searched
+            (lib / '.index/pages.db').write_bytes(b'broken' * 1000)
+            x = Site(library=lib)
+            try:
+                page = x.get('/search?q=tourniquet')[2]
+                self.assertIn('/emergency/severe-bleeding', page)
+                self.assertIn('does not work on this copy', page)
+            finally:
+                x.stop()
+
+    def test_no_library(self):
+        p = subprocess.run([sys.executable, str(SERVER), '--library', '/nowhere'], capture_output=True, text=True, timeout=10)
+        self.assertEqual(p.returncode, 2)
+        self.assertIn('No library found', p.stderr)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2, warnings='ignore')

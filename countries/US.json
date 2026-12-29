@@ -1,0 +1,91 @@
+{
+  "code": "US",
+  "name": "United States",
+  "adjective": "American",
+  "language": "English",
+  "numbers": [
+    {
+      "number": "911",
+      "for": "All emergencies: police, ambulance, fire",
+      "local": "",
+      "short": "All emergencies"
+    },
+    {
+      "number": "988",
+      "for": "Suicide and crisis line (call or text)",
+      "local": "",
+      "short": "Suicide and crisis line"
+    },
+    {
+      "number": "1-800-222-1222",
+      "for": "Poison Help, day and night",
+      "local": "",
+      "short": "Poison Help"
+    }
+  ],
+  "numbers_from": "[2] [3] [4]",
+  "call": {
+    "ambulance": "911",
+    "fire": "911",
+    "police": "911",
+    "gas": "911"
+  },
+  "sirens": [
+    {
+      "sound": "**Outdoor siren**",
+      "length": "Differs from town to town",
+      "meaning": "**Danger outside**, often a tornado. **Go inside**"
+    },
+    {
+      "sound": "**Phone: special tone and vibration, repeated twice**",
+      "length": "A few seconds",
+      "meaning": "**Wireless Emergency Alert.** Read it and do what it says"
+    }
+  ],
+  "sirens_from": "[5] [6]",
+  "siren_note": "**There is no national siren code.** Each city or county decides when to use them. Many places do not sound an all clear. Ask your local emergency management office before you need it.",
+  "steps": [
+    "**Go inside** and turn on local radio, TV or NOAA Weather Radio.",
+    "**Tornado?** Go to the lowest floor, to a small inner room without windows. [7: p. 15]",
+    "**Do what the alert or message says.**",
+    "**Stay inside until local media say it is over.** A silent siren does not mean it is safe."
+  ],
+  "steps_from": "[5]",
+  "words": [],
+  "sources": [
+    {
+      "title": "988 Suicide and Crisis Lifeline (988 and 911)",
+      "url": "https://988lifeline.org/contact-us/",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "US Health Resources and Services Administration: Poison Help (and when to call 911)",
+      "url": "https://poisonhelp.hrsa.gov/what-you-can-do",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "FCC and FEMA: emergency communication tips",
+      "url": "https://www.fcc.gov/fcc-fema-emergency-tips",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "National Weather Service: outdoor siren questions",
+      "url": "https://www.weather.gov/dvn/sirenFAQ",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "National Weather Service: Wireless Emergency Alerts",
+      "url": "https://www.weather.gov/wrn/wea",
+      "checked": "29 December 2026"
+    },
+    {
+      "file": "2-survival/war/civilian-guides/fema-are-you-ready.pdf",
+      "title": "FEMA, 2020"
+    }
+  ],
+  "maps": [
+    "maps_en_united-states-of-america_2026-06"
+  ],
+  "neighbours": [],
+  "documents": []
+}

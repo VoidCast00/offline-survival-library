@@ -1,0 +1,171 @@
+{
+  "code": "PL",
+  "name": "Poland",
+  "adjective": "Polish",
+  "language": "Polish",
+  "numbers": [
+    {
+      "number": "112",
+      "for": "All emergencies",
+      "local": "numer alarmowy",
+      "short": "All emergencies"
+    },
+    {
+      "number": "999",
+      "for": "Ambulance",
+      "local": "pogotowie ratunkowe",
+      "short": "Ambulance"
+    },
+    {
+      "number": "998",
+      "for": "Fire",
+      "local": "straż pożarna",
+      "short": "Fire"
+    },
+    {
+      "number": "997",
+      "for": "Police",
+      "local": "policja",
+      "short": "Police"
+    },
+    {
+      "number": "992",
+      "for": "Gas leak",
+      "local": "pogotowie gazowe"
+    },
+    {
+      "number": "993",
+      "for": "Heating failure",
+      "local": "pogotowie ciepłownicze"
+    },
+    {
+      "number": "994",
+      "for": "Water supply failure",
+      "local": "pogotowie wodociągowe"
+    }
+  ],
+  "numbers_from": "[2: p. 3] [3]",
+  "call": {
+    "ambulance": "999 or 112",
+    "fire": "998 or 112",
+    "police": "997 or 112",
+    "gas": "992 or 112"
+  },
+  "sirens": [
+    {
+      "sound": "**Rising and falling**",
+      "length": "3 minutes",
+      "meaning": "**Alarm.** Spoken: \"Uwaga! Uwaga! Uwaga! Ogłaszam alarm...\" and the reason"
+    },
+    {
+      "sound": "**Steady**",
+      "length": "3 minutes",
+      "meaning": "**All clear.** Spoken: \"Odwołuję alarm...\""
+    }
+  ],
+  "sirens_from": "[2: p. 24] [4]",
+  "siren_note": "A yellow triangle can also be used as a visual alarm sign.",
+  "steps": [
+    "**Listen to the spoken message**, or turn on radio or TV. It names the danger and the area.",
+    "**Do what the message says.**",
+    "**Bombs or shelling possible?** Take cover now. See `air-raid-and-shelling.md`.",
+    "**Wait for the all clear:** steady for 3 minutes."
+  ],
+  "steps_from": "[2: p. 24] [4]",
+  "words": [
+    [
+      "UWAGA",
+      "Attention, warning"
+    ],
+    [
+      "Alarm",
+      "Alarm"
+    ],
+    [
+      "Odwołuję alarm",
+      "The alarm is cancelled"
+    ],
+    [
+      "Skażenie",
+      "Contamination"
+    ],
+    [
+      "Niebezpieczeństwo",
+      "Danger"
+    ],
+    [
+      "Powódź",
+      "Flood"
+    ],
+    [
+      "Schron",
+      "Shelter"
+    ],
+    [
+      "Piwnica",
+      "Cellar"
+    ],
+    [
+      "Ewakuacja",
+      "Evacuation"
+    ],
+    [
+      "Pomocy!",
+      "Help!"
+    ],
+    [
+      "Pali się!",
+      "Fire!"
+    ],
+    [
+      "Ranny",
+      "Injured"
+    ],
+    [
+      "Potrzebuję lekarza",
+      "I need a doctor"
+    ],
+    [
+      "Woda pitna",
+      "Drinking water"
+    ],
+    [
+      "Miny",
+      "Mines"
+    ]
+  ],
+  "sources": [
+    {
+      "file": "4-global/poland/safety-handbook-ENGLISH.pdf",
+      "title": "Government of Poland, in English"
+    },
+    {
+      "title": "Polish patient portal: ambulance and emergency number",
+      "url": "https://pacjent.gov.pl/pogotowie-i-numer-alarmowy",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "Government Centre for Security: alarm signals",
+      "url": "https://www.gov.pl/web/rcb-en/alarm-signals",
+      "checked": "29 December 2026"
+    }
+  ],
+  "maps": [
+    "maps_en_poland_2026-06"
+  ],
+  "neighbours": [
+    "SK",
+    "CZ",
+    "DE",
+    "UA"
+  ],
+  "documents": [
+    {
+      "url": "https://www.gov.pl/attachment/9aa63303-0c11-4756-9369-646f5ef4a595",
+      "path": "safety-handbook-ENGLISH.pdf",
+      "title": "Safety Handbook, Government of Poland (in English)",
+      "about": "Official Polish household advice for crisis and war: supplies, alarms, shelter, evacuation, emergency numbers.",
+      "caution": "Current when this list was made. Check for a newer edition."
+    }
+  ]
+}

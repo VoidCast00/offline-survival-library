@@ -1,0 +1,167 @@
+{
+  "code": "HU",
+  "name": "Hungary",
+  "adjective": "Hungarian",
+  "language": "Hungarian",
+  "numbers": [
+    {
+      "number": "112",
+      "for": "All emergencies",
+      "local": "segélyhívó",
+      "short": "All emergencies"
+    },
+    {
+      "number": "104",
+      "for": "Ambulance",
+      "local": "mentők",
+      "short": "Ambulance"
+    },
+    {
+      "number": "105",
+      "for": "Fire",
+      "local": "tűzoltóság",
+      "short": "Fire"
+    },
+    {
+      "number": "107",
+      "for": "Police",
+      "local": "rendőrség",
+      "short": "Police"
+    }
+  ],
+  "numbers_from": "[2] [3]",
+  "call": {
+    "ambulance": "104 or 112",
+    "fire": "105 or 112",
+    "police": "107 or 112",
+    "gas": "105 or 112"
+  },
+  "sirens": [
+    {
+      "sound": "**Rising and falling, without a break**",
+      "length": "2 minutes",
+      "meaning": "**Disaster alarm** (Katasztrófariadó)"
+    },
+    {
+      "sound": "**Rising and falling, 3 times**",
+      "length": "30 seconds each, 30 seconds between",
+      "meaning": "**Air raid** (Légiriadó)"
+    },
+    {
+      "sound": "**Steady, 2 times**",
+      "length": "30 seconds each, 30 seconds between",
+      "meaning": "**All clear** (Riadó elmúlt)"
+    },
+    {
+      "sound": "One short growl that rises and fades",
+      "length": "6 seconds",
+      "meaning": "Test only"
+    }
+  ],
+  "sirens_from": "[4] [5]",
+  "siren_note": "Spoken instructions follow. In a test the message says \"Figyelem, ez próba\".",
+  "steps": [
+    "**Listen to the spoken instructions** and follow them.",
+    "**They may tell you to stay inside** with doors and windows closed, **or to leave** for a named place.",
+    "**Air raid signal?** Take cover now. See `air-raid-and-shelling.md`.",
+    "**Wait for the all clear:** two steady tones."
+  ],
+  "steps_from": "[5]",
+  "words": [
+    [
+      "FIGYELEM",
+      "Attention, warning"
+    ],
+    [
+      "Katasztrófariadó",
+      "Disaster alarm"
+    ],
+    [
+      "Légiriadó",
+      "Air raid"
+    ],
+    [
+      "Riadó elmúlt",
+      "All clear"
+    ],
+    [
+      "Ez próba",
+      "This is a test"
+    ],
+    [
+      "Veszély",
+      "Danger"
+    ],
+    [
+      "Árvíz",
+      "Flood"
+    ],
+    [
+      "Óvóhely",
+      "Shelter"
+    ],
+    [
+      "Pince",
+      "Cellar"
+    ],
+    [
+      "Kiürítés",
+      "Evacuation"
+    ],
+    [
+      "Segítség!",
+      "Help!"
+    ],
+    [
+      "Tűz van!",
+      "Fire!"
+    ],
+    [
+      "Sérült",
+      "Injured"
+    ],
+    [
+      "Orvosra van szükségem",
+      "I need a doctor"
+    ],
+    [
+      "Ivóvíz",
+      "Drinking water"
+    ],
+    [
+      "Aknák",
+      "Mines"
+    ]
+  ],
+  "sources": [
+    {
+      "title": "Hungarian police: emergency numbers",
+      "url": "https://www.police.hu/hu/hirek-es-informaciok/legfrissebb-hireink/szervezeti-hirek/tiz-ev-tobb-millio-segelyhivas",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "Hungarian Disaster Management, Nograd: winter dangers and numbers",
+      "url": "https://nograd.katasztrofavedelem.hu/25108/teli-veszelyek",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "Hungarian Disaster Management, Tolna: siren signals",
+      "url": "https://tolna.katasztrofavedelem.hu/34131/szirenajelek",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "Hungarian Disaster Management: MoLaRi alarm system",
+      "url": "https://www.katasztrofavedelem.hu/49/molari-rendszer",
+      "checked": "29 December 2026"
+    }
+  ],
+  "maps": [
+    "maps_en_hungary_2026-06"
+  ],
+  "neighbours": [
+    "SK",
+    "AT",
+    "UA"
+  ],
+  "documents": []
+}

@@ -1,0 +1,7 @@
+# built libraries never belong in this repository
+library-*/
+*.zim
+*.gguf
+*.part
+__pycache__/
+*.pyc

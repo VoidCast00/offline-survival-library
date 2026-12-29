@@ -1,0 +1,159 @@
+{
+  "code": "CZ",
+  "name": "Czechia",
+  "adjective": "Czech",
+  "language": "Czech",
+  "numbers": [
+    {
+      "number": "112",
+      "for": "All emergencies",
+      "local": "tísňová linka",
+      "short": "All emergencies"
+    },
+    {
+      "number": "155",
+      "for": "Ambulance",
+      "local": "záchranná služba",
+      "short": "Ambulance"
+    },
+    {
+      "number": "150",
+      "for": "Fire",
+      "local": "hasiči",
+      "short": "Fire"
+    },
+    {
+      "number": "158",
+      "for": "Police",
+      "local": "policie",
+      "short": "Police"
+    },
+    {
+      "number": "156",
+      "for": "City police",
+      "local": "městská policie"
+    }
+  ],
+  "numbers_from": "[2] [3]",
+  "call": {
+    "ambulance": "155 or 112",
+    "fire": "150 or 112",
+    "police": "158 or 112",
+    "gas": "150 or 112"
+  },
+  "sirens": [
+    {
+      "sound": "**Rising and falling**",
+      "length": "140 seconds, up to 3 times, about 3 minutes apart",
+      "meaning": "**General warning** (Všeobecná výstraha). The only public warning signal"
+    },
+    {
+      "sound": "Steady, first Wednesday of the month at 12:00",
+      "length": "140 seconds",
+      "meaning": "Test only"
+    },
+    {
+      "sound": "Steady with one short break, or a two-tone \"HÓ-ŘÍ\"",
+      "length": "1 minute",
+      "meaning": "Calls the fire brigade. Not a warning for you"
+    }
+  ],
+  "sirens_from": "[4] [5]",
+  "siren_note": "Spoken details follow from the siren, town loudspeakers, radio and TV. There is no all-clear siren tone in the official list: wait for the spoken message.",
+  "steps": [
+    "**Take shelter in a building at once.** The exception is a flood: then you may have to leave.",
+    "**Turn on radio or TV** and do what the message says. In a power cut use a battery radio.",
+    "**Stay until the message says it is over.**"
+  ],
+  "steps_from": "[4]",
+  "words": [
+    [
+      "POZOR",
+      "Attention, warning"
+    ],
+    [
+      "Všeobecná výstraha",
+      "General warning"
+    ],
+    [
+      "Nebezpečí",
+      "Danger"
+    ],
+    [
+      "Zkouška sirén",
+      "Siren test"
+    ],
+    [
+      "Povodeň",
+      "Flood"
+    ],
+    [
+      "Úkryt",
+      "Shelter"
+    ],
+    [
+      "Sklep",
+      "Cellar"
+    ],
+    [
+      "Evakuace",
+      "Evacuation"
+    ],
+    [
+      "Pomoc!",
+      "Help!"
+    ],
+    [
+      "Hoří!",
+      "Fire!"
+    ],
+    [
+      "Zraněný",
+      "Injured"
+    ],
+    [
+      "Potřebuji lékaře",
+      "I need a doctor"
+    ],
+    [
+      "Pitná voda",
+      "Drinking water"
+    ],
+    [
+      "Miny",
+      "Mines"
+    ]
+  ],
+  "sources": [
+    {
+      "title": "Fire Rescue Service of the Czech Republic: emergency calls",
+      "url": "https://hzscr.gov.cz/tisnova-komunikace-v-ceske-republice",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "Czech Telecommunication Office: emergency lines, 2025",
+      "url": "https://ctu.gov.cz/sites/default/files/obsah/soubory-ke-stazeni/Letaky/Barevn%C3%A9%20linky_Final_2025.pdf",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "Fire Rescue Service of the Czech Republic: warning",
+      "url": "https://hzscr.gov.cz/varovani-2",
+      "checked": "29 December 2026"
+    },
+    {
+      "title": "Fire Rescue Service of the Czech Republic: terms, fire alarm",
+      "url": "https://hzscr.gov.cz/clanek/pojmy-2-cast.aspx?q=Y2hudW09MTU%3D",
+      "checked": "29 December 2026"
+    }
+  ],
+  "maps": [
+    "maps_en_czech-republic_2026-06"
+  ],
+  "neighbours": [
+    "SK",
+    "PL",
+    "DE",
+    "AT"
+  ],
+  "documents": []
+}
