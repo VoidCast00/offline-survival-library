@@ -13,7 +13,7 @@ TOPICS = {
     'medical': ['mdwiki_en_all_maxi', 'wikipedia_en_medicine_maxi', 'medlineplus.gov_en_all', 'nhs.uk_en_medicines', 'irp.fas.org_en_military-medicine', 'medicalsciences.stackexchange.com_en_all'],
     'practical': ['appropedia_en_all_maxi', 'energypedia_en_all_maxi', 'solar.lowtechmagazine.com_mul_all', 'cd3wdproject.org_en_all', 'outdoors.stackexchange.com_en_all', 'sustainability.stackexchange.com_en_all', 'gardening.stackexchange.com_en_all', 'cooking.stackexchange.com_en_all'],
     'repair': ['ifixit_en_all', 'diy.stackexchange.com_en_all', 'mechanics.stackexchange.com_en_all', 'woodworking.stackexchange.com_en_all', 'ham.stackexchange.com_en_all'],
-    'encyclopedia': ['wikipedia_en_all_nopic', 'wikibooks_en_all_nopic'],
+    'encyclopedia': ['wikipedia_en_all_nopic', 'wikipedia_en_top_maxi', 'wikipedia_en_all_mini', 'wikibooks_en_all_nopic'],
 }
 STOP = set('a an and are as at be by can could do does for from has have how i if in into is it its me my of on or our should so some that the their then there they this to use used using was we what when where which who why will with without would you your get make need best way much many long'.split())
 

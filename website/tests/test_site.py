@@ -533,7 +533,7 @@ class Archive(unittest.TestCase):
     """A pretend archive server."""
     FEED = b'<?xml version="1.0"?><feed><entry><link href="/content/mdwiki_en_all_maxi_2025-11" /></entry><entry><link href="/content/zimgit-water_en_2024-08" /></entry></feed>'
     HITS = b'<rss><channel><item><title>Burn &lt;b&gt;</title><link>/content/mdwiki_en_all_maxi_2025-11/Burn</link><description>&lt;b&gt;Burn&lt;/b&gt; text</description><book><title>MDWiki</title></book></item><item><title>Bad</title><link>javascript:alert(1)</link></item></channel></rss>'
-    slow = 0
+    slow, lack = 0, ''
     BAD = b'''<html><head><title>T</title><style>x{}</style></head><body onload="evil()"><h1>Burn &amp; <i>scald</i></h1><script>evil()</script>
 <p onclick="evil()" style="color:red" class="k">Cool it. <a href="javascript:evil()">js</a> <a href="Skin?x=1#Top">skin</a> <a href="https://example.org/">out</a> <a href="../../../../catalog">up</a>
 <a href="#Later">later</a> <a href="//example.org/x">other</a></p><iframe src="/"></iframe><svg><script>evil()</script></svg><img src="data:image/png;base64,AA"><img src="https://example.org/a.png"><img src="I/a%20b.png" onerror="evil()" alt="&quot;&gt;<script>">
@@ -551,6 +551,8 @@ class Archive(unittest.TestCase):
             def do_GET(self):
                 test.asked.append(self.path)
                 time.sleep(test.slow)
+                if test.lack and test.lack in self.path:
+                    return self.send_error(404)
                 kind, data = 'text/xml', test.FEED if self.path.startswith('/catalog') else test.HITS
                 if self.path.startswith('/raw/'):
                     page = test.PAGES.get(self.path.split('/content/', 1)[1])
@@ -623,6 +625,22 @@ class Archive(unittest.TestCase):
         x = Site(kiwix=self.url)
         try:
             self.assertEqual(re.findall(r'<h3><a [^>]*>([^<]*)', x.get('/search?q=burn&part=medical')[2]), ['Burn', 'Scald', 'Fire', 'Heat'])
+        finally:
+            x.stop()
+
+    def test_introductions_lead_to_the_whole_article(self):
+        mini, top = 'wikipedia_en_all_mini_2026-09', 'wikipedia_en_top_maxi_2026-12'
+        self.FEED = f'<feed><entry><link href="/content/{mini}"/></entry><entry><link href="/content/{top}"/></entry></feed>'.encode()
+        x = Site(kiwix=self.url)
+        try:
+            self.assertIn(f'href="/a/{mini}/Burn"', x.get('/search?q=burn&part=wikipedia')[2])
+            code, h, _ = x.get(f'/a/{mini}/Burn')
+            self.assertEqual((code, h['Location']), (302, f'/a/{top}/Burn'))
+            self.assertNotIn('only the introduction', x.get(f'/a/{top}/Burn')[2])
+            self.lack = f'/raw/{top}/'                       # not one of the most-read ones
+            code, _, page = x.get(f'/a/{mini}/Burn')
+            self.assertEqual(code, 200)
+            self.assertIn('This is only the introduction', page)
         finally:
             x.stop()
 

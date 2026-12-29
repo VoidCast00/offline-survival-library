@@ -1,5 +1,6 @@
 # part (see parts.tsv)	bytes	path	name	address (if this version is gone, the newest one is used)
 wiki-all	52690706555	3-knowledge/wikipedia/wikipedia_en_all_nopic_2026-06.zim	Wikipedia, every article, no pictures	https://download.kiwix.org/zim/wikipedia/wikipedia_en_all_nopic_2026-06.zim
+wiki-intro	14386799064	3-knowledge/wikipedia/wikipedia_en_all_mini_2026-09.zim	Wikipedia, only the introduction of every article	https://download.kiwix.org/zim/wikipedia/wikipedia_en_all_mini_2026-09.zim
 wiki-top	7748075450	3-knowledge/wikipedia/wikipedia_en_top_maxi_2026-12.zim	Wikipedia, most-read articles, with pictures	https://download.kiwix.org/zim/wikipedia/wikipedia_en_top_maxi_2026-12.zim
 med-wikipedia	1864210320	3-knowledge/medical/wikipedia_en_medicine_maxi_2026-10.zim	Medical Wikipedia, with pictures	https://download.kiwix.org/zim/wikipedia/wikipedia_en_medicine_maxi_2026-10.zim
 med-wiki	2302838768	3-knowledge/medical/mdwiki_en_all_maxi_2025-11.zim	MDWiki, medical encyclopedia edited by doctors	https://download.kiwix.org/zim/other/mdwiki_en_all_maxi_2025-11.zim

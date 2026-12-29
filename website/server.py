@@ -99,13 +99,14 @@ ARCHIVE_TOPICS = [
     ('medical', 'Medical', ['mdwiki_en_all_maxi', 'wikipedia_en_medicine_maxi', 'medlineplus.gov_en_all', 'nhs.uk_en_medicines', 'irp.fas.org_en_military-medicine', 'medicalsciences.stackexchange.com_en_all']),
     ('practical', 'Practical and energy', ['appropedia_en_all_maxi', 'energypedia_en_all_maxi', 'solar.lowtechmagazine.com_mul_all', 'cd3wdproject.org_en_all', 'outdoors.stackexchange.com_en_all', 'sustainability.stackexchange.com_en_all', 'gardening.stackexchange.com_en_all', 'cooking.stackexchange.com_en_all']),
     ('repair', 'Repair', ['ifixit_en_all', 'diy.stackexchange.com_en_all', 'mechanics.stackexchange.com_en_all', 'woodworking.stackexchange.com_en_all', 'ham.stackexchange.com_en_all']),
-    ('wikipedia', 'Wikipedia', ['wikipedia_en_all_nopic', 'wikipedia_en_top_maxi', 'wikibooks_en_all_nopic']),
+    ('wikipedia', 'Wikipedia', ['wikipedia_en_all_nopic', 'wikipedia_en_all_mini', 'wikipedia_en_top_maxi', 'wikibooks_en_all_nopic']),
 ]
-NAMES = {'wikipedia_en_all': 'Wikipedia', 'wikipedia_en_top': 'Wikipedia: most read', 'wikipedia_en_medicine': 'Wikipedia: medicine', 'mdwiki': 'MDWiki', 'medlineplus': 'MedlinePlus',
+NAMES = {'wikipedia_en_all_mini': 'Wikipedia: introductions', 'wikipedia_en_all': 'Wikipedia', 'wikipedia_en_top': 'Wikipedia: most read', 'wikipedia_en_medicine': 'Wikipedia: medicine', 'mdwiki': 'MDWiki', 'medlineplus': 'MedlinePlus',
          'nhs.uk': 'NHS medicines', 'irp.fas.org': 'Military medicine', 'ifixit': 'iFixit', 'energypedia': 'Energypedia', 'appropedia': 'Appropedia', 'cd3wd': 'CD3WD',
          'solar.lowtech': 'Low-tech Magazine', 'wikibooks': 'Wikibooks', 'diy.': 'Q&A: home repair', 'gardening.': 'Q&A: gardening', 'mechanics.': 'Q&A: cars and engines', 'cooking.': 'Q&A: cooking',
          'outdoors.': 'Q&A: outdoors', 'woodworking.': 'Q&A: woodworking', 'ham.': 'Q&A: ham radio', 'medicalsciences.': 'Q&A: medicine', 'sustainability.': 'Q&A: sustainable living'}
 SLOW = ('wikipedia_en_all',)       # searching every word takes long: look for titles first
+MINI, BEST_OF = 'wikipedia_en_all_mini', 'wikipedia_en_top_maxi'       # every article, but only its introduction; whole articles, but only the most read
 MAPS = 'maps_'                     # maps need the archive server's own page
 LISTS = ('zimgit-', 'usda-')       # only a list of PDFs made by a script; the texts are in collections-text
 LISTING = re.compile(r"^(Highest Voted|Newest|Recently Active|Unanswered) '|^(Category|Portal|Template):|\(disambiguation\)$")      # pages that only list other pages
@@ -1307,6 +1308,7 @@ class Site:
         with self.kiwix.pages:
             page = reader.Page(raw, book, path)
         name = self.book_title(book)
+        short = '<p class="note">This is only the introduction. This copy of the library has whole Wikipedia articles only for the most-read ones.</p>\n' if book.startswith(MINI) and path else ''
         toc = side = ''
         if len(page.toc) > 2:                # folded above the text on small screens, beside it on wide ones; CSS shows one of them
             links = '<ul role="list">' + ''.join(f'<li><a href="#{E(i)}">{E(t)}</a></li>' for i, t in page.toc[:80]) + '</ul>'
@@ -1316,7 +1318,7 @@ class Site:
         return self.frame(page.title, f'''<div class="reader{" two" if side else ""}"><div class="text">{self.archive_crumbs(book, name)}
 {self.book_search(book)}
 <h1>{E(page.title)}</h1>
-{toc}
+{short}{toc}
 <article class="art">{body}</article>
 <p class="meta end">From the archive {E(name)}. Something missing? <a href="{E(self.pub)}/content/{q(book)}/{q(path)}">Open the original page</a>.</p></div>{side}</div>''', '/archives', wide=True)
 
@@ -1841,6 +1843,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 to = reader.address(html.unescape(move[1]), book, real) if move else None
                 if to and to != f'/a/{q(book)}/{q(real)}':
                     return self.start(302, 'text/plain', 0, {'Location': to})
+                if book.startswith(MINI) and real:         # is the whole article among the most-read ones?
+                    whole = k.books.get(BEST_OF)
+                    try:
+                        found, there = k.open(whole, real) if whole else (None, '')
+                        if found:
+                            found.close()
+                            return self.start(302, 'text/plain', 0, {'Location': f'/a/{q(whole)}/{q(there)}'})
+                    except (NotFound, OSError):
+                        pass
                 return self.html(site.archive_article(book, real, text))
             return self.archive_file(r, kind, real)
 

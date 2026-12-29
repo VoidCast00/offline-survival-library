@@ -20,6 +20,7 @@ qa-home	medium	Making and repairing	Q&A: home, wood and cars	questions and answe
 qa-garden	medium	Making and repairing	Q&A: garden and kitchen	gardening, cooking, sustainable living
 qa-outdoors	medium	Making and repairing	Q&A: outdoors and radio	hiking, camping, ham radio
 wiki-top	medium	General knowledge	Wikipedia, most-read articles	with pictures
+wiki-intro	-	General knowledge	Wikipedia, introductions only	the first lines of every English article. Goes well with the most-read ones, instead of all of it
 wiki-all	full	General knowledge	Wikipedia, all of it	every English article, without pictures
 textbooks	medium	General knowledge	Textbooks	Wikibooks: school and university subjects
 map	small	Maps and programs	Map of your country	works in the browser
