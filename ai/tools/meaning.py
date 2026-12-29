@@ -3,7 +3,7 @@ into a list of numbers (a vector). A question becomes such a list too; the piece
 
 This file holds what making (build/meaning_index.py) and searching must have in common. Standard library only: 20,000 pieces need no vector database.
 """
-import json, math, operator, re, sqlite3, threading, urllib.parse
+import heapq, json, math, operator, re, sqlite3, threading, urllib.parse
 from pathlib import Path
 
 FILE = '.index/meaning.db'; VERSION = '1'
@@ -13,6 +13,8 @@ MODELS = {                       # start of the file name -> how this model want
     'bge-small-en-v1.5': {'ask': 'Represent this sentence for searching relevant passages: ', 'dims': 384}}
 PROBE = 'Boil the water for one minute before you drink it.'     # its vector is kept, to notice a model with other settings
 SIZE, MOST, TAIL = 1400, 2600, 220                               # characters: a piece, a table in one piece, words repeated from the piece before
+
+ROUGH, FEW = 128, 1500
 
 
 def model_of(name):
@@ -110,7 +112,7 @@ class Meaning:
                     rows = []
                     for path, page, boost, head, q in db.execute('select path, page, boost, head, q from pieces'):
                         v = memoryview(q).cast('b')
-                        if len(v) == dims: rows.append((path, page, boost / (math.sqrt(multiply(v, v)) or 1.0), head, v))
+                        if len(v) == dims: rows.append((path, page, boost / (math.sqrt(multiply(v, v)) or 1.0), head, v, v[:ROUGH], 1 / (math.sqrt(multiply(v[:ROUGH], v[:ROUGH])) or 1.0)))
                     self.rows = rows
                 finally: db.close()
             except (sqlite3.Error, KeyError, ValueError, TypeError): self.rows = None
@@ -124,8 +126,9 @@ class Meaning:
 
     def search(self, vector, n=50):
         """[(score, path, page, first words)] the best pages, each once."""
-        v = shorten(vector, int(self.info['dims'])); best = {}
-        for path, page, w, head, q in self.rows:
+        v = shorten(vector, int(self.info['dims'])); best = {}; short = v[:ROUGH]
+        some = heapq.nlargest(FEW, self.rows, key=lambda r: multiply(short, r[5]) * r[6])            # a quick look with the first numbers, then exactly
+        for path, page, w, head, q, *_ in some:
             s = multiply(v, q) * w
             if s > best.get((path, page), (0,))[0]: best[path, page] = (s, path, page, head)
         return sorted(best.values(), reverse=True)[:n]

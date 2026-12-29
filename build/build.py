@@ -245,7 +245,7 @@ def by_meaning(lib, url=''):
     """Make .index/meaning.db for the search by meaning, or only its new pieces. It needs a small AI model: the one in the library, or a KoboldCpp at `url` that has one."""
     import meaning_index as m  # noqa: PLC0415  (often not needed)
     if not url and not any(m.M.model_of(p.name)[0] for p in (lib / '5-software/ai/models').glob('*.gguf')): return
-    say('\nThe search by meaning. The first time this takes from 20 minutes to some hours. The library already works: Ctrl+C stops this, and next time it goes on from here.')
+    say('\nThe search by meaning. Most of it comes ready with the builder, the rest takes some minutes. The library already works: Ctrl+C stops this, and next time it goes on from here.')
     try:
         done = m.make(lib, url, say) if url else m.own_ai(lib, lambda u: m.make(lib, u, say))
         if done: checksums(lib)
@@ -334,7 +334,7 @@ def main():
     else: chosen = preset('small' if asking else 'pocket')
     ai = o.ai or old.get('ai') or 'none'
     if o.ai == 'none': chosen -= {'ai-small', 'ai-medium', 'ai-meaning'}
-    elif o.ai: chosen |= {'ai-small'} | ({'ai-medium'} if o.size in ('medium', 'full') else set())
+    elif o.ai: chosen |= {'ai-meaning', 'ai-small'} | ({'ai-medium'} if o.size in ('medium', 'full') else set())
     big = choose.weigh(cat, 'map') > BIG_MAP and 'map' not in old.get('parts', []) and not o.big_map
     if big and 'map' in chosen and (o.size or 'small') != 'full': chosen.discard('map'); notes.append(f"The map of {c['name']} is {size(choose.weigh(cat, 'map'))}, so it is left out. Tick it, or add --big-map, to get it.")
     names = {key(j) for j in cat if j['part'] and not must(j)}; wrong = [x for x in o.skip if x not in PARTS and x not in names]

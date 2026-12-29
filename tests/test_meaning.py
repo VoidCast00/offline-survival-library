@@ -48,6 +48,13 @@ class Meaning(unittest.TestCase):
         self.assertEqual(I.keep_what_fits(self.lib), 1); m = M.Meaning(self.lib); m.load(); self.assertNotIn(('2-survival/food/geese.txt', 2), {r[:2] for r in m.rows})      # old text is never found
         self.make(); self.assertEqual(len(H.asked), 2); self.assertEqual(I.keep_what_fits(self.lib), 0)
 
+    def test_ready_pieces_are_used(self):
+        self.make(); real, I.READY = I.READY, self.lib / 'ready.bin'
+        try:
+            n = I.write_ready(self.lib); self.assertNotIn(b'geese', I.READY.read_bytes()); (self.lib / M.FILE).unlink(); H.asked.clear(); self.assertEqual(self.make(), n); self.assertEqual(H.asked, [M.PROBE])
+            I.READY.write_bytes(I.READY.read_bytes()[:-5]); (self.lib / M.FILE).unlink(); H.asked.clear(); self.make(); self.assertGreater(len(H.asked), n)            # damaged: made anew
+        finally: I.READY = real
+
     def test_stopped_and_going_on(self):
         self.put('2-survival/long.txt', 'Title: Long\n' + ''.join(f'=== page {i} ===\nPage {i} tells about rope number {i} and how strong it is when wet, dry, old, new, knotted or cut in half.\n' for i in range(1, 41)))
         real, n = I.ask, []

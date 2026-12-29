@@ -62,11 +62,28 @@ def own_ai(lib, work):
             except (OSError, subprocess.TimeoutExpired): p.kill()
 
 
+READY = Path(__file__).resolve().parent / 'meaning-ready.bin'          # finished pieces of the books that everybody gets: only fingerprints and numbers, no text
+
+def ready(info):
+    """{fingerprint: numbers} from READY when it was made by the same model with the same settings, else {}."""
+    try:
+        head, _, data = READY.read_bytes().partition(b'\n'); have = json.loads(head); n = 12 + int(have['dims'])
+        if all(have[k] == info[k] for k in ('version', 'model', 'dims')) and len(data) % n == 0 and M.multiply(json.loads(have['probe']), json.loads(info['probe'])) > 0.97: return {data[i:i + 12]: data[i + 12:i + n] for i in range(0, len(data), n)}
+    except (OSError, ValueError, KeyError): pass
+    return {}
+
+
+def write_ready(root):
+    """For the people who make this project: write READY from the finished search by meaning of a library."""
+    db = sqlite3.connect(Path(root) / M.FILE); info = dict(db.execute('select k, v from info')); rows = dict(db.execute("select hash, q from pieces order by hash")); db.close()
+    READY.write_bytes(json.dumps(info).encode() + b'\n' + b''.join(h + q for h, q in sorted(rows.items()))); return len(rows)
+
+
 def make(root, url, say=print):
     probe, name = ask(url, [M.PROBE]); key, m = M.model_of(name)
     if not key: raise ValueError(f'This embeddings model is not known: {name}. Known: {", ".join(M.MODELS)}')
     root = Path(root); file, tmp = root / M.FILE, root / (M.FILE + '.part'); old = {}
-    info = {'version': M.VERSION, 'model': key, 'dims': str(m['dims']), 'probe': json.dumps([round(x, 5) for x in M.shorten(probe[0], m['dims'])])}
+    info = {'version': M.VERSION, 'model': key, 'dims': str(m['dims']), 'probe': json.dumps([round(x, 5) for x in M.shorten(probe[0], m['dims'])])}; old.update(ready(info))
     for f in (file, tmp):                                              # finished before, or stopped halfway
         if not f.is_file(): continue
         try:
@@ -92,4 +109,5 @@ def make(root, url, say=print):
     db.execute('vacuum'); db.close(); tmp.replace(file); say(f'  done, {file.stat().st_size // 10**6} MB, {round((time.monotonic() - start) / 60)} minutes'); return len(rows)
 
 
-if __name__ == '__main__': make(sys.argv[1], sys.argv[2], lambda s: print(s, flush=True))
+if __name__ == '__main__' and sys.argv[1] == '--write-ready': print(write_ready(sys.argv[2]), 'pieces')
+elif __name__ == '__main__': make(sys.argv[1], sys.argv[2], lambda s: print(s, flush=True))

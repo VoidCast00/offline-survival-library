@@ -63,7 +63,7 @@ bash 5-software/builder/build.sh
 
 **All of Wikipedia is too much?** It is more than half of `full`. Leave it out and tick "Wikipedia, introductions only" (14 GB): the first lines of every article, and whole articles with pictures for the most-read ones.
 
-Maps differ: Slovakia is 0.5 GB, Germany 3.9 GB, the USA 16.6 GB. A map above 5 GB is not ticked by itself, except in `full`. An AI adds 1.6 GB (small) or 4.3 GB (small and medium) and can be ticked with any choice.
+Maps differ: Slovakia is 0.5 GB, Germany 3.9 GB, the USA 16.6 GB. A map above 5 GB is not ticked by itself, except in `full`. An AI adds 2.2 GB (small) or 4.9 GB (small and medium), with a small extra model that finds pages by their meaning, and can be ticked with any choice.
 
 Without questions:
 

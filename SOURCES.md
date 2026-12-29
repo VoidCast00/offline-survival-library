@@ -136,3 +136,4 @@ Kiwix programs are GPL 3, KoboldCpp is AGPL 3.0, Python is PSF, Ventoy and Sumat
 - https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf
 - https://huggingface.co/mradermacher/Huihui-Qwen3.5-2B-abliterated-GGUF/resolve/main/Huihui-Qwen3.5-2B-abliterated.Q4_K_M.gguf
 - https://huggingface.co/saidutta69/Qwen3.5-4B-heretic/resolve/main/Qwen3.5-4B-heretic-Q4_K_M.gguf
+- https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF/resolve/370f27d7550e0def9b39c1f16d3fbaa13aa67728/Qwen3-Embedding-0.6B-Q8_0.gguf

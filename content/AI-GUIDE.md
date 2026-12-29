@@ -46,6 +46,10 @@ You can also type these:
 | `/mode auto` | Back to normal |
 | Ctrl+C | Stop an answer |
 
+## Search by meaning
+
+The AI can also find pages that use other words than you do: "kid ate cleaning stuff" finds the page about poisoning. This needs a small extra model and the file `.index/meaning.db`. In the builder, tick "Search by meaning". It covers the emergency pages, the manuals and the official advice. The mixed collections and the archives are searched by words only.
+
 ## With any other AI
 
 1. Search on the library website, or open a PDF.

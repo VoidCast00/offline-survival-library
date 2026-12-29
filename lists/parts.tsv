@@ -30,3 +30,4 @@ windows	pocket	Maps and programs	Helpers for Windows	PDF reader and Python
 usb	medium	Maps and programs	Linux on a USB stick	starts a PC whose own system is broken
 ai-small	-	AI that answers from the library	Small AI	needs about 4 GB memory. Makes many mistakes
 ai-medium	-	AI that answers from the library	Medium AI	needs about 8 GB memory. Makes mistakes
+ai-meaning	-	AI that answers from the library	Search by meaning	the AI also finds pages that use other words than you. Needs about 1 GB more memory

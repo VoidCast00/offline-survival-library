@@ -1,6 +1,6 @@
 # Poisoning: something swallowed
 
-Cleaning products, medicines, petrol, plants, button batteries. For gas or fumes from a heater or engine see `carbon-monoxide-and-heating.md`.
+Somebody drank or ate bleach, drain cleaner or another cleaning product, too much medicine, petrol, a poisonous plant or a button battery. For gas or fumes from a heater or engine see `carbon-monoxide-and-heating.md`.
 
 ## Do this first
 
