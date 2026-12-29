@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks that need no download: country files, page templates, lists, links, private data."""
-import http.server, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, unittest
+import http.server, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, tokenize, unittest
 from unittest import mock
 from pathlib import Path
 sys.dont_write_bytecode = True
@@ -193,6 +193,18 @@ except KeyboardInterrupt: print('stopped', flush=True); os._exit(130)'''
         for p in R.rglob('*'):
             if p.is_file() and '.git' not in p.parts and 'vendor' not in p.parts and not any(x.startswith('library-') for x in p.parts) and p != Path(__file__).resolve():
                 self.assertEqual(bad.findall(p.read_text(encoding='utf-8', errors='replace')), [], p)
+
+    @unittest.skipIf(sys.version_info < (3, 12), 'this Python would not start such a file anyway')
+    def test_python_3_10_can_read_it(self):
+        """Before Python 3.12 an f-string could not use its own quotes, or a backslash, inside its brackets."""
+        for f in [x for d in ('website', 'ai/tools', 'build') for x in (R / d).glob('*.py')]:
+            open_ = []
+            with open(f, encoding='utf-8') as src:
+                for t in tokenize.generate_tokens(src.readline):
+                    n, q = tokenize.tok_name[t.type], t.string.lstrip('rRfFbBuU')
+                    if n in ('FSTRING_START', 'STRING') and open_: self.assertFalse(any(q[0] == o[0] and (len(o) == 1 or q[:3] == o) for o in open_) or n == 'STRING' and '\\' in t.string, f'{f.name}, line {t.start[0]}')
+                    if n == 'FSTRING_START': open_.append(q)
+                    elif n == 'FSTRING_END': open_.pop()
 
 
 if __name__ == '__main__': unittest.main()

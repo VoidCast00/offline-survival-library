@@ -1037,7 +1037,8 @@ class Site:
             out.append(f'<ul class="docs" role="list">{"".join(self.doc_row(f, 2) for f in fs)}</ul>')
         if ds and (d == '2-survival' or self.count(d) > 40):
             pic = {x: icons.draw(x.rsplit('/', 1)[-1]) for x in ds}
-            li = ''.join(f'<li><a{" class=\"ic\"" if pic[x] else ""} href="/browse/{q(x)}">{pic[x]}<strong>{E(self.folder_name(x))}</strong><span>{E(self.lib.dirs.get(x, ""))}</span><span class="meta">{self.files_word(self.count(x))}</span></a></li>' for x in ds)
+            ic = ' class="ic"'
+            li = ''.join(f'<li><a{ic if pic[x] else ""} href="/browse/{q(x)}">{pic[x]}<strong>{E(self.folder_name(x))}</strong><span>{E(self.lib.dirs.get(x, ""))}</span><span class="meta">{self.files_word(self.count(x))}</span></a></li>' for x in ds)
             out.append(f'<ul class="tiles plain" role="list">{li}</ul>')
         else:
             out += [self.folder_part(x) for x in ds]
@@ -1185,7 +1186,8 @@ class Site:
                 alt = f' <a href="{txt}">Text</a>' if main.startswith('/file/') and self.lib.text_of(rel) else ''
                 rows.append(f'<li><p class="acts"><a href="{main}">Page {page}</a>{alt}</p><p>{s}</p></li>')
             if rows:
-                li.append(f'<li><h3><a href="{self.href(rel)}">{E(self.lib.title(rel))}</a></h3>{self.lib.tag(rel)}<ul role="list">{"".join(rows)}</ul>{f'<p class="also">Also on page {" ".join(also)}</p>' if also else ""}</li>')
+                more = f'<p class="also">Also on page {" ".join(also)}</p>' if also else ''
+                li.append(f'<li><h3><a href="{self.href(rel)}">{E(self.lib.title(rel))}</a></h3>{self.lib.tag(rel)}<ul role="list">{"".join(rows)}</ul>{more}</li>')
         archives = self.archive_groups(text, everything)
         jump = [(i, t) for i, t, there in (('em', f'Emergency pages ({len(r["emergency"])})', em), ('docs', f'Manuals ({len(li)})', li), ('archives', 'Archives', archives)) if there]
         if later:
@@ -1516,7 +1518,8 @@ class Site:
             if self.day(c['changed']) != day:
                 day = self.day(c['changed'])
                 out.append(('</ul>' if out else '') + f'<h3>{day}</h3><ul role="list">')
-            out.append(f'<li><a href="/ai/chat/{c["id"]}"{" aria-current=\"page\"" if c["id"] == now else ""}>{E(c["title"])}</a></li>')
+            here = ' aria-current="page"' if c['id'] == now else ''
+            out.append(f'<li><a href="/ai/chat/{c["id"]}"{here}>{E(c["title"])}</a></li>')
         return ''.join(out) + ('</ul>' if out else '')
 
     def all_chats(self):
