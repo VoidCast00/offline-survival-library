@@ -208,11 +208,15 @@ function StartKiwix { if (-not $ROOT) { return }
   for ($n = 0; $n -lt 40 -and $p -and -not $p.HasExited; $n++) { if ((Http 3 "127.0.0.1:$port" '/catalog/v2/root.xml') -match '<feed') { $env:KIWIX_URL = "http://127.0.0.1:$port"; Say "Archives (Wikipedia and others): started from this disk, $($zims.Count) files."; return }; Start-Sleep 1 }
   Say "Archives (Wikipedia and others): could not start, see $(P2 $WORK 'kiwix.log'). The documents still work." }
 
+function MeaningModel($ram) { # the small extra model for the search by meaning, when it is there and memory is left
+  if (-not $ROOT -or -not (Test-Path -LiteralPath (P2 $ROOT '.index' 'meaning.db')) -or -not (Test-Path -LiteralPath (P2 $AI 'models'))) { return }
+  foreach ($n in 'bge-small-en-v1.5*.gguf', 'Qwen3-Embedding-0.6B*.gguf') { $f = Get-ChildItem -LiteralPath (P2 $AI 'models') -Filter $n -File | Select-Object -First 1; if ($f -and ($script:U - $ram) -gt ((Div ($f.Length * 13) 10485760) + 250)) { return $f.FullName } } }
+
 function StartKobold($p) { # true when the AI really answers
-  $script:PORT = FreePort $PORT0; if (-not $script:PORT) { return $false }; $log = P2 $WORK 'koboldcpp.log'; $mcp = @()
+  $script:PORT = FreePort $PORT0; if (-not $script:PORT) { return $false }; $log = P2 $WORK 'koboldcpp.log'; $mcp = @(); $emb = @(); if (-not $p.safe) { $f = MeaningModel $p.ram; if ($f) { $emb = @('--embeddingsmodel', $f) } }
   if ($PY -and (Test-Path -LiteralPath (P2 (Split-Path $ASK) 'mcp_server.py'))) { $j = @{ mcpServers = @{ library = @{ command = $PY; args = @((P2 (Split-Path $ASK) 'mcp_server.py')) } } } | ConvertTo-Json -Depth 5; [IO.File]::WriteAllText((P2 $WORK 'mcp.json'), $j); $mcp = @('--mcpfile', (P2 $WORK 'mcp.json')) }
   Say; Say ("Starting: $(Describe $p)" + $(if ($p.safe) { ', safest settings' })); Say "Loading $(Gb ($p.m.mb - $p.m.disk)) from disk. This can take from half a minute to 15 minutes. Ctrl+C cancels."
-  $k = StartOwn $log $BIN (@('--model', $p.m.path, '--host', '127.0.0.1', '--port', $PORT) + (ArgsOf $p) + $mcp)
+  $k = StartOwn $log $BIN (@('--model', $p.m.path, '--host', '127.0.0.1', '--port', $PORT) + (ArgsOf $p) + $mcp + $emb)
   for ($n = 1; $n -le 900 -and $k -and -not $k.HasExited; $n++) { Start-Sleep 2; if ($n % 5 -eq 0) { [Console]::Out.Write('.') }
     $r = Http 4 "127.0.0.1:$PORT" '/api/extra/version'
     if ($r -match 'KoboldCpp' -and $r -match '"llm": ?true') { # one tiny answer proves that the model and the graphics driver work

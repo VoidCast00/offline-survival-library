@@ -104,7 +104,9 @@ It asks once what this computer should do, and remembers it:
 
 ## About the AI
 
-It is optional. It searches the library first, answers from what it found, and names the page.
+It is optional. You chat with it on the website or in the terminal. It searches the library first, answers from what it found, and names the page. As a **helper** it talks like a person and marks what does not come from the library. In **strict** mode it only uses the library. The program checks every dose and other dangerous amount against the opened pages.
+
+Chats are saved on the computer with the website until you delete them. If the website is open to your home network, everyone there can read them. `{"chats": "off"}` in `settings.json` turns saving off.
 
 **An AI can be wrong and sound sure, also with doses.** In our tests a small one gave the wrong amount of bleach for drinking water. Never act on an AI answer alone for medicine, water, wounds, gas, electricity or wild food.
 

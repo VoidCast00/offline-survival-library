@@ -6,7 +6,7 @@
   lend.py status        which website is it?
   lend.py forget        end the connection
 
-This computer calls the website, never the other way round: no port is opened here. The website can only use the two
+This computer calls the website, never the other way round: no port is opened here. The website can only use the three
 things in ALLOWED, nothing else on this computer. Standard library only.
 """
 import argparse
@@ -27,7 +27,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import home  # noqa: E402
 
-ALLOWED = ('/v1/chat/completions', '/api/extra/abort')
+ALLOWED = ('/v1/chat/completions', '/api/extra/abort', '/v1/embeddings')
 PORT, FILE = 8092, 'lend.json'
 WEB = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 

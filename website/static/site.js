@@ -45,26 +45,36 @@
     // the answer of the AI: fetch the changing part again until it is finished
     (function again(wait) {
       var box = document.getElementById('job');
-      if (!box || box.hasAttribute('data-over')) return;
+      if (!box) return;
       setTimeout(function () {
         var x = new XMLHttpRequest();
         x.open('GET', location.pathname + '?part=1');
         x.timeout = 15000;
         x.onload = function () {
-          if (x.status !== 200) { location.reload(); return; }
+          if (x.status !== 200 || !x.responseText) { location.reload(); return; }
+          var open = window.innerHeight + window.pageYOffset > document.body.offsetHeight - 40 && box.offsetHeight < window.innerHeight * 0.6;
           box.outerHTML = x.responseText;                 // made and escaped by our own server
-          if (document.querySelector('#job[data-over]')) {
-            var s = document.querySelector('.stop'), a = document.querySelector('.again'), b = document.querySelector('.again [name=before]');
+          if (!document.getElementById('job')) {
+            var s = document.querySelector('.box .stop'), a = document.querySelector('.box .ask');
             if (s) s.hidden = true;
             if (a) a.hidden = false;
-            if (b) b.value = document.querySelector('.answer') ? location.pathname.split('/')[2] : '';
-          }
+          } else if (open) window.scrollTo(0, document.body.offsetHeight);
           again(1200);
         };
         x.onerror = x.ontimeout = function () { again(4000); };
         x.send();
       }, wait);
     })(700);
+    (function () {                                         // a computer: Enter sends, Shift+Enter is a new line
+      var q = document.getElementById('question'), said = document.querySelectorAll('.said .you'), sent = false;
+      if (said.length > 1 && !location.hash) said[said.length - 1].scrollIntoView();
+      if (!q) return;
+      q.form.addEventListener('submit', function (e) { if (sent) e.preventDefault(); sent = true; });
+      window.addEventListener('pageshow', function () { sent = false; });
+      if (window.matchMedia && matchMedia('(pointer:fine)').matches) q.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && q.form.requestSubmit) { e.preventDefault(); q.form.requestSubmit(); }
+      });
+    })();
     // the search page: fetch the archives one group after the other, so the server is never flooded
     (function next() {
       var box = document.querySelector('.group-hits[data-from]'), x;

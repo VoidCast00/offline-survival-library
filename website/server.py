@@ -4,9 +4,10 @@
     python3 server.py --library PATH --port 8092 [--open]
 
 It only reads. It never writes to the library. It accepts GET and HEAD, and POST only for the AI.
-The one thing it can remember is which computer lends its AI, in a folder of its own (--state).
+The chats with the AI, and which computer lends its AI, are kept in a folder of its own (--state).
 """
 import argparse
+import datetime
 import html
 import http.server
 import json
@@ -32,6 +33,7 @@ if str(HERE) not in sys.path:            # needed by the embeddable Python on Wi
     sys.path.insert(0, str(HERE))
 from fieldmd import E, Markdown, split_sections  # noqa: E402
 import askai  # noqa: E402
+import chats  # noqa: E402
 import home  # noqa: E402
 import icons  # noqa: E402
 import link  # noqa: E402
@@ -182,6 +184,7 @@ class Library:
         self.db_path = self.root / '.index' / 'pages.db'
         self.files, self.dirs, self.warnings = {}, {}, {}
         self.country, self.numbers, self.servers, self.ais = '', [], [], []
+        self.chats = True
         self.parts, self.lacks, self.problems = [], [], []       # what the builder put in; what the owner should repair
         self.db_slots = threading.Semaphore(3)
         self.load()
@@ -252,6 +255,7 @@ class Library:
         except (OSError, ValueError):
             c = {}
             self.problems.append(f'The file {SETTINGS} cannot be read, so its settings are not used. Look for a missing comma, quote or bracket. It should look like this: {{"ai": ["http://192.168.1.10:5001"]}}')
+        self.chats = str(c.get('chats', 'on')).lower() not in ('off', 'false', 'no')
         for key, into in (('kiwix', self.servers), ('ai', self.ais)):
             v = c.get(key, old.get(key, []))
             for x in [v] if isinstance(v, str) else v if isinstance(v, list) else [str(v)]:
@@ -754,9 +758,9 @@ class Kiwix:
 
 # ---------------------------------------------------------------- the pages
 class Site:
-    def __init__(self, library, kiwix, public=False, ai=None, desk=None, wire=None):
+    def __init__(self, library, kiwix, public=False, ai=None, desk=None, wire=None, kept=None):
         self.lib, self.kiwix, self.public, self.ai, self.wire = library, kiwix, public, ai, wire or link.Link()
-        self.desk = desk or askai.Desk(library.root, [ai] if ai else ['http://127.0.0.1:5001', *library.ais], kiwix, self.wire)
+        self.desk = desk or askai.Desk(library.root, [ai] if ai else ['http://127.0.0.1:5001', *library.ais], kiwix, self.wire, kept)
 
     # ---- frame
     def there(self, u):
@@ -798,7 +802,7 @@ class Site:
 </main>
 <footer class="foot">
 <nav aria-label="All sections"><ul role="list">{nav}{more}</ul></nav>
-<p>This site works without internet. It only shows files. It cannot change them.</p>
+<p>This site works without internet. It cannot change the files of the library.</p>
 </footer>
 </body>
 </html>
@@ -1436,15 +1440,20 @@ class Site:
         """Is there an AI for this library at all, on or off?"""
         return self.desk.ready() and bool(self.lib.ais or self.wire.key or self.desk.found or self.has_ai())
 
-    def ask_form(self, text='', before='', label='Your question'):
-        return f'''<form class="ask" action="/ai" method="post"><label for="question">{label}</label>
-<textarea id="question" name="question" rows="3" maxlength="{askai.MAX_QUESTION}" required>{E(text)}</textarea>
-<fieldset class="topics"><legend>Answer</legend><label><input type="radio" name="level" value="low" checked> Normal</label><label><input type="radio" name="level" value="high"> Think longer (slow)</label></fieldset>
-<input type="hidden" name="token" value="{self.desk.token}"><input type="hidden" name="before" value="{E(before)}">
-<button type="submit">Ask</button></form>'''
+    THINKING = (('off', 'Off (fastest)'), ('low', 'Low'), ('high', 'High (slow)'), ('xhigh', 'Extra high (very slow)'))
+    STYLES = (('helper', 'Helper: talks like a person'), ('strict', 'Strict: only the library'))
 
-    def button(self, to, text, css='btn two'):
-        return f'<form class="stop" action="/ai/{to}" method="post"><input type="hidden" name="token" value="{self.desk.token}"><button class="{css}" type="submit">{text}</button></form>'
+    def ask_form(self, text='', chat='', style='helper', label='Your question', rows=3, busy=False):
+        """The box for a question. The last thinking level is remembered for everybody, the way of answering for each chat."""
+        def pick(name, title, choices, now):
+            return f'<label>{title} <select name="{name}">' + ''.join(f'<option value="{k}"{" selected" if k == now else ""}>{v}</option>' for k, v in choices) + '</select></label>'
+        return f'''<form class="ask" action="/ai" method="post"{" hidden" if busy else ""}><label for="question">{label}</label>
+<textarea id="question" name="question" rows="{rows}" maxlength="{askai.MAX_QUESTION}" required>{E(text)}</textarea>
+<div class="how">{pick("style", "Answer", self.STYLES, style)}{pick("level", "Thinking", self.THINKING, self.desk.chats.last("level", "low"))}<button type="submit">Ask</button></div>
+<input type="hidden" name="token" value="{self.desk.token}"><input type="hidden" name="chat" value="{E(chat)}"></form>'''
+
+    def button(self, to, text, css='btn two', more=''):
+        return f'<form class="stop" action="/ai{"/" + to if to else ""}" method="post"><input type="hidden" name="token" value="{self.desk.token}">{more}<button class="{css}" type="submit">{text}</button></form>'
 
     def ai_state(self, fresh=False):
         """-> (on | loading | off | none, title, why, what to do as HTML)"""
@@ -1472,13 +1481,72 @@ class Site:
         note += ''.join(f'<p class="note" role="alert"><b>Needs repair:</b> {E(x)}</p>' for x in self.lib.problems)
         if state == 'on':
             body = f'''<p class="meta">{head} {why} It looks in the library first and shows its sources. An answer takes a few minutes. You can leave this page and come back.</p>{note}{self.ask_form(text)}
-<p class="meta">One question is answered at a time. Questions are not saved on the disk. They are forgotten after an hour.</p>'''
+<p class="meta">{self.who_reads()}</p>'''
         else:
             how = f'<h2>How to {"add an AI" if state == "none" else "start the AI"}</h2>{how}' if how else ''
             body = f'''{note}<div class="note" role="status"><p><b>{head}</b> {why}</p></div>
 <h2>Search without the AI</h2>{self.search_form(text, ai=False)}{how}'''
         guide = '<p><a href="/read/AI-GUIDE.md">More about the AI</a></p>' if self.lib.has('AI-GUIDE.md') else ''
-        return self.frame('Ask the AI', f'<h1>Ask the AI</h1>{body}{self.AI_CAUTION}{self.other_ai() if self.desk.ready() else ""}{guide}', '/ai')
+        return self.beside(self.frame, 'Ask the AI', f'<h1>Ask the AI</h1>{self.all_chats()}{body}{self.AI_CAUTION}{self.other_ai() if self.desk.ready() else ""}{guide}')
+
+    # ---- chats
+    def who_reads(self):
+        c = self.desk.chats
+        if c.kept:
+            return 'Chats are saved on the computer with this website until somebody deletes them. ' + ('Everybody who can open this website can read, rename and delete them.' if self.public else 'Everybody who uses this computer can read them.')
+        return 'Chats are not saved here. They are forgotten after an hour, or when the website restarts.' + (' It has no folder it may write to: start it with <code>--state FOLDER</code>.' if c.on else '')
+
+    @staticmethod
+    def day(when):
+        n = (datetime.date.today() - datetime.date.fromtimestamp(when)).days
+        return 'Today' if n <= 0 else 'Yesterday' if n == 1 else f'{n} days ago' if n < 7 else time.strftime('%d %b %Y', time.localtime(when)).lstrip('0')
+
+    def chat_list(self, now='', most=1000):
+        """Links to all chats, under the day they were last used."""
+        out, day = [], ''
+        for c in self.desk.chats.list()[:most]:
+            if self.day(c['changed']) != day:
+                day = self.day(c['changed'])
+                out.append(('</ul>' if out else '') + f'<h3>{day}</h3><ul role="list">')
+            out.append(f'<li><a href="/ai/chat/{c["id"]}"{" aria-current=\"page\"" if c["id"] == now else ""}>{E(c["title"])}</a></li>')
+        return ''.join(out) + ('</ul>' if out else '')
+
+    def all_chats(self):
+        """On small screens the list is a page of its own."""
+        n = len(self.desk.chats.list())
+        return f'<p class="allchats"><a class="btn two" href="/ai/chats">All chats ({n})</a></p>' if n else ''
+
+    def beside(self, frame, title, body, now=''):
+        """The page with the list of chats beside it."""
+        chats_ = self.chat_list(now, 60)
+        if not chats_:
+            return frame(title, body, '/ai')
+        more = '<p><a href="/ai/chats">All chats</a></p>' if len(self.desk.chats.list()) > 60 else ''
+        return frame(title, f'<div class="talk"><nav class="chats" aria-label="Chats"><a class="btn" href="/ai">New chat</a>{chats_}{more}</nav><div class="now">{body}</div></div>', '/ai', wide=True)
+
+    def chats_page(self):
+        return self.frame('All chats', f'<h1>All chats</h1><p><a class="btn" href="/ai">New chat</a></p><nav class="chats own" aria-label="Chats">{self.chat_list() or "<p>There are no saved chats.</p>"}</nav><p class="meta">{self.who_reads()}</p>', '/ai')
+
+    def chat_page(self, c, problem='', text=''):
+        """One chat: what was said, and the box for the next question below."""
+        here = self.desk.chats.messages(c['id'])
+        job, i = self.desk.running(c['id']), c['id']
+        said = ''.join(f'<div class="you" id="m{m["n"]}"><p>{"<br>".join(E(x) for x in m["text"].split(chr(10)))}</p></div>' if m['who'] == 'you' else self.ai_part(m, job, m is here[-1]) for m in here)
+        stop = self.button(f'chat/{i}/stop', 'Stop') if job else ''
+        note = f'<p class="note" role="alert"><b>{E(problem)}</b></p>' if problem else ''
+        if self.desk.ai() or job:
+            box = self.ask_form(text, i, c['style'], 'Next question' if here else 'Your question', 2, bool(job))
+        else:
+            box = f'<p class="note"><b>{self.ai_state()[1]}</b> You can still read this chat. <a href="/ai">How to start the AI</a></p>'
+        token = f'<input type="hidden" name="token" value="{self.desk.token}">'
+        change = f'''<details class="change"><summary>Rename or delete</summary>
+<form action="/ai/chat/{i}/rename" method="post">{token}<label for="title">New name</label> <input id="title" name="title" maxlength="80" value="{E(c["title"])}" required> <button class="btn two" type="submit">Rename</button></form>
+<p>Deleting removes this chat for everybody. It cannot be brought back here.</p><form action="/ai/chat/{i}/delete" method="post">{token}<button class="btn two danger" type="submit">Delete this chat</button></form></details>''' if self.desk.chats.kept else ''
+        return self.beside(self.frame, c['title'], f'''{'<noscript><meta http-equiv="refresh" content="5"></noscript>' if job else ''}<p class="allchats"><a class="btn two" href="/ai">New chat</a> <a class="btn two" href="/ai/chats">All chats</a></p>
+<h1 class="question">{E(c["title"])}</h1>{change}
+<div class="said">{said}</div>
+<div class="box">{note}{stop}{box}</div>
+<p class="meta">The AI can be confidently wrong. In danger use <a href="/">the emergency pages</a>. Open the source before you use a dose, bleach, gas, a wild plant or a mushroom.</p>''', i)
 
     def other_ai(self):
         """The part of the page about an AI on another computer."""
@@ -1518,41 +1586,37 @@ class Site:
             return (self.href(p[1]) if p[1].endswith('.md') else self.at_page(p[1], p[2] or 1) or self.href(p[1])), page
         return None, where
 
-    def ai_part(self, job):
-        """The part of the answer page that changes while the AI works."""
-        d, st = self.desk, job.state
-        n = d.place(job) if st == 'waiting' else 0
+    def ai_part(self, m, job=None, last=False):
+        """One answer. The newest one changes while the AI works."""
+        live = job and job.n == m['n']
+        st = job.state if live else m['state']
+        steps, text, sources, problems = (list(job.steps), job.answer, list(job.sources), job.problems) if live else (m['steps'], m['text'], m['sources'], m['problems'])
+        n = self.desk.place(job) if live and st == 'waiting' else 0
         now = {'waiting': f'Waiting. {n} question{"" if n == 1 else "s"} before yours.', 'looking': 'Looking in the library...', 'thinking': 'Reading the sources and thinking...', 'writing': 'Writing...',
-               'stopped': 'Stopped.', 'error': job.error, 'done': ''}[st]
-        out = [f'<div id="job"{" data-over" if job.over else ""}>']
+               'again': 'An amount was not in the library pages. Writing it once more...', 'stopped': 'Stopped.', 'cut': 'The website was restarted before this answer was finished.', 'done': '',
+               'gone': 'The AI stopped answering. It may have been closed, or the computer went to sleep.'}.get(st, 'Something went wrong.')
+        out = [f'<div class="ai" id="m{m["n"]}">' if not live else f'<div class="ai" id="job" data-n="{m["n"]}" aria-live="off">']
         if now:
-            secs = int(time.monotonic() - (job.started or job.made))
-            out.append(f'<p class="note{"" if job.over else " busy"}"><b>{E(now)}</b>{"" if job.over else f" {secs // 60}:{secs % 60:02d}"}</p>')
-        if job.steps and not job.answer:
-            out.append('<ul class="did">' + ''.join(f'<li>{E(x[:160])}</li>' for x in job.steps[-8:]) + '</ul>')
-        if job.answer:
-            out.append(f'<div class="answer art">{askai.show(job.answer, len(job.sources))}</div>')
-        if job.over and job.problems:
-            out.append('<div class="caution"><p><b>Check these before you rely on them</b></p><ul>' + ''.join(f'<li>{E(x)}</li>' for x in job.problems) + '</ul></div>')
-        if job.sources and job.answer:
-            li = []
-            for i, (title, where) in enumerate(job.sources, 1):
-                u, more = self.source_link(where)
-                title = re.sub(r' \[[\w.-]+\]$', '', title)
-                p = askai.place(where)
-                if p and p[0] == 'doc' and self.lib.has(p[1]):
-                    title = self.lib.title(p[1])
-                li.append(f'<li id="source-{i}"><b>[{i}]</b> ' + (f'<a href="{E(u)}">{E(title)}</a>' if u else E(title)) + (f' <span class="meta">{E(more)}</span>' if more else '') + '</li>')
-            out.append(f'<h2>Sources</h2><ul class="from" role="list">{"".join(li)}</ul>')
+            secs = int(time.monotonic() - (job.started or job.made)) if live else 0
+            retry = self.button('', 'Ask again', more=f'<input type="hidden" name="chat" value="{m["chat"]}"><input type="hidden" name="again" value="{m["n"]}">') if last and not live else ''
+            out.append(f'<div class="note{" busy" if live else ""}"><b>{E(now)}</b>{f" {secs // 60}:{secs % 60:02d}" if live else ""}{retry}</div>')
+        if steps and not text:
+            out.append('<ul class="did">' + ''.join(f'<li>{E(x)}</li>' for x in steps[-8:]) + '</ul>')
+        links, li = [], []
+        for i, (title, where) in enumerate(sources, 1):
+            u, more = self.source_link(where)
+            p = askai.place(where)
+            title = self.lib.title(p[1]) if p and p[0] == 'doc' and self.lib.has(p[1]) else re.sub(r' \[[\w.-]+\]$', '', title)
+            links.append(u)
+            li.append(f'<li><b>[{i}]</b> ' + (f'<a href="{E(u)}">{E(title)}</a>' if u else E(title)) + (f' <span class="meta">{E(more)}</span>' if more else '') + '</li>')
+        if text:
+            out.append(f'<div class="answer art">{askai.show(text, links)}</div>')
+        if problems and not live:
+            red = any(x.startswith('Do not use') for x in problems)
+            out.append(f'<div class="caution{" red" if red else ""}"><p><b>Check these before you rely on them</b></p><ul>' + ''.join(f'<li>{E(x)}</li>' for x in problems) + '</ul></div>')
+        if li and text:
+            out.append(f'<details class="src"><summary>Sources ({len(li)})</summary><ul class="from" role="list">{"".join(li)}</ul></details>')
         return ''.join(out) + '</div>'
-
-    def ai_job(self, job):
-        stop = '' if job.over else f'''<noscript><meta http-equiv="refresh" content="4"></noscript>
-<form class="stop" action="/ai/{job.id}/stop" method="post"><input type="hidden" name="token" value="{self.desk.token}"><button class="btn two" type="submit">Stop</button></form>'''
-        again = f'<div class="again"{"" if job.over else " hidden"}><h2>Ask more</h2>{self.ask_form("", job.id if job.answer else "", "Next question")}<p><a href="/ai">Start a new topic</a></p></div>'
-        return self.frame('Answer', f'''<nav class="crumbs" aria-label="Where you are"><ol role="list"><li><a href="/ai">Ask the AI</a></li></ol></nav>
-<h1 class="question">{E(job.question)}</h1>
-{self.ai_part(job)}{stop}{self.AI_CAUTION}{again}''', '/ai')
 
     # ---- what works right now
     def seen_at(self):
@@ -1614,12 +1678,13 @@ class Site:
         zoom = 'Spread two fingers on the screen, or make the text bigger in the menu of the browser.' if self.phone else 'Press Ctrl and + or Ctrl and -. On a Mac: Cmd.'
         then = f', then the archives ({self.archive_kinds()})' if self.there('/archives') else ''
         paper = len(self.lib.emergencies())
+        ask = f'<h2>Asking the AI</h2><p><a href="/ai">Ask in normal words</a> and ask on in the same chat. <b>Helper</b> talks like a person and says what is not from the library. <b>Strict</b> only uses the library. {self.who_reads()}</p>\n' if self.ai_known() else ''
         return self.frame('Help', f'''<h1>Help</h1>{bad}
 <h2>Something does not work?</h2>
 <p><a href="/status">What works right now</a> tests everything, says what is off and what to do. It also lists what is in this copy.</p>
 <h2>Searching</h2>
 <p>There is one search for everything. Emergency pages come first, then the manuals{then}. Two or three English words work best.</p>
-<h2>Reading</h2><ul>
+{ask}<h2>Reading</h2><ul>
 <li><b>Text too small or too big?</b> {zoom}</li>
 <li><b>Colours and a dark screen:</b> the two round buttons at the top. A dark screen saves battery on many phones.</li>
 <li><b>Back:</b> the Back button of the browser takes you back from a PDF.</li>
@@ -1782,10 +1847,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
     do_HEAD = do_GET
 
     def do_POST(self):
-        """Only for the AI: a new question, or stop."""
+        """Only for the AI: a new question, stop, rename and delete a chat."""
         if self.path.startswith('/link/'):
             return self.wire()
-        m = re.fullmatch(r'/ai(?:/(connect|disconnect)|/([\w-]{10,40})/stop)?', self.path)
+        m = re.fullmatch(r'/ai(?:/(connect|disconnect)|/chat/(' + chats.ID + r')/(stop|rename|delete))?', self.path)
         if not m:
             return self.send_error(501, 'Not supported')
         if not self.host_name():
@@ -1808,20 +1873,28 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 site.wire.forget()
             to = f'/ai/connect?view={site.wire.view}' if ok and m[1] == 'connect' and not site.wire.key else '/ai'
         elif m[2]:
-            job = site.desk.jobs.get(m[2])
-            if job and ok:
+            job, to = site.desk.running(m[2]), f'/ai/chat/{m[2]}'
+            if ok and job and m[3] in ('stop', 'delete'):
                 site.desk.cancel(job)
-            to = f'/ai/{m[2]}'
+            if ok and m[3] == 'rename':
+                site.desk.chats.rename(m[2], form.get('title', ''))
+            if ok and m[3] == 'delete':
+                site.desk.chats.delete(m[2])
+                to = '/ai'
         else:
-            text = form.get('question', '')
+            text, chat, again = form.get('question', ''), form.get('chat', ''), form.get('again', '')
+            old = site.desk.chats.chat(chat) if chat else None
+
+            def no(why, code):
+                return self.html(site.chat_page(old, why, text) if old else site.ai_page(why, text), code)
             if not ok:
-                return self.html(site.ai_page('The page was too old. Please send the question again.', text), 403)
+                return no('The page was too old. Please send the question again.', 403)
             if not site.desk.ready() or not site.desk.ai(fresh=True):
-                return self.html(site.ai_page('The AI does not answer.', text), 503)
-            job = site.desk.add(text, form.get('level', ''), self.client_address[0], form.get('before', ''))
+                return no('The AI does not answer.', 503)
+            job = site.desk.add(text, form.get('level', ''), form.get('style', ''), self.client_address[0], chat, int(again) if again.isdecimal() and len(again) < 16 else 0)
             if isinstance(job, str):
-                return self.html(site.ai_page(job, text), 429 if text.strip() else 400)
-            to = f'/ai/{job.id}'
+                return no(job, 429 if text.strip() else 400)
+            to = f'/ai/chat/{job.chat}#m{job.n - 1}'          # the question on top, the answer grows below it
         self.start(303, 'text/plain', 0, {'Location': to})
 
     def json(self, d, code=200):
@@ -1894,11 +1967,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.json({'library': 1, 'country': site.lib.country})
         if path == '/ai/connect':
             return self.html(site.connect_page(args.get('view', '')))
-        if head == 'ai' and rest:
-            job = site.desk.jobs.get(rest)
-            if not job:
-                return self.html(site.error(404, 'This answer is gone', 'Answers are only kept for an hour. Ask again.'), 404)
-            return self.html(site.ai_part(job) if 'part' in args else site.ai_job(job))
+        if path == '/ai/busy':                      # for programs that want to restart the website
+            return self.json({'busy': len(site.desk.jobs)})
+        if path == '/ai/chats':
+            return self.html(site.chats_page())
+        if m := re.fullmatch('/ai/chat/(' + chats.ID + ')', path):
+            chat = site.desk.chats.chat(m[1])
+            if not chat:
+                return self.html(site.error(404, 'This chat is gone', 'It was deleted, or it was too old.'), 404)
+            if 'part' in args:
+                here, job = site.desk.chats.messages(m[1]), site.desk.running(m[1])
+                return self.html(site.ai_part(here[-1], job, True) if here else '')
+            return self.html(site.chat_page(chat))
         if head == 'a':
             return self.archive_page(site, rest)
         if head == 'static':
@@ -2075,7 +2155,7 @@ def options(argv=None):
     a.add_argument('--kiwix', type=address, metavar='URL', help='archive server used for searches, for example http://127.0.0.1:8090')
     a.add_argument('--kiwix-link', type=address, metavar='URL', help='archive server address put in links (default with --host: the name the visitor used, port 8090)')
     a.add_argument('--kiwix-port', type=int, default=8090, help='port of the archive server in links for other devices (default 8090)')
-    a.add_argument('--state', type=Path, metavar='FOLDER', help='where this website may remember its AI computer (default: ~/.config/offline-library). Never inside the library')
+    a.add_argument('--state', type=Path, metavar='FOLDER', help='where this website may keep the chats and remember its AI computer (default: ~/.config/offline-library). Never inside the library')
     a.add_argument('--ai-url', type=address, metavar='URL', help='where KoboldCpp runs (default: this computer, then the "ai" list in settings.json)')
     a.add_argument('--max-requests', type=int, default=32, help='requests answered at the same time (default 32)')
     a.add_argument('--quiet', action='store_true', help='no line per request')
@@ -2104,7 +2184,7 @@ def main(argv=None):
     Handler.hosts = frozenset(LOOPBACK) | {h.strip().strip('[]').rstrip('.').lower() for h in o.allow_host} | (set() if public else {host})
     Handler.quiet = o.quiet
     lib = Library(root)
-    Handler.site = Site(lib, Kiwix(o.kiwix, o.kiwix_link, lib.servers), public, o.ai_url, wire=link.Link(o.state))
+    Handler.site = Site(lib, Kiwix(o.kiwix, o.kiwix_link, lib.servers), public, o.ai_url, wire=link.Link(o.state), kept=chats.Chats(o.state, lib.chats))
     Handler.site.kiwix.port = o.kiwix_port
     server = None
     for port in list(range(o.port, min(o.port + 50, 65536))) + [0]:

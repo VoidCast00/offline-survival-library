@@ -24,6 +24,10 @@ run(){ : > "$T/log"; out=$(env "$@" timeout 120 bash "$AI/start-ai.sh" --yes 2>&
 none(){ ! pgrep -f "$T/" >/dev/null; }
 run LIBRARY_AI_PORT=5021 < <(printf '6\n1\n\n5\n'); c 'starts, shows a page, stops' '[[ $out == *ready.*MENU*"Cool the burn"*Stopping* ]] && none'
 c 'only listens on 127.0.0.1' 'grep -q -- "--host 127.0.0.1 --port 5021" "$T/log"'
+c 'no extra model, no search by meaning' '! grep -q embeddingsmodel "$T/log"'
+mkdir -p "$L/.index"; : > "$L/.index/meaning.db"; e="$AI/models/bge-small-en-v1.5-q8_0.gguf"; printf GGUF > "$e"; truncate -s 36806944 "$e"
+run LIBRARY_AI_PORT=5021 < <(echo 5); c 'the extra model for the search by meaning is loaded too' '[[ $out == *ready.* ]] && grep -q -- "--embeddingsmodel $e" "$T/log" && grep -q -- "--model [^ ]* *[^ ]*Qwen3.5-4B" "$T/log" && none'
+run LIBRARY_AI_PORT=5021 STUBFAIL=--embeddingsmodel < <(echo 5); c 'the extra model does not work: the AI starts without it' '[[ $out == *failed.*ready.* ]] && none'; rm "$e"
 run LIBRARY_AI_PORT=5021 STUBFAIL=4B < <(echo 5); c 'falls back to the smaller model' '[[ $out == *failed.*"Trying a safer setup"*"Qwen3.5 2B"*ready.* ]] && none'
 run LIBRARY_AI_PORT=5021 STUBFAIL=--model < <(printf '1\n1\n\n5\n'); c 'everything fails: no AI, pages still work' '[[ $out == *"No AI: no setup worked"*"Cool the burn"* ]] && none'
 python3 -m http.server 5021 --bind 127.0.0.1 -d "$T/tmp" >/dev/null 2>&1 & w=$!; sleep 1; run LIBRARY_AI_PORT=5021 < <(echo 5); c 'port taken by another program: uses the next, leaves it alone' '[[ $out == *"used by another program"*:5022* ]] && kill -0 $w'; kill $w; wait $w 2>/dev/null

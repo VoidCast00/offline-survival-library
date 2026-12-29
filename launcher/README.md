@@ -13,7 +13,8 @@ Nothing is installed and no internet is needed. Programs are unpacked to the com
 1. It looks at the computer: memory, processor, graphics card, free space.
 2. It looks for AI models in the library, and also in your home folder and on other disks. A KoboldCpp that is already installed is used too. It lists what fits, picks the best one and says why.
 3. It starts after 15 seconds. Press Enter to start now, type a number for another choice, or `n` for no AI.
-4. If loading fails, it tries safer settings, then a smaller model, then goes on without AI.
+4. If the library has the small extra model for the search by meaning and there is enough memory, that is loaded too.
+5. If loading fails, it tries safer settings, then a smaller model, then goes on without AI.
 
 | Computer | What it picks |
 |---|---|

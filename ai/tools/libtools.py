@@ -1,8 +1,9 @@
 """Read-only tools over the offline library. Shared by ask.py (terminal) and mcp_server.py (web UI)."""
-import html, json, os, re, sqlite3, urllib.error, urllib.parse, urllib.request
+import html, json, os, re, sqlite3, time, urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from bs4 import BeautifulSoup
+import meaning
 try: import lxml; PARSER = 'lxml'
 except ImportError: PARSER = 'html.parser'   # always there, a bit slower
 
@@ -63,21 +64,64 @@ def read_index(path=''):
     if not f.is_file(): raise ToolError(f'No index in "{path}". Start with an empty path.')
     return clip(f.read_text(encoding='utf-8'), 1), None
 
-def search_documents(query, limit=8):
-    w = words(query)
-    if not w: raise ToolError('Give some keywords.')
-    db = sqlite3.connect(f'file:{urllib.parse.quote((root()/".index/pages.db").as_posix())}?mode=ro&immutable=1', uri=True)
-    sql = "select path,page,title,snippet(pages,3,'','',' ... ',30), bm25(pages,0,0,4.0,1.0)*boost as s from pages where pages match ? order by s limit 60"
-    hits, seen = [], {}
+EMBED = None                     # set by the program that knows the AI: texts -> (vectors, name of the model). None = search by words only
+_meaning, _no_embed = None, 0.0
+def by_meaning(queries, n=50):
+    """One list of (path, page, first words) per question, or [] when there is no search by meaning here."""
+    global _meaning, _no_embed
+    if not EMBED or time.monotonic() < _no_embed: return []
+    if not _meaning or _meaning.file != root()/meaning.FILE: _meaning = meaning.Meaning(root())
+    if not _meaning.load(): return []
+    how = meaning.MODELS[_meaning.info['model']]['ask'] if _meaning.info.get('model') in meaning.MODELS else ''
     try:
-        for expr in (' AND '.join(f'"{x}"' for x in w), ' OR '.join(f'"{x}"' for x in w)):
-            for path, page, title, snip, _ in db.execute(sql, (expr,)):
-                if (path, page) in [(h[0], h[1]) for h in hits] or seen.get(path, 0) >= 2: continue
-                seen[path] = seen.get(path, 0)+1; hits.append((path, page, title, re.sub(r'\s+', ' ', snip)))
-            if len(hits) >= limit: break
+        v, name = EMBED([meaning.PROBE] + [how + q for q in queries])
+        if len(v) == len(queries) + 1 and all(v) and _meaning.fits(name, v[0]): return [[h[1:] for h in _meaning.search(x, n)] for x in v[1:]]
+    except (OSError, ValueError, KeyError, TypeError, IndexError): pass
+    _no_embed = time.monotonic() + 300; return []         # no such model in this AI, or another one: do not ask again for a while
+
+def by_words(db, query, n=50):
+    """Pages with all the words, then pages with some of them: [(path, page)]."""
+    w, out = words(query), []
+    if not w: return out
+    for expr in (' AND '.join(f'"{x}"' for x in w), ' OR '.join(f'"{x}"' for x in w)):
+        for path, page in db.execute('select path, page from (select path, page, bm25(pages,0,0,4.0,1.0)*boost as s from pages where pages match ? order by s limit 60)', (expr,)):
+            if (path, page) not in out: out.append((path, page))
+        if len(out) >= n: break
+    return out[:n]
+
+def find_documents(queries, limit=8, per_book=2):
+    """Search by words and by meaning, and join the lists by rank (reciprocal rank fusion): [(path, page, title, first or matching words)]."""
+    queries = [q for q in dict.fromkeys(str(q).strip()[:400] for q in queries) if q][:4]
+    if not any(words(q) for q in queries): raise ToolError('Give some keywords.')
+    db = sqlite3.connect(f'file:{urllib.parse.quote((root()/".index/pages.db").as_posix())}?mode=ro&immutable=1', uri=True)
+    try:
+        score, heads = {}, {}
+        for q in queries:
+            for i, h in enumerate(by_words(db, q)): score[h] = score.get(h, 0) + WORDS/(61 + i)/len(queries)
+        for L in by_meaning(queries):
+            for i, (path, page, head) in enumerate(L): score[path, page] = score.get((path, page), 0) + MEANING/(61 + i)/len(queries); heads.setdefault((path, page), head)
+        out, count, seen = [], {}, set()
+        expr = ' OR '.join(f'"{x}"' for x in dict.fromkeys(x for q in queries for x in words(q)))
+        for path, page in sorted(score, key=lambda h: -score[h]):
+            if count.get(path, 0) >= per_book: continue
+            row = db.execute("select rowid, title, body from pages where path=? and page=? limit 1", (path, page)).fetchone() if (path, page) in heads else None
+            hit = db.execute("select title, snippet(pages,3,'','',' ... ',30), substr(body,1,900) from pages where pages match ? and path=? and page=? limit 1", (expr, path, page)).fetchone()
+            title, text, body = hit or ((row[1], '', row[2]) if row else ('', '', ''))
+            if not body: continue
+            same = re.sub(r'\W+', '', body.lower())[-160:]             # the same book is in the library more than once
+            if len(same) > 80 and same in seen: continue
+            seen.add(same); count[path] = count.get(path, 0) + 1
+            text = re.sub(r'\s+', ' ', text).strip(); head = heads.get((path, page), '')
+            out.append((path, page, title, f'{head} ... {text}' if head and text and text[:40] not in head else text or head))
+            if len(out) >= limit: break
     finally: db.close()
+    return out
+WORDS, MEANING = 1.0, 1.0
+
+def search_documents(query, limit=8):
+    hits = find_documents([query], limit)
     if not hits: return 'No documents matched. Try other or fewer keywords.', None
-    return '\n'.join(f'- path="{p}" page={n} | {t} | {s}' for p, n, t, s in hits[:limit]), None
+    return '\n'.join(f'- path="{p}" page={n} | {t} | {s}' for p, n, t, s in hits), None
 
 def emergency_pages(query):
     """Paths of the 1-emergency pages whose title shares a word with the question, best first."""
@@ -116,9 +160,9 @@ def read_document(path, page=1):
     rng = f'page {used[0]}' if len(used) == 1 else f'pages {used[0]}-{used[-1]}'
     return f'{note}{out}[document has pages up to {ns[-1]}]', {'title': title, 'where': f'{orig}, {rng}', 'text': out}
 
-def _search(books, w, n):
+def _search(books, w, n, wait=60):
     q = urllib.parse.urlencode([('books.name', b) for b in books] + [('pattern', ' '.join(w)), ('format', 'xml'), ('pageLength', n)])
-    try: x = urllib.request.urlopen(f'{server()}/search?{q}', timeout=60).read()
+    try: x = urllib.request.urlopen(f'{server()}/search?{q}', timeout=wait).read()
     except urllib.error.HTTPError as e:
         if e.code in (400, 404): return None
         raise ToolError(f'Archive search failed ({e.code}).')
@@ -129,20 +173,25 @@ def _search(books, w, n):
         out.append((g('title'), g('link'), re.sub(r'<[^>]+>', '', html.unescape(g('description')))[:220], g('book/title')))
     return out
 
-def search_archives(query, topic='encyclopedia', limit=6):
+def find_articles(query, topic='encyclopedia', limit=6, wait=60):
+    """[(title, link, text, name of the archive)]"""
     if topic not in TOPICS: raise ToolError('topic must be one of: ' + ', '.join(TOPICS))
     w = words(query)
     if not w: raise ToolError('Give some keywords.')
-    books = TOPICS[topic]; hits = []
+    books, hits = TOPICS[topic], []
     for k in dict.fromkeys((len(w), 3, 2)):          # fewer words when nothing matches
         if k > len(w): continue
-        r = _search(books, w[:k], limit)
+        r = _search(books, w[:k], limit, wait)
         if r is None:                                # one archive missing: ask each on its own
-            r = [h for b in books for h in (_search([b], w[:k], 2) or [])]
-        hits += [h for h in r if h[1] not in {x[1] for x in hits}]
+            r = [h for b in books for h in (_search([b], w[:k], 2, wait) or [])]
+        hits += [h for h in r if h[1] not in {x[1] for x in hits} and not re.search(r'/[a-z]{2,3}(-[a-z]+)?$|^(Highest Voted|Newest|Recently Active|Unanswered) |^Category:', h[0])]
         if len(hits) >= 3: break
+    return hits[:limit]
+
+def search_archives(query, topic='encyclopedia', limit=6):
+    hits = find_articles(query, topic, limit)
     if not hits: return 'No articles matched. Try other or fewer keywords.', None
-    return '\n'.join(f'- link="{l}" | {t} ({b}) | {d}' for t, l, d, b in hits[:limit]), None
+    return '\n'.join(f'- link="{l}" | {t} ({b}) | {d}' for t, l, d, b in hits), None
 
 def read_article(link, part=1):
     m = re.match(r'^(?:https?://[^/]+)?/(?:content/([^/]+)|raw/([^/]+)/content)/(.+)$', link.strip())

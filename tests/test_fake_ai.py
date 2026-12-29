@@ -4,11 +4,16 @@ import json, os, sys, threading, types
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 T = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'ai', 'tools'); sys.path[:0] = [T, os.path.join(T, 'vendor')]
 EPA = '2-survival/water/treatment/epa-emergency-disinfection-of-drinking-water-2017.pdf'
-seen, script, final = [], [], []
+seen, script, final, plans = [], [], [], []
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_POST(self):
-        b = json.loads(self.rfile.read(int(self.headers['Content-Length']))); seen.append(b); self.send_response(200); self.end_headers()
+        b = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        if self.path == '/v1/embeddings': return self.send_error(404)              # this AI has no model for the search by meaning
+        plan = 'searches' in json.dumps(b.get('response_format', ''))
+        if not plan: seen.append(b)
+        self.send_response(200); self.end_headers()
+        if plan: self.wfile.write(json.dumps({'choices': [{'message': {'content': plans.pop(0) if plans else json.dumps({'need': 'search', 'question': 'how do I disinfect water', 'searches': ['disinfect water'], 'topic': 'practical'})}}]}).encode()); return
         if b['stream']:
             r, a, why = final.pop(0)
             for k, v in (('reasoning_content', r), ('content', a)):
@@ -16,21 +21,31 @@ class H(BaseHTTPRequestHandler):
             self.wfile.write(f'data: {json.dumps({"choices": [{"delta": {}, "finish_reason": why}]})}\n\ndata: [DONE]\n\n'.encode())
         else: self.wfile.write(json.dumps({'choices': [{'message': script.pop(0) if script else {'content': 'DONE'}, 'finish_reason': 'stop'}]}).encode())
 s = ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=s.serve_forever, daemon=True).start()
-import ask; ask.API = f'http://127.0.0.1:{s.server_port}'
+import ask; ask.L._server = 'http://127.0.0.1:9'; ask.API = f'http://127.0.0.1:{s.server_port}'
 tc = lambda n, a: {'content': '', 'tool_calls': [{'id': 'x', 'type': 'function', 'function': {'name': n, 'arguments': a if isinstance(a, str) else json.dumps(a)}}]}
 js = lambda act, **k: {'content': json.dumps({'action': act, 'target': '', 'query': '', 'topic': 'medical', 'page': 1, **k})}
-opt = lambda **k: types.SimpleNamespace(**{'think': 'high', 'mode': 'auto', 'hide': False, 'steps': False, **k})
+opt = lambda **k: types.SimpleNamespace(**{'think': 'high', 'mode': 'auto', 'style': 'strict', 'hide': False, 'steps': False, **k})
 GOOD = 'Boil it [1]. "boiling or disinfection will not destroy other contaminants" [1]'
-def run(name, scr, fin, cond, **o):
-    seen.clear(); script[:] = scr; final[:] = fin; r = ask.ask('how do I disinfect water', [], opt(**o)); ok = bool(cond(r))
+def run(name, scr, fin, cond, q='how do I disinfect water', plan=(), history=(), **o):
+    seen.clear(); script[:] = scr; final[:] = fin; plans[:] = plan; r = ask.ask(q, list(history), opt(**o)); ok = bool(cond(r))
     print(('PASS ' if ok else 'FAIL ') + name, '' if ok else r, file=sys.stderr); return ok
 R = [
  run('native tools', [tc('read_document', {'path': EPA})], [('hm', GOOD, 'stop')], lambda r: r['mode'] == 'tools' and not r['problems'] and len(r['sources']) == 1 and seen[-1]['reasoning_effort'] == 'high' and seen[0]['reasoning_effort'] == 'low'),
  run('bad calls switch to json', [tc('read_document', '{bad'), tc('nope', {}), js('read_document', target=EPA), js('done')], [('', GOOD, 'stop')], lambda r: r['mode'] == 'json' and 'response_format' in seen[2] and seen[2]['chat_template_kwargs'] == {'enable_thinking': False} and r['sources']),
  run('no calls, then plain search', [{'content': 'I know this'}]*2 + [{'content': 'x'}]*2, [('', GOOD, 'stop')], lambda r: r['mode'] == 'plain' and r['sources']),
  run('loop is stopped', [tc('read_index', {'path': ''})]*20, [('', 'Not found in the library.', 'stop')], lambda r: r['steps'].count('repeat') >= 5 and len(seen) <= 10),
- run('invented quote and number flagged', [tc('read_document', {'path': EPA})], [('', '"add forty seven spoons of bleach to it" [7] and wait 9973 minutes', 'stop')], lambda r: len(r['problems']) == 3),
+ run('invented quote and number flagged', [tc('read_document', {'path': EPA})], [('', '"add forty seven spoons of bleach to it" [7] and wait 9973 minutes', 'stop')], lambda r: len(r['problems']) == 3 and len(seen) == 3),
  run('thinking used all space', [tc('read_document', {'path': EPA})], [('long', '', 'length'), ('ok', GOOD, 'stop')], lambda r: r['think'] == 'low' and not r['problems']),
  run('off sends consistent settings', [tc('read_document', {'path': EPA})], [('', GOOD, 'stop')], lambda r: seen[-1]['reasoning_effort'] == 'off' and seen[-1]['chat_template_kwargs'] == {'enable_thinking': False}, think='off'),
+ run('invented dose is written again', [tc('read_document', {'path': EPA})], [('', 'Take 77 drops of bleach.', 'stop'), ('', GOOD, 'stop')], lambda r: 'call for help now. Numbers here: ' in seen[-1]['messages'][0]['content'] and not r['problems'] and '77' not in r['answer'] and '77 drops' in seen[-1]['messages'][-1]['content'], style='helper'),
+ run('invented dose twice: warning', [tc('read_document', {'path': EPA})], [('', 'Take 77 drops of bleach.', 'stop')]*2, lambda r: r['problems'][0].startswith(ask.DO_NOT_USE) and not final, style='helper'),
+ run('hello needs no search', [], [('', 'Hello!', 'stop')], lambda r: r['mode'] == 'talk' and not r['sources'] and len(seen) == 1, q='hello', plan=[json.dumps({'need': 'talk', 'question': 'hello', 'searches': ['hello'], 'topic': 'medical'})]),
+ run('a real question is always searched', [tc('read_document', {'path': EPA})], [('', GOOD, 'stop')], lambda r: r['sources'], plan=[json.dumps({'need': 'talk', 'question': 'x', 'searches': ['x'], 'topic': 'medical'})]),
+ run('broken plan', [tc('read_document', {'path': EPA})], [('', GOOD, 'stop')], lambda r: r['sources'] and 'noplan' in r['steps'], plan=['{"need": 5']),
+ run('chat is used', [tc('read_document', {'path': EPA})], [('', GOOD, 'stop')], lambda r: [m['role'] for m in seen[-1]['messages']] == ['system', 'user', 'assistant', 'user'] and r['plan'][0] == 'Bleach for a child?' and '[3]' not in seen[-1]['messages'][2]['content'], q='and for a child?', history=[('bleach?', 'Yes [3].', True)], plan=[json.dumps({'need': 'search', 'question': 'Bleach for a child?', 'searches': ['bleach child'], 'topic': 'medical'})]),
 ]
+S = [{'text': 'Give 15 mg/kg every 6 hours. Add two drops (0.1 mL) of 5-6% bleach per litre. Paracetamol | mg | 250 | 500. Maximum 4 g. 1/8 teaspoon per gallon. 1,000 mg'}]
+for a, bad in (('2 drops', 0), ('8 drops', 1), ('1000 mg', 0), ('0,5 g', 0), ('500 mg', 0), ('⅛ teaspoon', 0), ('1 ½ teaspoons', 1), ('5-6 %', 0), ('5 to 9 %', 1), ('300 mg', 1), ('walk 5 km', 0), ('4000 mg', 0), ('two tablets', 1), ('8.25% bleach', 1)):
+    ok = bool(ask.invented(a, S)) == bool(bad); R.append(ok)
+    if not ok: print('FAIL amount', a, file=sys.stderr)
 print(f'{sum(R)}/{len(R)} passed', file=sys.stderr); sys.exit(0 if all(R) else 1)

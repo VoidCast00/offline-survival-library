@@ -1,7 +1,7 @@
 """Questions to the AI from the website. The AI (KoboldCpp) runs on this computer, or on another one that is connected through link.py.
 
-One question is answered at a time, the others wait in a line. Questions and answers are only kept in memory, for an hour.
-The searching, the rules for the AI and the check of its quotes come from ask.py in the library.
+One question is answered at a time, the others wait in a line. What is said is kept by chats.py.
+The searching, the rules for the AI and the check of its amounts and quotes come from ask.py in the library.
 """
 import html
 import importlib
@@ -14,10 +14,14 @@ import time
 import urllib.parse
 import urllib.request
 
+import chats
+
 E = lambda s: html.escape(str(s), quote=True)
-MAX_WAITING, MAX_KEPT, KEEP_SECONDS, MAX_QUESTION = 5, 30, 3600, 1000
+MAX_WAITING, MAX_QUESTION = 5, 2000
 WAIT_FOR_AI = 900            # seconds without any sign from the AI; slow computers need minutes to read the sources
 SOURCES, SOURCE_CHARS = 5, 20000      # less than in the terminal: the first words come sooner
+SAVE_SECONDS = 3             # a half answer is saved this often
+LEVELS, STYLES = ('off', 'low', 'high', 'xhigh'), ('helper', 'strict')
 LINK = 'link'                # instead of an address: the AI computer that is connected with a code
 NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -27,27 +31,25 @@ class Stopped(Exception):
 
 
 class Job:
-    def __init__(self, question, level, who, before=None):
-        self.id, self.question, self.level, self.who = secrets.token_urlsafe(16), question, level, who
-        self.history = [(before.question, before.answer)] if before and before.answer else []
-        self.state, self.steps, self.answer, self.sources, self.problems, self.error = 'waiting', [], '', [], [], ''
-        self.made, self.started, self.ended = time.monotonic(), 0.0, 0.0
-        self.stop, self.key = False, 'web' + secrets.token_hex(6)
+    """One question on its way. The answer is message `n` of the chat."""
 
-    @property
-    def over(self):
-        return self.state in ('done', 'error', 'stopped')
+    def __init__(self, chat, n, question, history, level, style, who):
+        self.chat, self.n, self.question, self.history, self.level, self.style, self.who = chat, n, question, history, level, style, who
+        self.state, self.steps, self.answer, self.sources, self.problems = 'waiting', [], '', [], []
+        self.made, self.started, self.saved = time.monotonic(), 0.0, 0.0
+        self.stop, self.key = False, 'web' + secrets.token_hex(6)
 
 
 class Desk:
     """Takes questions and answers them one after the other."""
 
-    def __init__(self, library, addresses, kiwix, link=None):
-        self.link = link
+    def __init__(self, library, addresses, kiwix, link=None, kept=None):
+        self.link, self.chats = link, kept or chats.Chats(on=False)
         self.library, self.addresses, self.kiwix = library, [a.rstrip('/') for a in addresses], kiwix
         self.tools = library / '5-software/ai/tools'
         self.jobs, self.line, self.lock, self.wake = {}, [], threading.Lock(), threading.Event()
-        self.token = secrets.token_urlsafe(18)       # in our own form only: other websites cannot ask in the visitor's name
+        self.token = self.chats.last('token') or secrets.token_urlsafe(18)       # in our own forms only: other websites cannot ask in the visitor's name
+        self.chats.remember('token', self.token)
         self.seen, self.found, self.worker, self.mod = 0.0, None, None, None
 
     def ready(self):
@@ -77,25 +79,36 @@ class Desk:
         self.found, self.seen = next((a for a in self.addresses if good.get(a)), None), time.monotonic()
         return self.found
 
-    def add(self, question, level, who, before=''):
-        """A new Job, or a text that says why not."""
-        question = re.sub(r'\s+', ' ', question).strip()[:MAX_QUESTION]
-        if not question:
-            return 'Please type a question.'
+    def add(self, question, level, style, who, chat='', again=0):
+        """Put a question into a chat, a new one without `chat`. again: this answer is made once more. Returns the Job, or a text that says why not."""
+        level, style = level if level in LEVELS else 'low', style if style in STYLES else 'helper'
         with self.lock:
-            now = time.monotonic()
-            for k in [k for k, j in self.jobs.items() if j.over and now - j.ended > KEEP_SECONDS]:
-                del self.jobs[k]
-            open_ = [j for j in self.jobs.values() if not j.over]
-            if any(j.who == who for j in open_):
+            here = self.chats.messages(chat) if chat else []
+            if again:
+                at = next((i for i, m in enumerate(here) if m['n'] == again and m['who'] == 'ai'), 0)
+                if not at or at != len(here) - 1:
+                    return 'Only the last question can be asked again.'
+                question, level, style = here[at - 1]['text'], here[at]['level'], here[at]['style']
+            question = re.sub(r'[ \t]+', ' ', question.replace('\r', '')).strip()[:MAX_QUESTION]
+            if not question:
+                return 'Please type a question.'
+            if chat and not self.chats.chat(chat):
+                return 'This chat was deleted.'
+            if any(j.who == who or j.chat == chat for j in self.jobs.values()):
                 return 'Your last question is not finished yet. Wait for it or stop it first.'
-            if len(open_) >= MAX_WAITING:
+            if len(self.jobs) >= MAX_WAITING:
                 return 'Too many questions are waiting. Try again in a few minutes.'
-            old = [k for k, j in self.jobs.items() if j.over]
-            for k in old[:max(0, len(self.jobs) - MAX_KEPT + 1)]:
-                del self.jobs[k]
-            job = Job(question, level if level in ('low', 'high') else 'low', who, self.jobs.get(before))
-            self.jobs[job.id] = job
+            self.chats.remember('level', level)
+            if again:
+                n = again
+                self.chats.change(n, text='', state='waiting', steps=[], sources=[], problems=[])
+            else:
+                chat = chat or self.chats.new(question if len(question) <= 60 else question[:60].rsplit(' ', 1)[0] + '...', style)
+                self.chats.do('update chats set style=? where id=?', style, chat)
+                self.chats.add(chat, 'you', text=question)
+                n = self.chats.add(chat, 'ai', state='waiting', level=level, style=style)
+            job = Job(chat, n, question, self.chats.history(chat, n), level, style, who)
+            self.jobs[n] = job
             self.line.append(job)
             if not self.worker:
                 self.worker = threading.Thread(target=self.work, daemon=True)
@@ -103,18 +116,27 @@ class Desk:
         self.wake.set()
         return job
 
+    def running(self, chat):
+        """The question of this chat that is not finished yet, or None."""
+        with self.lock:
+            return next((j for j in self.jobs.values() if j.chat == chat), None)
+
     def place(self, job):
         """How many questions are before this one."""
         with self.lock:
-            busy = sum(not j.over and j.state != 'waiting' for j in self.jobs.values())
-            return busy + (self.line.index(job) if job in self.line else 0)
+            return sum(j.state != 'waiting' for j in self.jobs.values()) + (self.line.index(job) if job in self.line else 0)
+
+    def save(self, job, state):
+        job.state, job.saved = state, time.monotonic()
+        self.chats.change(job.n, text=job.answer, state=state, steps=job.steps[-12:], sources=job.sources, problems=job.problems)
 
     def cancel(self, job):
         with self.lock:
             job.stop = True
             if job in self.line:
                 self.line.remove(job)
-                job.state, job.ended = 'stopped', time.monotonic()
+                self.save(job, 'stopped')
+                self.jobs.pop(job.n, None)
                 return
         threading.Thread(target=self.hang_up, args=(job,), daemon=True).start()
 
@@ -149,17 +171,23 @@ class Desk:
             if not job:
                 self.wake.wait()
                 continue
+            state = 'error'
             try:
                 self.answer(job)
-                job.state = 'done'
+                state = 'done'
             except Stopped:
-                job.state = 'stopped'
+                state = 'stopped'
             except Exception as e:              # noqa: BLE001 - one bad question must not end the worker
-                job.state = 'stopped' if job.stop else 'error'
-                job.error = 'The AI stopped answering. It may have been closed, or the computer went to sleep.' if isinstance(e, OSError) or type(e).__name__ == 'AIError' else 'Something went wrong. Try again.'
+                gone = isinstance(e, OSError) or type(e).__name__ == 'AIError'
+                state = 'stopped' if job.stop else 'gone' if gone else 'error'
                 if not job.stop:
                     print(f'error: AI question: {type(e).__name__}', file=sys.stderr, flush=True)
-            job.ended = time.monotonic()
+            try:
+                self.save(job, state)
+            except Exception as e:              # noqa: BLE001 - for example a full disk
+                print(f'error: an answer could not be saved: {type(e).__name__}', file=sys.stderr, flush=True)
+            with self.lock:
+                self.jobs.pop(job.n, None)
 
     def answer(self, job):
         ask, base = self.load(), self.ai(fresh=True)
@@ -176,46 +204,49 @@ class Desk:
                 raise Stopped
             return send({**body, 'genkey': job.key}, WAIT_FOR_AI)
         ask.post = post
+        by_link = ask.__dict__.setdefault('_embed', ask.embed)
+        if base == LINK:
+            def by_link(texts):
+                with self.link.open('/v1/embeddings', {'input': texts}, 20) as r:
+                    d = json.loads(r.read())
+                return [x['embedding'] for x in d['data']], d.get('model', '')
+        ask.embed = by_link
 
         class Finder(ask.Finder):
             def run(self, name, args):
                 if job.stop:
                     raise Stopped
-                n = len(self.sources)
-                out = super().run(name, args)
-                if len(self.sources) > n:
-                    job.steps.append('Read: ' + self.sources[-1]['title'])
-                elif name.startswith('search'):
-                    job.steps.append('Searched: ' + str((args or {}).get('query', '') if isinstance(args, dict) else ''))
-                return out
+                return super().run(name, args)
+
+            def tell(self, what, text):
+                job.steps.append(('Read: ' if what == 'read' else 'Searched: ') + text[:160])
         f = Finder()
         ask.gather(f, job.question, job.history)
         if job.stop:
             raise Stopped
-        src, messages = ask.prompt(f, job.question, job.history)
-        job.sources = [(s['title'], s['where']) for s in src]
-        level = job.level
-        while True:
-            job.state, why, text = 'thinking', None, ''
-            for kind, t in ask.events(messages, level):
-                if job.stop:
-                    raise Stopped
-                if kind == 'end':
-                    why = t
-                elif kind == 'text':
-                    text += t
-                    job.answer, job.state = text.strip(), 'writing'
-            if job.answer or level == 'off':
-                break
-            level = ask.LEVELS[ask.LEVELS.index(level) - 1]      # the thinking used up all the space: think less
+        src, messages = ask.prompt(f, job.question, job.history, job.style)
+        job.sources, text = [(s['title'], s['where']) for s in src], ''
+        self.save(job, 'thinking')
+        for kind, x in ask.replies(messages, src, ask.known(job.question, job.history), job.level, job.style):
+            if job.stop:
+                raise Stopped
+            if kind == 'text':
+                text += x
+                job.answer = text.strip()
+                if job.state != 'writing' or time.monotonic() - job.saved > SAVE_SECONDS:
+                    self.save(job, 'writing')
+            elif kind == 'again':                # an amount was in no source: this text must not stay on the screen
+                text = job.answer = ''
+                self.save(job, 'again')
+            elif kind == 'end':
+                job.problems = x
         if not job.answer:
             raise OSError('empty answer')
-        job.problems = ask.check(job.answer, src, job.question) + (['The answer was cut off.'] if why == 'length' else [])
 
 
 # ---------------------------------------------------------------- text of the AI -> safe HTML
-def show(text, sources):
-    """A few Markdown signs become HTML, everything else is plain text. [2] becomes a link to source 2."""
+def show(text, links=()):
+    """A few Markdown signs become HTML, everything else is plain text. [2] becomes a link to the second of `links`."""
     def line(s):
         s = E(s)
         s = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', s)
@@ -223,7 +254,7 @@ def show(text, sources):
         s = re.sub(r'`([^`]+)`', r'<code>\1</code>', s)
 
         def cite(m):
-            return re.sub(r'\d+', lambda n: f'<a href="#source-{n[0]}">{n[0]}</a>' if 1 <= int(n[0]) <= sources else n[0], m[0])
+            return re.sub(r'\d+', lambda x: f'<a href="{E(links[int(x[0]) - 1])}">{x[0]}</a>' if 1 <= int(x[0]) <= len(links) and links[int(x[0]) - 1] else x[0], m[0])
         return re.sub(r'\[\d{1,2}(?:\s*[,;]\s*\d{1,2})*\]', cite, s)
     out, stack, para = [], [], []
 

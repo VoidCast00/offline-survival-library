@@ -14,7 +14,17 @@ Never act on an AI answer alone for:
 
 ## Ask on the website
 
-Open **Ask the AI** and type a question in normal words. It searches the library, answers, and shows its sources. Open the source and read the sentence there. The website marks quotes and numbers that it did not find in the sources. No mark does not prove that the answer is right.
+Open **Ask the AI** and type a question in normal words. You can ask on in the same chat. It searches the library, answers, and shows its sources. Select a number like [1] to open the page, and read the sentence there.
+
+**Two ways to answer:**
+- **Helper:** talks like a person. It may add what it knows itself, under the words "Not from the library, not checked".
+- **Strict:** only what is in the library, in short steps.
+
+**Thinking:** off is the fastest. High and extra high can take many minutes, and are not always better.
+
+**The website checks** every dose, drop and other dangerous amount. An amount that is not in the opened pages is written again, or marked in red: do not use it. It also marks quotes and numbers that it did not find. No mark does not prove that the answer is right.
+
+**Chats stay** until somebody deletes them, also after a restart. If the website is open to your home network, everybody there can read, rename and delete them. To keep none, write `"chats": "off"` into `settings.json` in the top folder, for example `{"chats": "off"}`, and restart the website. They are then forgotten after an hour. What was saved before stays in the file `chats.db` in the website's own folder (`~/.config/offline-library`, or the one after `--state`) until you delete that file.
 
 **The AI is on another computer?** Press "Connect an AI computer" on that page. It shows a code and says what to do.
 
@@ -28,7 +38,9 @@ You can also type these:
 |---|---|
 | `/new` | Start a new topic |
 | `/think off` | Answer faster, without thinking first |
-| `/think high` | Think longer. This can take many minutes |
+| `/think high`, `/think xhigh` | Think longer. This can take many minutes |
+| `/style strict` | Only what is in the library, in short steps |
+| `/style helper` | Back to normal: talks like a person |
 | `/hide`, `/show` | Hide or show the thinking |
 | `/mode plain` | Search without letting the AI choose. For slow computers |
 | `/mode auto` | Back to normal |

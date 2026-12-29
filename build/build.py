@@ -74,7 +74,7 @@ def must(j):
 def plan(cat, chosen, ai, skip=()):
     """The files for the chosen parts, without the ones in `skip`. Readers come with any archive, the AI program with any AI."""
     want = set(chosen) | {'', 'extra'}; keep = lambda j: j['part'] in want and j.get('ai', 'all') in ('all', ai) and (j['part'] == '' or must(j) or key(j) not in skip)
-    if any(j['part'] in ('ai-small', 'ai-medium') and keep(j) for j in cat): want.add('ai')
+    if any(j['part'].startswith('ai-') and keep(j) for j in cat): want.add('ai')
     if any(j['kind'] == 'zim' and keep(j) for j in cat): want.add('readers')
     return [dict(j) for j in cat if keep(j)]
 
@@ -236,9 +236,24 @@ def parts_file(lib, cat, jobs):
 def indexes(lib, code, cat, jobs):
     env = os.environ | {'PYTHONUTF8': '1'}
     subprocess.run([sys.executable, str(HERE / 'index.py'), str(lib), code], check=True, env=env); parts_file(lib, cat, jobs); subprocess.run([sys.executable, str(HERE / 'search_index.py'), str(lib)], check=True, env=env)
+    if (lib / '.index/meaning.db').is_file():
+        import meaning_index  # noqa: PLC0415
+        if n := meaning_index.keep_what_fits(lib): say(f'  {n} new or changed pieces of text are not in the search by meaning yet')
 
 
-def update(lib, countries):
+def by_meaning(lib, url=''):
+    """Make .index/meaning.db for the search by meaning, or only its new pieces. It needs a small AI model: the one in the library, or a KoboldCpp at `url` that has one."""
+    import meaning_index as m  # noqa: PLC0415  (often not needed)
+    if not url and not any(m.M.model_of(p.name)[0] for p in (lib / '5-software/ai/models').glob('*.gguf')): return
+    say('\nThe search by meaning. The first time this takes from 20 minutes to some hours. The library already works: Ctrl+C stops this, and next time it goes on from here.')
+    try:
+        done = m.make(lib, url, say) if url else m.own_ai(lib, lambda u: m.make(lib, u, say))
+        if done: checksums(lib)
+        else: say('  Not made: the AI program in this library does not run on this computer. The search by words works without it.')
+    except (OSError, ValueError, KeyError) as e: say(f'  Not made: {e}. The search by words works without it.')
+
+
+def update(lib, countries, url=''):
     """Renew everything that comes from this repository: pages, website, tools, indexes. Downloads nothing and deletes nothing."""
     old = recall(lib)
     if not (lib / '1-emergency').is_dir() or old.get('country') not in countries: sys.exit(f'There is no library in {lib}. Nothing was changed.')
@@ -252,7 +267,7 @@ def update(lib, countries):
     say('\n2. Writing the indexes'); indexes(lib, c['code'], cat, [])
     say('\n3. Writing checksums'); say(f'  {checksums(lib)} files\n\nDone. If the website is running, stop it and start it again.')
     if (lib / 'MY-NOTES.md').is_file(): say('Your notes from MY-NOTES.md are now in START-HERE.md. Everyone who can open the website can read them there: no passwords.')
-    return 0
+    by_meaning(lib, url); return 0
 
 
 def main():
@@ -268,6 +283,7 @@ def main():
     a.add_argument('--big-map', action='store_true', help='include the map even if it is bigger than 5 GB'); a.add_argument('--out', type=Path, help='folder for the library (default ./library-CC)')
     a.add_argument('--change-country', action='store_true', help='allow changing the country of a library that is already there')
     a.add_argument('--update', action='store_true', help='with --out: renew the pages, website and tools of a library from this version of the builder. Downloads nothing')
+    a.add_argument('--meaning', default='', metavar='URL', help='a running KoboldCpp with an embeddings model, for the search by meaning. Not needed when that model is in the library')
     a.add_argument('--yes', '-y', action='store_true', help='do not ask'); a.add_argument('--dry-run', action='store_true', help='only show what would be downloaded')
     a.add_argument('--parallel', type=int, default=4, metavar='N', help='downloads at the same time (default 4)'); o = a.parse_args()
     asking = sys.stdin.isatty() and not o.yes
@@ -275,7 +291,7 @@ def main():
     if wrong: sys.exit(f"Unknown part: {', '.join(wrong)}. The parts are: {', '.join(PARTS)}")
     folder = lambda p: Path(p).expanduser().resolve()
     if INSIDE and not o.out: o.out = INSIDE; print(f'Library: {INSIDE}')
-    if o.update: return update(folder(o.out), countries) if o.out else a.error('say which library, for example --update --out /media/me/usb-disk/library')
+    if o.update: return update(folder(o.out), countries, o.meaning) if o.out else a.error('say which library, for example --update --out /media/me/usb-disk/library')
     old = recall(folder(o.out)) if o.out else {}
     if not o.country and old.get('country') in countries: o.country = old['country']; print(f"This library is for {countries[o.country]['name']}.")
     if not o.country and o.list: o.country = next(iter(countries))
@@ -317,8 +333,8 @@ def main():
     elif old.get('parts'): chosen = set(old['parts'])
     else: chosen = preset('small' if asking else 'pocket')
     ai = o.ai or old.get('ai') or 'none'
-    if o.ai == 'none': chosen -= {'ai-small', 'ai-medium'}
-    elif o.ai: chosen |= {'ai-small', 'ai-medium'} if o.size in ('medium', 'full') else {'ai-small'}
+    if o.ai == 'none': chosen -= {'ai-small', 'ai-medium', 'ai-meaning'}
+    elif o.ai: chosen |= {'ai-small'} | ({'ai-medium'} if o.size in ('medium', 'full') else set())
     big = choose.weigh(cat, 'map') > BIG_MAP and 'map' not in old.get('parts', []) and not o.big_map
     if big and 'map' in chosen and (o.size or 'small') != 'full': chosen.discard('map'); notes.append(f"The map of {c['name']} is {size(choose.weigh(cat, 'map'))}, so it is left out. Tick it, or add --big-map, to get it.")
     names = {key(j) for j in cat if j['part'] and not must(j)}; wrong = [x for x in o.skip if x not in PARTS and x not in names]
@@ -352,6 +368,7 @@ def main():
     say('\n5. Writing checksums'); say(f'  {checksums(lib)} files')
     lost = f"{miss} file{' is' if miss == 1 else 's are'} missing. BUILD-REPORT.md says which and how to add {'it' if miss == 1 else 'them'}.\n" if miss else ''
     print(f'\nDone: {lib}\n{lost}Start it:  bash "{lib}/start.sh"\nAdd or repair something later:  bash "{lib}/5-software/builder/build.sh"\nPrint the pages in 1-emergency. Paper needs no power.')
+    if o.meaning or 'ai-meaning' in chosen: by_meaning(lib, o.meaning)
     return 2 if miss else 0
 
 

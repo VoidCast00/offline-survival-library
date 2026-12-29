@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """MCP server (stdio) so KoboldAI Lite can use the library tools."""
 import json, sys
-import libtools as L
+import ask, libtools as L          # ask also connects the search by meaning to the AI
 def reply(i, **kw): sys.stdout.write(json.dumps({'jsonrpc': '2.0', 'id': i, **kw}) + '\n'); sys.stdout.flush()
 for line in sys.stdin:
     try: m = json.loads(line)

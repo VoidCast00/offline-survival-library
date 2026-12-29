@@ -52,6 +52,9 @@ class Site:
         cmd = [sys.executable, '-I', str(SERVER), '--library', str(library), '--port', str(port), *([] if '--ai-url' in args else ['--ai-url', DEAD]), *args]
         if kiwix:
             cmd += ['--kiwix', kiwix]
+        if '--state' not in args:                # its own chats
+            self.state = tempfile.mkdtemp(dir=STATE)
+            cmd += ['--state', self.state]
         self.p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.first = ''
         while 'is at http' not in self.first:
@@ -864,7 +867,7 @@ class AskAI(unittest.TestCase):
         if not (LIB / '5-software/ai/tools/ask.py').is_file() or not (LIB / self.DOC).is_file():
             self.skipTest('no AI tools in this library')
         test = self
-        test.seen, test.aborted, test.slow, test.broken = [], [], 0, False
+        test.seen, test.aborted, test.slow, test.broken, test.plans, test.answers, test.embedded = [], [], 0, False, [], [], []
 
         class H(http.server.BaseHTTPRequestHandler):
             def out(self, data):
@@ -880,16 +883,23 @@ class AskAI(unittest.TestCase):
                 if self.path.endswith('/abort'):
                     test.aborted.append(b)
                     return self.out(b'{}')
+                if self.path.endswith('/embeddings'):
+                    test.embedded.append(b)
+                    return self.send_error(404)
                 test.seen.append(b)
                 if test.broken:
                     return self.send_error(500)
+                if 'response_format' in b:
+                    plan = test.plans.pop(0) if test.plans else {'need': 'search', 'question': b['messages'][-1]['content'].rsplit('LAST MESSAGE: ')[-1], 'searches': ['disinfect water'], 'topic': 'practical'}
+                    return self.out(json.dumps({'choices': [{'message': {'content': json.dumps(plan)}}]}).encode())
                 if not b['stream']:
                     call = {'id': 'x', 'type': 'function', 'function': {'name': 'read_document', 'arguments': json.dumps({'path': test.DOC})}}
                     first = not any(m['role'] == 'tool' for m in b['messages'])
                     return self.out(json.dumps({'choices': [{'message': {'content': '', 'tool_calls': [call]} if first else {'content': 'DONE'}}]}).encode())
                 self.send_response(200)
                 self.end_headers()
-                bits = [('reasoning_content', 'secret thoughts')] + [('content', test.ANSWER[i:i + 20]) for i in range(0, len(test.ANSWER), 20)]
+                text = test.answers.pop(0) if test.answers else test.ANSWER
+                bits = [('reasoning_content', 'secret thoughts')] + [('content', text[i:i + 20]) for i in range(0, len(text), 20)]
                 try:
                     for k, v in bits:
                         self.wfile.write(f'data: {json.dumps({"choices": [{"delta": {k: v}}]})}\n\n'.encode())
@@ -917,32 +927,116 @@ class AskAI(unittest.TestCase):
 
     def ask(self, q='how do I disinfect water', **k):
         code, h, page = self.x.post('/ai', question=q, token=self.token, **k)
-        return h['Location'] if code == 303 else (code, page)
+        return h['Location'].split('#')[0] if code == 303 else (code, page)
 
-    def wait(self, u, what='data-over', seconds=15):
+    def wait(self, u, what='', seconds=15):
+        """The newest answer, when it shows `what` or, without it, when it is finished."""
         end = time.monotonic() + seconds
         while time.monotonic() < end:
             page = self.x.get(u + '?part=1')[2]
-            if what in page:
+            if what in page if what else 'id="job"' not in page:
                 return page
             time.sleep(.05)
         self.fail(f'no {what}: {page}')
 
     def test_answer(self):
-        u = self.ask(level='high')
+        u = self.ask(level='xhigh', style='strict')
         part = self.wait(u)
-        for good in ('<h3>Steps</h3>', '<ol><li><strong>Boil</strong> it [<a href="#source-1">1</a>]', '&lt;script&gt;', 'id="source-1"', 'Quote not found', '9973 minutes', 'do not exist', self.DOC):
+        for good in ('<h3>Steps</h3>', '<ol><li><strong>Boil</strong> it [<a href="/', '&lt;script&gt;', 'Sources (1)', 'Quote not found', '9973 minutes', 'do not exist', self.DOC):
             self.assertIn(good, part)
         for bad in ('<script', 'href="javascript', 'secret thoughts'):
             self.assertNotIn(bad, part)
-        self.assertEqual(self.seen[-1]['reasoning_effort'], 'high')
+        self.assertEqual(self.seen[-1]['reasoning_effort'], 'xhigh')
+        self.assertIn('Use only the numbered SOURCES', self.seen[-1]['messages'][0]['content'])
         self.assertEqual(len({b['genkey'] for b in self.seen}), 1)
-        link = html_unescape(re.search(r'id="source-1"><b>\[1\]</b> <a href="([^"#]+)', part)[1])
+        link = html_unescape(re.search(r'<b>\[1\]</b> <a href="([^"#]+)', part)[1])
         self.assertEqual(self.x.get(link)[0], 200)
-        self.assertIn('Ask more', self.x.get(u)[2])
-        self.wait(self.ask('and for a child?', before=u.split('/')[2]))
-        self.assertIn('Earlier question: how do I disinfect water', self.seen[-1]['messages'][-1]['content'])
+        page = self.x.get(u)[2]
+        parse(page)                                                                  # no double ids
+        self.assertIn('Next question', page)
+        self.assertRegex(page, 'value="xhigh" selected')                             # the last choice, on every device
+        self.assertRegex(page, 'value="strict" selected')
+        self.assertRegex(self.x.get('/ai')[2], 'value="helper" selected')            # a new chat starts with the helper
         self.assertNotIn('disinfect water', ''.join(self.x.log))
+
+    def test_chat_goes_on(self):
+        self.plans = [{'need': 'search', 'question': 'how do I disinfect water', 'searches': ['disinfect water'], 'topic': 'practical'},
+                      {'need': 'search', 'question': 'How do I disinfect water for a child?', 'searches': ['water child'], 'topic': 'medical'}, {'need': 'talk', 'question': 'thanks', 'searches': ['thanks'], 'topic': 'medical'}]
+        u = self.ask()
+        self.wait(u)
+        self.assertEqual(self.ask('and for a child?', chat=u.split('/')[3]), u)
+        self.wait(u)
+        last = self.seen[-1]['messages']
+        self.assertEqual([m['role'] for m in last], ['system', 'user', 'assistant', 'user'])
+        self.assertEqual(last[1]['content'], 'how do I disinfect water')
+        self.assertIn('for a child?\n(In full: How do I disinfect water for a child?)', last[-1]['content'])
+        n = len(self.seen)
+        self.ask('thanks', chat=u.split('/')[3])
+        self.assertNotIn('Sources (', self.wait(u))
+        self.assertEqual(len(self.seen), n + 2)                                      # plan and answer, nothing was looked up
+        self.assertEqual(self.x.get(u)[2].count('class="you"'), 3)
+
+    def test_invented_dose(self):
+        self.answers = ['Drink 77 drops of bleach.', 'The pages give no amount [1].']
+        part = self.wait(self.ask())
+        self.assertNotIn('77 drops', part)
+        self.assertIn('77 drops', self.seen[-1]['messages'][-1]['content'])
+        self.assertNotIn('class="caution', part)
+        for style in ('helper', 'strict'):
+            self.answers = ['Drink 77 drops of bleach.'] * 2
+            part = self.wait(self.ask(style=style))
+            self.assertIn('caution red', part)
+            self.assertIn('Do not use these amounts', part)
+
+    def test_chats_stay(self):
+        u = self.ask('how do I disinfect <b>water</b>')
+        self.wait(u)
+        page = self.x.get('/ai')[2]
+        self.assertIn(f'<a href="{u}">how do I disinfect &lt;b&gt;water', page)
+        self.assertIn(u, self.x.get('/ai/chats')[2])
+        self.x.post(u + '/rename', token='wrong', title='Nonsense')
+        self.x.post(u + '/rename', token=self.token, title=' Clean "water"\n<i>')
+        page = self.x.get(u)[2]
+        self.assertIn('Clean &quot;water&quot; &lt;i&gt;', page)
+        self.assertNotIn('Nonsense', page)
+        self.again()
+        self.assertIn('class="answer', self.x.get(u)[2])
+        self.assertIn('Clean &quot;water', self.x.get('/ai')[2])
+        self.x.post(u + '/delete', token='wrong')
+        self.assertEqual(self.x.get(u)[0], 200)
+        db = Path(self.state()) / 'chats.db'
+        self.assertIn(b'purple monkeys', db.read_bytes())
+        self.assertEqual(db.stat().st_mode & 0o77, 0)
+        self.assertEqual(self.x.post(u + '/delete', token=self.token)[1]['Location'], '/ai')
+        self.assertEqual(self.x.get(u)[0], 404)
+        self.assertNotIn(b'purple monkeys', db.read_bytes())                         # overwritten, not only forgotten
+        self.assertIn('was deleted', self.ask(chat=u.split('/')[3])[1])
+
+    def state(self):
+        return self.x.state
+
+    def again(self):
+        """The website restarts, with the same folder."""
+        d = self.x.state
+        self.x.stop()
+        self.x = Site('--ai-url', f'http://127.0.0.1:{self.k.server_port}', '--state', d)
+        self.x.state = d
+
+    def test_restart_in_the_middle(self):
+        self.slow = 1
+        u = self.ask()
+        self.wait(u, '<strong>Boil')
+        time.sleep(3.5)                                                              # half answers are saved every 3 seconds
+        self.again()
+        self.slow = 0
+        page = self.x.get(u)[2]
+        self.assertIn('restarted before this answer was finished', page)
+        self.assertIn('<strong>Boil', page)
+        n = re.search(r'name="again" value="(\d+)"', page)[1]
+        self.assertEqual(self.x.post('/ai', chat=u.split('/')[3], again=n, token=self.token)[0], 303)      # the old page still works
+        part = self.wait(u)
+        self.assertIn('Done', part)
+        self.assertEqual(self.x.get(u)[2].count('class="you"'), 1)
 
     def test_only_our_own_form(self):
         self.assertEqual(self.x.post('/ai', question='x')[0], 403)
@@ -951,30 +1045,42 @@ class AskAI(unittest.TestCase):
         self.assertEqual(self.x.post('/ai', headers={'Content-Type': 'text/plain'}, question='x', token=self.token)[0], 400)
         self.assertEqual(self.x.post('/ai', question='x' * 30000, token=self.token)[0], 400)
         self.assertEqual(self.x.post('/search', question='x', token=self.token)[0], 501)
+        self.assertEqual(self.x.post('/ai/chat/' + 'a' * 12 + '/rename', title='x', token=self.token)[0], 303)
         self.assertEqual(self.ask('  ')[0], 400)
+        self.assertEqual(self.ask(chat="' or 1=1 --")[0], 429)
         page = self.x.get('/ai?q=water+%3C%2Ftextarea%3E')[2]                      # from the search box: filled in, not asked
         self.assertIn('>water &lt;/textarea&gt;</textarea>', page)
         self.assertIn('formaction="/ai"', self.x.get('/search?q=water')[2])
         self.assertRegex(self.x.get('/status')[2], r'Works</p><div><h2>AI')
-        self.assertEqual(self.x.get('/ai/' + 'a' * 22)[0], 404)
+        self.assertEqual(self.x.get('/ai/chat/' + 'a' * 12)[0], 404)
+        self.assertEqual(self.x.get('/ai/chat/' + 'a' * 22)[0], 404)
+        self.assertIn('There are no saved chats', self.x.get('/ai/chats')[2])
         self.assertEqual(self.seen, [])
 
     def test_stop_and_one_at_a_time(self):
         self.slow = .4
         u = self.ask()
+        self.assertEqual(json.loads(self.x.get('/ai/busy')[2]), {'busy': 1})
         self.wait(u, 'Writing')
         self.assertEqual(self.ask()[0], 429)
+        self.assertEqual(self.ask(chat=u.split('/')[3])[0], 429)
         self.x.post(u + '/stop', token='wrong')
-        self.assertNotIn('data-over', self.x.get(u + '?part=1')[2])
+        self.assertIn('id="job"', self.x.get(u + '?part=1')[2])
         self.x.post(u + '/stop', token=self.token)
         self.assertIn('Stopped', self.wait(u, seconds=4))
         self.assertEqual(self.aborted[0]['genkey'], self.seen[0]['genkey'])
+        self.x.post(self.ask() + '/delete', token=self.token)                        # deleted while the AI works on it
         self.slow = 0
+        end = time.monotonic() + 8
+        while json.loads(self.x.get('/ai/busy')[2])['busy'] and time.monotonic() < end:
+            time.sleep(.1)
         self.assertIn('class="answer', self.wait(self.ask()))
 
     def test_ai_goes_away(self):
         self.broken = True
-        self.assertIn('stopped answering', self.wait(self.ask()))
+        u = self.ask()
+        self.assertIn('stopped answering', self.wait(u))
+        self.assertIn('Ask again', self.x.get(u)[2])
         self.broken = False
         self.assertIn('class="answer', self.wait(self.ask()))
 
@@ -995,6 +1101,14 @@ class Lending(AskAI):
 
     def open_site(self):
         self.x = Site('--host', '0.0.0.0', '--allow-host', '127.0.0.1', '--state', self.dirs[0], port=self.port)
+
+    def state(self):
+        return self.dirs[0]
+
+    def again(self):
+        self.x.stop()
+        self.open_site()
+        self.until('The AI is on', 20)
 
     def read_token(self):
         return re.search(r'name="token" value="([^"]+)"', self.x.get('/ai')[2])[1]
@@ -1082,6 +1196,7 @@ class Lending(AskAI):
             me.jobs.acquire()
             me.work({'id': 'abcdefgh', 'path': path, 'body': {}})
         self.assertEqual(got, [403] * 6)
+        self.assertEqual(lend.ALLOWED, ('/v1/chat/completions', '/api/extra/abort', '/v1/embeddings'))
         self.assertEqual(self.seen, [])
 
     def test_website_restarts(self):
@@ -1097,7 +1212,7 @@ class Lending(AskAI):
         self.wait(u, 'Writing')
         self.quit()
         self.assertIn('The AI is off', self.until('is not connected now'))
-        self.assertIn('stopped answering', self.wait(u, seconds=6))
+        self.assertIn('stopped answering', self.wait(u, 'stopped answering', seconds=6))
         self.slow = 0
         self.assertEqual(self.lend('connect').returncode, 0)                  # knows the way, asks nothing
         self.serve()
@@ -1118,7 +1233,7 @@ class Lending(AskAI):
         u = self.ask()
         self.wait(u, 'Writing')
         self.crash()
-        self.assertIn('stopped answering', self.wait(u, seconds=6))           # soon, not after 15 minutes
+        self.assertIn('stopped answering', self.wait(u, 'stopped answering', seconds=6))           # soon, not after 15 minutes
         self.slow = 0
         self.assertIn('class="answer', self.wait(self.ask()))
 
@@ -1199,6 +1314,33 @@ class Lending(AskAI):
             self.assertIn('choose 2', page)
         finally:
             x.stop()
+
+
+class NoChats(unittest.TestCase):
+    def test_off_and_no_folder(self):
+        with tempfile.TemporaryDirectory() as d:
+            lib = Path(d) / 'lib'
+            (lib / '1-emergency').mkdir(parents=True)
+            (lib / 'INDEX.md').write_text('x')
+            (lib / 'settings.json').write_text('{"chats": "off"}')
+            (lib / '5-software/ai/tools').mkdir(parents=True)
+            (lib / '5-software/ai/tools/ask.py').write_text('')
+            x = Site(library=lib)
+            try:
+                self.assertFalse((Path(x.state) / 'chats.db').exists())
+                self.assertEqual(x.get('/ai/chats')[2].count('not saved here'), 1)
+            finally:
+                x.stop()
+
+    def test_memory(self):
+        c = server.chats.Chats(on=False)
+        i = c.new('secret', 'helper')
+        c.add(i, 'you', text='secret')
+        self.assertEqual((c.list(), len(c.messages(i))), ([], 1))
+        c.do('update chats set changed=0')
+        c.new('other', 'helper')
+        self.assertIsNone(c.chat(i))
+        self.assertEqual(c.messages(i), [])
 
 
 class Owner(unittest.TestCase):

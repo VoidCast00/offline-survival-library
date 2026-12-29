@@ -228,12 +228,16 @@ json_str(){ printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 # seconds since the start, and on Linux how much was read from the disk
 tick(){ local b=0 v f; for f in $(pgrep -g "$1" 2>/dev/null); do v=$(awk '/^read_bytes/{print $2}' "/proc/$f/io" 2>/dev/null); b=$((b+$(num "$v"))); done
   if [ $b -gt 1048576 ]; then printf '\r  %d s, %s read from disk   ' $((SECONDS-T0)) "$(gb $((b/1048576)))"; else printf '\r  %d s   ' $((SECONDS-T0)); fi; }
+# the small extra model for the search by meaning, when it is in the library and there is memory left for it
+meaning_model(){ local f r=$1; [ -f "$ROOT/.index/meaning.db" ] || return 1
+  for f in "$AI"/models/[Bb][Gg][Ee]-small-en-v1.5*.gguf "$AI"/models/[Qq]wen3-[Ee]mbedding-0.6[Bb]*.gguf; do [ -f "$f" ] && [ $((U-r)) -gt $(( $(file_mb "$f")*13/10+250 )) ] && { printf '%s' "$f"; return 0; }; done; return 1; }
 start_kobold(){ # plan : 0 when the AI really answers
-  local p=$1 i n=0 r w mcp=(); extra=''; case $p in *' safe') extra=safe; p=${p% safe};; esac; i=$(part "$p" 1); args_of "$p"
+  local p=$1 i n=0 r w mcp=() emb=() f; extra=''; case $p in *' safe') extra=safe; p=${p% safe};; esac; i=$(part "$p" 1); args_of "$p"
   PORT=$(free_port "$PORT0") || return 1
   if [ -n "$PY" ] && [ -f "$(dirname "$ASK")/mcp_server.py" ]; then printf '{"mcpServers": {"library": {"command": "%s", "args": ["%s"]}}}' "$(json_str "$PY")" "$(json_str "$(dirname "$ASK")/mcp_server.py")" > "$WORK/mcp.json"; mcp=(--mcpfile "$WORK/mcp.json"); fi
   say ''; say "Starting: $(describe "$p")$([ -n "$extra" ] && echo ', safest settings')"; say "Loading $(gb $((M_MB[i]-M_DISK[i]))) from disk. From a USB or slow disk this can take 10 minutes or more. Ctrl+C cancels."
-  start "$WORK/koboldcpp.log" "$BIN" --model "${M_PATH[$i]}" --host 127.0.0.1 --port "$PORT" "${ARGS[@]}" "${mcp[@]}"; KPID=$LASTPID; T0=$SECONDS
+  [ -z "$extra" ] && f=$(meaning_model "$(part "$p" 5)") && emb=(--embeddingsmodel "$f")
+  start "$WORK/koboldcpp.log" "$BIN" --model "${M_PATH[$i]}" --host 127.0.0.1 --port "$PORT" "${ARGS[@]}" "${mcp[@]}" "${emb[@]}"; KPID=$LASTPID; T0=$SECONDS
   while kill -0 "$KPID" 2>/dev/null && [ $n -lt 900 ]; do sleep 2; n=$((n+1)); tick $KPID
     r=$(http 4 "127.0.0.1:$PORT" /api/extra/version | tr -d '\0'); case $r in *KoboldCpp*'"llm": true'*|*KoboldCpp*'"llm":true'*)
       # one tiny answer proves that the model and the graphics driver work
