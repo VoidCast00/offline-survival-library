@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks that need no download: country files, page templates, lists, links, private data."""
-import os, re, subprocess, sys, tempfile, unittest
+import os, re, shutil, subprocess, sys, tempfile, unittest
 from unittest import mock
 from pathlib import Path
 sys.dont_write_bytecode = True
@@ -135,10 +135,17 @@ class Repo(unittest.TestCase):
 
     def test_ai_tools_read_the_owners_settings(self):
         with tempfile.TemporaryDirectory() as d:
-            Path(d, 'INDEX.md').write_text('# x'); code = 'import sys; sys.path[:0] = sys.argv[1:]; import libtools; print(libtools.own_servers())'; t = R / 'ai/tools'
+            Path(d, 'INDEX.md').write_text('# x'); Path(d, '1-emergency').mkdir(); code = 'import sys; sys.path[:0] = sys.argv[1:]; import libtools; print(libtools.own_servers())'; t = R / 'ai/tools'
             for text, want in (('{"kiwix": ["http://192.168.1.10:8090/"]}', "['http://192.168.1.10:8090']"), ('{"kiwix": "http://a:1"}', "['http://a:1']"), ('{"kiwix": 5}', '[]'), ('{"kiwix": ["file:///etc"]}', '[]'), ('[1]', '[]'), ('{broken', '[]'), (None, '[]')):
                 f = Path(d, 'settings.json'); f.unlink(missing_ok=True); text and f.write_text(text)
                 r = subprocess.run([sys.executable, '-B', '-c', code, str(t), str(t / 'vendor')], capture_output=True, text=True, env=os.environ | {'LIBRARY_DIR': d}); self.assertEqual(r.stdout.strip(), want, (text, r.stderr))
+
+    def test_ai_tools_find_their_own_library(self):
+        """Started alone from inside a library. The folder 5-software/ai has an INDEX.md too, but is not the library."""
+        with tempfile.TemporaryDirectory() as d:
+            t = Path(d, 'my lib/5-software/ai/tools'); shutil.copytree(R / 'ai/tools', t, ignore=shutil.ignore_patterns('__pycache__')); lib = Path(d, 'my lib'); (lib / '1-emergency').mkdir()
+            for x in (lib, lib / '5-software', lib / '5-software/ai'): (x / 'INDEX.md').write_text('# x')
+            r = subprocess.run([sys.executable, '-B', '-c', 'import sys; sys.path[:0] = sys.argv[1:]; import libtools; print(libtools.root())', str(t), str(t / 'vendor')], capture_output=True, text=True, env={k: v for k, v in os.environ.items() if k != 'LIBRARY_DIR'}); self.assertEqual(r.stdout.strip(), str(lib.resolve()), r.stderr)
 
     def test_nothing_private(self):
         """No home folders, e-mail addresses, private network addresses or machine names."""

@@ -21,7 +21,7 @@ class ToolError(Exception): pass
 
 def root():
     for r in ROOTS:
-        if r and (Path(r)/'INDEX.md').is_file(): return Path(r).resolve()
+        if r and (Path(r)/'INDEX.md').is_file() and (Path(r)/'1-emergency').is_dir(): return Path(r).resolve()
     raise ToolError('Library folder not found. Set LIBRARY_DIR to the folder that contains 1-emergency.')
 
 def own_servers():
