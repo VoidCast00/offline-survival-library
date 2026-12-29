@@ -182,10 +182,32 @@ class Main(unittest.TestCase):
         _, _, page = self.s.get('/')
         for n in PAGES:
             self.assertEqual(page.count(f'href="/emergency/{n}"'), 1, n)
-        for u in ('/', '/emergency/burns', '/search?q=x', '/ai', '/nothing'):
+        for u in ('/', '/emergency/burns', '/print'):
             page = self.s.get(u)[2]
+            self.assertNotIn('class="calm"', page, u)
             for n in NUMS:
                 self.assertIn(f'<b>{n}</b>', page)
+
+    def test_reading_pages_are_calm(self):
+        for u in ('/search?q=x', '/ai', '/nothing', '/help', '/archives', '/browse/2-survival', '/read/START-HERE.md'):
+            page = self.s.get(u)[2]
+            self.assertIn('<html lang="en" class="calm">', page, u)
+            self.assertNotIn('class="sos"', page, u)
+            self.assertIn('<a href="/">Emergencies</a>', page, u)
+        css = (HERE.parent / 'static/site.css').read_text(encoding='utf-8')
+        for dark in (0, 1):                      # readable colours: at least 4.5 to 1
+            block = css.split('.calm[data-theme=dark]{' if dark else '\n.calm{')[1].split('}')[0]
+            c = dict(re.findall(r'--(\w+):(#[0-9a-f]{3,6})\b', block))
+
+            def light(h):
+                h = h[1:] if len(h) == 7 else ''.join(x * 2 for x in h[1:])
+                v = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+                v = [x / 12.92 if x <= .03928 else ((x + .055) / 1.055) ** 2.4 for x in v]
+                return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]
+            for text, backs in (('ink', 'bg paper field warn hit tint redbg'), ('soft', 'bg paper warn'), ('link', 'bg paper tint warn'), ('red', 'bg paper redbg'), ('onnum', 'num')):
+                for back in backs.split():
+                    x, y = sorted((light(c[text]), light(c[back])))
+                    self.assertGreaterEqual((y + .05) / (x + .05), 4.5, f'{text} on {back}, dark={dark}')
 
     def test_crosses_only_on_things_forbidden(self):
         for n in PAGES:

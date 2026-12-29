@@ -154,7 +154,7 @@ class Library:
             self.warnings = {str(k): str(v) for k, v in w.items()}
         except (OSError, ValueError, AttributeError):
             self.warnings = {}
-        try:                                     # written by the builder: the numbers at the top of every page
+        try:                                     # written by the builder: the numbers at the top of the emergency pages
             c = json.loads((self.root / '.index' / 'country.json').read_text(encoding='utf-8'))
             self.country, self.numbers = str(c['name']), [(str(n), str(t)) for n, t in c['numbers']][:4]
             self.servers = [x for x in c.get('kiwix', []) if re.fullmatch(r'https?://[A-Za-z0-9._:-]+', x)]     # optional: archive servers to try
@@ -569,16 +569,18 @@ class Site:
     def reader(self):
         return 'a Kiwix reader from <a href="/browse/5-software/kiwix-readers">the software folder</a>' if self.lib.has('5-software/kiwix-readers') else 'a Kiwix reader'
 
-    def frame(self, title, body, path='/', wide=False):
+    def frame(self, title, body, path='/', wide=False, strong=False):
+        """strong: the emergency look with the red number bar. Everything else gets the soft look for reading."""
         def item(u, t):
             here = ' aria-current="page"' if u == path else ''
-            return f'<li><a href="{u}"{here}>{t}</a></li>'
+            return f'<li{" class=\"arch\"" if u == "/archives" else ""}><a href="{u}"{here}>{t}</a></li>'
         nums = ''.join(f'<li><a href="tel:{re.sub("[^0-9]", "", n)}"><b>{E(n)}</b> <span>{E(t)}</span></a></li>' for n, t in self.lib.numbers)
         where = f' in {E(self.lib.country)}' if self.lib.country else ''
+        sos = f'<aside class="sos" aria-label="Emergency numbers{where}"><ul role="list">{nums}</ul></aside>\n' if strong else ''
         nav = ''.join(item(u, t) for u, t in NAV if self.there(u))
         name = 'Library' if title == 'Library' else f'{E(title)} - Library'
         return f'''<!doctype html>
-<html lang="en">
+<html lang="en"{'' if strong else ' class="calm"'}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -590,8 +592,7 @@ class Site:
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
-<aside class="sos" aria-label="Emergency numbers{where}"><ul role="list">{nums}</ul></aside>
-<header class="top"><nav aria-label="Main"><ul role="list">{nav}<li class="menu"><a href="#menu">Menu</a></li></ul></nav></header>
+{sos}<header class="top"><nav aria-label="Main"><ul role="list">{nav}<li class="menu"><a href="#menu">Menu</a></li></ul></nav></header>
 <main id="main" tabindex="-1"{' class="wide"' if wide else ''}>
 {body}
 </main>
@@ -711,7 +712,7 @@ class Site:
 <nav class="others" aria-labelledby="others"><h2 id="others">All emergency pages</h2>{self.short_list(name)}</nav></div>
 </div>'''
         t = html.unescape(re.sub(r'<[^>]+>', '', title))
-        return self.frame(t, main, '/emergency/' + name, wide=True)
+        return self.frame(t, main, '/emergency/' + name, wide=True, strong=True)
 
     def short_list(self, current=''):
         out = []
@@ -736,7 +737,7 @@ class Site:
                 ('/print', 'Print the emergency pages', 'Paper needs no power. Do this before you need it.')]
         li = ''.join(f'<li><a href="{u}">{t}</a><span>{d}</span></li>' for u, t, d in rest if self.there(u))
         out.append(f'<section class="rest"><h2>The rest of the library</h2><ul role="list">{li}</ul></section>')
-        return self.frame('Library', '\n'.join(out), '/', wide=True)
+        return self.frame('Library', '\n'.join(out), '/', wide=True, strong=True)
 
     def print_all(self):
         groups = self.lib.groups()
@@ -754,7 +755,7 @@ class Site:
 <p class="screen-only"><button type="button" data-print hidden>Print everything</button> <span class="nojs">Use the browser menu, then Print. On a PC: Ctrl+P.</span></p>
 <h2>Topics</h2><div class="cols">{''.join(toc)}</div></div>
 {''.join(arts)}'''
-        return self.frame('Print the emergency pages', body, '/print')
+        return self.frame('Print the emergency pages', body, '/print', strong=True)
 
     # ---- browsing
     def crumbs(self, rel):
@@ -1080,16 +1081,18 @@ class Site:
         with self.kiwix.pages:
             page = reader.Page(raw, book, path)
         name = self.book_title(book)
-        toc = ''
-        if len(page.toc) > 2:
-            toc = f'<details class="onpage"><summary>On this page</summary><ul role="list">{"".join(f"""<li><a href="#{E(i)}">{E(t)}</a></li>""" for i, t in page.toc[:80])}</ul></details>'
+        toc = side = ''
+        if len(page.toc) > 2:                # folded above the text on small screens, beside it on wide ones; CSS shows one of them
+            links = '<ul role="list">' + ''.join(f'<li><a href="#{E(i)}">{E(t)}</a></li>' for i, t in page.toc[:80]) + '</ul>'
+            toc = f'<details class="onpage"><summary>On this page</summary>{links}</details>'
+            side = f'<nav class="side" aria-label="On this page"><h2>On this page</h2>{links}</nav>'
         body = page.body if re.search(r'\w|<img', re.sub(r'<(?!img)[^>]*>', '', page.body)) else '<p class="note">This page has no text that can be shown here.</p>'
-        return self.frame(page.title, f'''{self.archive_crumbs(book, name)}
+        return self.frame(page.title, f'''<div class="reader{" two" if side else ""}"><div class="text">{self.archive_crumbs(book, name)}
 {self.book_search(book)}
 <h1>{E(page.title)}</h1>
 {toc}
 <article class="art">{body}</article>
-<p class="meta end">From the archive {E(name)}. Something missing? <a href="{E(self.pub)}/content/{q(book)}/{q(path)}">Open the original page</a>.</p>''', '/archives')
+<p class="meta end">From the archive {E(name)}. Something missing? <a href="{E(self.pub)}/content/{q(book)}/{q(path)}">Open the original page</a>.</p></div>{side}</div>''', '/archives', wide=True)
 
     def archive_help(self):
         reader = '<a href="/browse/5-software/kiwix-readers">Kiwix reader</a>' if self.lib.has('5-software/kiwix-readers') else 'Kiwix reader'

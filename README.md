@@ -37,7 +37,7 @@ Maps differ: Slovakia is 0.5 GB, Germany 3.9 GB, the USA 16.6 GB (left out below
 
 Austria, Czechia, Germany, Hungary, Poland, Slovakia, Ukraine, United Kingdom, United States.
 
-The country sets the emergency numbers on every page, the siren signals, key words in the local language, the map, and official guides where there is an English one. **Your country is missing?** It is one small file. See [CONTRIBUTING.md](CONTRIBUTING.md).
+The country sets the emergency numbers on the emergency pages, the siren signals, key words in the local language, the map, and official guides where there is an English one. **Your country is missing?** It is one small file. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The numbers and sirens come from official sources, named on the page and checked in December 2026. Some of those sites were only seen as search extracts, not opened. The local words were not checked by native speakers. **Check your country's page once before you print it**, and please report mistakes.
 
