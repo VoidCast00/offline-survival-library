@@ -1,8 +1,10 @@
-# Start the AI on any computer
+# Start the library and its AI
 
-**Windows:** double-click `start-ai.bat`. **This file has never been run on Windows.** It was checked by reading, and only its decision part was tried outside Windows. If it fails, see "When it does not work".
-**Linux:** double-click `start-ai.sh` and choose "Run", or open a terminal here and type `bash start-ai.sh`.
-**Mac (M1 or newer):** open Terminal, type `bash `, drag `start-ai.sh` into the window, press Enter. Not tested on a real Mac.
+- **Linux:** open a terminal in the top folder of the library and type `bash start.sh`, or double-click it and choose "Run".
+- **Mac (M1 or newer):** open Terminal, type `bash `, drag `start.sh` into the window, press Enter. Not tested on a real Mac.
+- **Windows:** double-click `start-ai.bat`. **This file has never been run on Windows.** It was checked by reading, and only its decision part was tried outside Windows. If it fails, see "When it does not work". It cannot lend its AI to another computer yet.
+
+`start.sh` asks once what this computer should do: 1) everything here, 2) the library for everyone at home, 3) lend its AI to a library website on another computer. `bash start.sh --ask` asks again.
 
 Nothing is installed and no internet is needed. Programs are unpacked to the computer's temporary folder.
 
@@ -45,4 +47,4 @@ Nothing is installed and no internet is needed. Programs are unpacked to the com
 
 ## For testing
 
-`bash start-ai.sh --dry-run` shows the decision and starts nothing. In the builder, `test-decisions.sh` and `test-flow.sh` test it with pretend computers and a pretend AI.
+`bash start.sh all --dry-run` shows the decision and starts nothing. In the builder, `test-decisions.sh` and `test-flow.sh` test it with pretend computers and a pretend AI.

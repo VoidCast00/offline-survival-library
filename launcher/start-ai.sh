@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Starts the offline library's AI on Linux or macOS. No installing, no root, no internet.
-# Looks at this computer, picks a model that fits, starts it, and shows a menu.
-#   start-ai.sh             normal start
+# The engine behind start.sh, for Linux and macOS. No installing, no root, no internet.
+# Looks at this computer, picks an AI model that fits, starts it, and shows a menu.
+#   start-ai.sh             AI and a menu
+#   --role all | website | lend   what this computer does, see start.sh
 #   start-ai.sh --yes       no countdown      --dry-run  only show the decision
 #   start-ai.sh --no-ai     emergency pages   --model FILE.gguf  use this model
-#   start-ai.sh --share     other devices in your network may use the AI, for example the library website on a server
-# start-ai.bat is the same program for Windows. Change both together.
+# start-ai.bat is the Windows version, without the roles. Change the decisions in both together.
 # shellcheck disable=SC2155,SC2015,SC2086
 VER=1
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
-DRY=0 YES=0 NOAI=0 USERMODEL='' LISTEN=127.0.0.1
+DRY=0 YES=0 NOAI=0 USERMODEL='' ROLE=''
 while [ $# -gt 0 ]; do case $1 in
-  --dry-run) DRY=1;; --yes|-y) YES=1;; --no-ai) NOAI=1;; --share) LISTEN=0.0.0.0;; --model) USERMODEL=$2; shift;;
+  --dry-run) DRY=1;; --yes|-y) YES=1;; --no-ai) NOAI=1;; --role) ROLE=$2; shift;; --model) USERMODEL=$2; shift;;
   --version) echo "$VER"; exit 0;;
   *) sed -n '2,8p' "${BASH_SOURCE[0]}" | cut -c3-; exit 0;; esac; shift; done
 
@@ -34,6 +34,7 @@ first(){ local f; for f in "$@"; do [ -e "$f" ] && { printf '%s' "$f"; return 0;
 TABLE=$(first "$AI/models.json" "$HERE/models.json" "$HERE/models/models.json")
 ASK=$(first "$AI/tools/ask.py" "$HERE/tools/ask.py")
 WEB=$(first "$ROOT/5-software/website/server.py")
+LEND=$(first "$ROOT/5-software/website/lend.py" "$HERE/../website/lend.py")
 PORT0=$(num "$LIBRARY_AI_PORT" 5001)
 KIWIX_SERVER=${LIBRARY_KIWIX:-127.0.0.1:8090}
 
@@ -210,8 +211,8 @@ start_kiwix(){ local t exe port zims=() z pat; [ -n "$ROOT" ] || return
   if [ -z "$exe" ] && t=$(first "$ROOT"/5-software/kiwix-readers/kiwix-tools_"$pat"*.tar.gz "$HERE"/runtime/kiwix-tools_"$pat"*.tar.gz); then tar -xzf "$t" -C "$WORK" 2>/dev/null; exe=$(first "$WORK"/kiwix-tools_"$pat"*/kiwix-serve); fi
   [ -z "$exe" ] && exe=$(command -v kiwix-serve)
   for z in "$ROOT"/3-knowledge/*/*.zim "$ROOT"/4-global/*/*.zim; do [ -f "$z" ] && zims+=("$z"); done
-  [ -n "$exe" ] && [ ${#zims[@]} -gt 0 ] && port=$(free_port 8091) || { say 'Archives (Wikipedia and others): not available here. The documents still work.'; return; }
-  start "$WORK/kiwix.log" "$exe" --address=127.0.0.1 --port="$port" --nodatealiases --blockexternal --skipInvalid --attachToProcess=$$ "${zims[@]}"; local n=0
+  [ -n "$exe" ] && [ ${#zims[@]} -gt 0 ] && port=$(free_port 8091) && KIWIX_PORT=$port || { say 'Archives (Wikipedia and others): not available here. The documents still work.'; return; }
+  start "$WORK/kiwix.log" "$exe" --address="$([ "$ROLE" = website ] && echo 0.0.0.0 || echo 127.0.0.1)" --port="$port" --nodatealiases --blockexternal --skipInvalid --attachToProcess=$$ "${zims[@]}"; local n=0
   say "Opening ${#zims[@]} archives..."; while [ $n -lt 180 ] && kill -0 "$LASTPID" 2>/dev/null; do case $(http 3 "127.0.0.1:$port" /catalog/v2/root.xml | tr -d '\0' | head -c 3000) in *'<feed'*) export KIWIX_URL="http://127.0.0.1:$port"; say "Archives (Wikipedia and others): started from this disk, ${#zims[@]} files."; return;; esac; sleep 1; n=$((n+1)); done
   say "Archives (Wikipedia and others): could not start, see $WORK/kiwix.log. The documents still work."; }
 
@@ -227,7 +228,7 @@ start_kobold(){ # plan : 0 when the AI really answers
   PORT=$(free_port "$PORT0") || return 1
   if [ -n "$PY" ] && [ -f "$(dirname "$ASK")/mcp_server.py" ]; then printf '{"mcpServers": {"library": {"command": "%s", "args": ["%s"]}}}' "$(json_str "$PY")" "$(json_str "$(dirname "$ASK")/mcp_server.py")" > "$WORK/mcp.json"; mcp=(--mcpfile "$WORK/mcp.json"); fi
   say ''; say "Starting: $(describe "$p")$([ -n "$extra" ] && echo ', safest settings')"; say "Loading $(gb $((M_MB[i]-M_DISK[i]))) from disk. From a USB or slow disk this can take 10 minutes or more. Ctrl+C cancels."
-  start "$WORK/koboldcpp.log" "$BIN" --model "${M_PATH[$i]}" --host "$LISTEN" --port "$PORT" "${ARGS[@]}" "${mcp[@]}"; KPID=$LASTPID; T0=$SECONDS
+  start "$WORK/koboldcpp.log" "$BIN" --model "${M_PATH[$i]}" --host 127.0.0.1 --port "$PORT" "${ARGS[@]}" "${mcp[@]}"; KPID=$LASTPID; T0=$SECONDS
   while kill -0 "$KPID" 2>/dev/null && [ $n -lt 900 ]; do sleep 2; n=$((n+1)); tick $KPID
     r=$(http 4 "127.0.0.1:$PORT" /api/extra/version | tr -d '\0'); case $r in *KoboldCpp*'"llm": true'*|*KoboldCpp*'"llm":true'*)
       # one tiny answer proves that the model and the graphics driver work
@@ -243,16 +244,22 @@ pages(){ local f k n; [ -n "$ROOT" ] || { say 'The library folder was not found 
 WEBPORT=''
 website(){ [ -n "$WEB" ] || { say 'The library website is not on this disk. Use the emergency pages, or open START-HERE.md.'; return; }; [ -n "$PY" ] || { say 'The library website needs Python 3, which this computer does not have.'; return; }
   if [ -n "$WEBPORT" ]; then open_url "http://127.0.0.1:$WEBPORT"; return; fi
-  WEBPORT=$(free_port 8092) || return; local at=(); [ -n "$KOBOLD_URL" ] && [ "$PORT" != 5001 ] && at=(--ai-url "$KOBOLD_URL")
-  start "$WORK/website.log" "$PY" "$WEB" --library "$ROOT" --port "$WEBPORT" --open "${at[@]}"; sleep 2
-  kill -0 "$LASTPID" 2>/dev/null && say "Library website: http://127.0.0.1:$WEBPORT" || { say "The website did not start, see $WORK/website.log"; WEBPORT=''; }; }
+  WEBPORT=$(free_port 8092) || return; local at=(); [ -n "$PORT" ] && [ "$PORT" != 5001 ] && at=(--ai-url "http://127.0.0.1:$PORT")
+  [ "$ROLE" = website ] && { at+=(--share); [ -n "$KIWIX_PORT" ] && at+=(--kiwix-port "$KIWIX_PORT"); }; [ -z "$NOBROWSER" ] && at+=(--open)
+  start "$WORK/website.log" "$PY" "$WEB" --library "$ROOT" --port "$WEBPORT" "${at[@]}"; sleep 2
+  kill -0 "$LASTPID" 2>/dev/null && { say ''; sed -n '/^The library is at/,$p' "$WORK/website.log" | grep -v 'Ctrl+C'; } || { say "The website did not start, see $WORK/website.log"; WEBPORT=''; }; }
 chat(){ if [ -z "$PY" ] || [ -z "$ASK" ]; then say 'The terminal chat needs Python 3 and ask.py. Opening the web page of the AI instead.'; say 'That page does not look things up in the library by itself: paste text into it.'; open_url "$KOBOLD_URL"; return; fi
   trap : INT; "$PY" "$ASK" --think "$THINK" --mode "$MODE"; trap 'finish 130' INT; }
 
+# Python, the archives, and for start.sh the website: it opens first, because the AI can take minutes
+READY=0
+basics(){ [ $READY = 1 ] && return; READY=1; find_python; setup_env; [ "$ROLE" = lend ] || start_kiwix; }
 no_ai(){ # reason
-  say ''; say "No AI: $1"; say 'The library works without it: the emergency pages, the books and their search are here.'
+  say ''; say "No AI: $1"; [ "$ROLE" = lend ] && { say 'So this computer has no AI to lend.'; finish 1; }
+  say 'The library works without it: the emergency pages, the books and their search are here.'
+  [ "$ROLE" = website ] && say 'A stronger PC at home can lend its AI: on the website, open "Ask the AI".'
   [ $DRY = 1 ] && exit 0
-  [ -z "$PY" ] && find_python; setup_env; start_kiwix
+  PORT=''; basics; [ -n "$ROLE" ] && [ -z "$WEBPORT" ] && website
   while :; do say ''; say '1) Emergency pages  2) Library website  3) Search the documents  5) Quit'; printf '> '; read -r k || finish 0
     case $k in 1|'') pages;; 2) website;; 3) if [ -n "$PY" ] && [ -n "$ASK" ]; then printf 'Search for: '; read -r q; [ -n "$q" ] && "$PY" "$ASK" --no-ai -- "$q"; else say 'Searching needs Python 3.'; fi;; 5|q) finish 0;; esac; done; }
 # how ask.py should work with this setup
@@ -275,8 +282,12 @@ if [ ${#GPUS[@]} = 0 ]; then say '  Graphics   no separate card found'; else for
 say "  Temp disk  $(gb "$DISK") free"
 [ $POWER = battery ] && say '  Power      on battery. The AI drains it fast; plug in if you can.'
 [ $NOAI = 1 ] && no_ai 'you asked for that.'
+if [ "$ROLE" = lend ] && [ $DRY = 0 ]; then basics; { [ -n "$PY" ] && [ -n "$LEND" ]; } || { say ''; say 'Lending the AI needs Python 3 and the folder 5-software/website.'; finish 1; }
+  say ''; "$PY" "$LEND" connect || finish 1; fi
 
 case $(port_state "$PORT0") in kobold) say ''; say "An AI is already running here on port $PORT0. Using it; this program will not stop it."; REUSE=1;; busy) say ''; say "Port $PORT0 is used by another program, so the AI will use the next free one."; REUSE=0;; *) REUSE=0;; esac
+if [ $REUSE = 0 ] && [ $DRY = 0 ]; then PORT=$(free_port "$PORT0"); PORT0=${PORT:-$PORT0}; else PORT=$PORT0; fi
+{ [ "$ROLE" = all ] || [ "$ROLE" = website ]; } && [ $DRY = 0 ] && { basics; website; }
 if [ $REUSE = 1 ]; then PORT=$PORT0; THINK=low MODE=auto SRC=34000 NSRC=6; [ $DRY = 1 ] && exit 0; else
   [ -n "$BIN" ] || no_ai "$BINWHY"
   [ "$DISK" -lt 700 ] && no_ai "the temporary disk has only $(gb "$DISK") free and the AI program needs 0.7 GB to unpack."
@@ -307,9 +318,11 @@ EOF
     if [ -f "$f" ] && add_model "$f"; then USERIDX=$ADDED; sort_models; choose; else say 'That is not a usable model file.'; fi; done
   prepare_bin || no_ai "$BINWHY"
 fi
-find_python; setup_env; export LIBRARY_DIR; start_kiwix
+basics; export LIBRARY_DIR
 if [ $REUSE = 0 ]; then ok=0; for p in "${LADDER[@]}"; do ask_style "${p% safe}"; if start_kobold "$p"; then ok=1; break; fi; [ "$p" = "${LADDER[${#LADDER[@]}-1]}" ] || say 'Trying a safer setup.'; done
   [ $ok = 1 ] || no_ai "no setup worked. Details: $WORK/koboldcpp.log"; fi
 export KOBOLD_URL="http://127.0.0.1:$PORT" LIBRARY_SRC_CHARS=$SRC LIBRARY_MAX_SOURCES=$NSRC
+if [ "$ROLE" = lend ]; then say ''; set -m; "$PY" "$LEND" serve --ai "$KOBOLD_URL" < /dev/null & w=$!; set +m; PIDS=("$w" "${PIDS[@]}"); wait "$w"; finish $?; fi
+[ -n "$ROLE" ] && { say ''; say 'The AI is ready. On the website, open "Ask the AI".'; }
 while :; do say ''; say 'MENU'; say '1) Ask the AI (answers with sources)'; say '2) Library website'; say '3) Both'; say "4) The AI's own web page ($KOBOLD_URL)"; say '5) Quit and stop what was started'; say '6) Emergency pages (no AI needed)'; printf '> '
   read -r k || finish 0; case $k in 1) chat;; 2) website;; 3) website; chat;; 4) open_url "$KOBOLD_URL";; 5|q) finish 0;; 6) pages;; esac; done

@@ -66,12 +66,21 @@ The numbers and sirens come from official sources, named on the page and checked
 
 ## Use it
 
-- **Website:** `sh 5-software/website/start-website.sh` in the library. It has the emergency pages, the manuals, search, and a page that prints everything.
-- **On a phone:** the same command with ` --share` at the end. It shows the address to type on a phone in the same Wi-Fi.
-- **AI, if you ticked one:** `bash start-ai.sh` in the library. It checks the computer and picks what fits.
+In the library folder, run:
+
+```
+bash start.sh
+```
+
+It asks once what this computer should do, and remembers it:
+
+1. **Everything here.** The website opens in the browser: emergency pages, manuals, search, and a page that prints everything. If you ticked an AI, it checks the computer and starts one that fits.
+2. **The library for everyone at home.** The same, and phones and computers in your Wi-Fi can read too. It shows the address to type.
+3. **Lend its AI.** The website runs on another computer, for example a small home server, and this stronger PC answers its questions. You connect them once: the website shows a code and you type it here. No address to set and no port to open on this PC.
+
 - **No program at all:** open the folder `1-emergency`. The pages are plain text, the books are PDFs.
 
-**Private by default.** The builder only talks to the sites it downloads from. The website and the AI run on your own computer, and only that computer can open them. No ports are opened and nothing is sent anywhere, unless you share it in your home network with `--share`. For a home server, or an AI on another PC, see [website/README.md](website/README.md).
+**Private by default.** The builder only talks to the sites it downloads from. The website and the AI run on your own computer, and only that computer can open them. No ports are opened and nothing is sent anywhere, unless you choose 2 above. Then everyone in your home network can read it. For a server that is always on, see [website/README.md](website/README.md).
 
 ## About the AI
 

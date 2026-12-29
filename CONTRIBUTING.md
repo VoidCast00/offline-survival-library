@@ -35,7 +35,7 @@ A wrong number or a wrong step can hurt someone. Open an issue and include a lin
 
 ```
 python3 tests/test_repo.py                                   # countries, pages, lists, private data
-bash launcher/test-decisions.sh ; bash launcher/test-flow.sh # start-ai.sh, without a real AI
+bash launcher/test-decisions.sh ; bash launcher/test-flow.sh ; bash launcher/test-roles.sh # start.sh and start-ai.sh, without a real AI
 python3 LIBRARY/5-software/website/tests/test_site.py LIBRARY         # website, needs a built library
 LIBRARY_DIR=LIBRARY python3 tests/test_fake_ai.py            # question program, without a real AI
 ```

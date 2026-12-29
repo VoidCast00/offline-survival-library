@@ -4,9 +4,11 @@ You do not need the AI. The emergency pages, the search on the website and the b
 
 ## Start
 
-Linux or Mac: `bash start-ai.sh` in the library folder. Windows: `start-ai.bat`. It looks at the computer and picks a model that fits. No AI in this copy? Run the builder again, choose this folder and tick an AI.
+Linux or Mac: `bash start.sh` in the library folder. Windows: `start-ai.bat`. It looks at the computer and picks a model that fits. No AI in this copy? Run the builder again, choose this folder and tick an AI.
 
-Choose **1) Ask the AI**. It searches the library, answers, and shows its sources.
+On the website, open **Ask the AI**. It searches the library, answers, and shows its sources. You can also ask in the terminal: choose **1) Ask the AI** in the menu there.
+
+**The AI is on another computer?** On the website, open "Ask the AI" and press "Connect an AI computer". It shows a code. On the computer with the AI, run `bash start.sh`, choose 3 and type the code. You do this once.
 
 | In the chat | Does |
 |---|---|

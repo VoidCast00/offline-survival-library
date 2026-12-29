@@ -1,4 +1,4 @@
-"""Questions to the AI from the website. The AI (KoboldCpp) may run on another computer in the home network.
+"""Questions to the AI from the website. The AI (KoboldCpp) runs on this computer, or on another one that is connected through link.py.
 
 One question is answered at a time, the others wait in a line. Questions and answers are only kept in memory, for an hour.
 The searching, the rules for the AI and the check of its quotes come from ask.py in the library.
@@ -18,6 +18,7 @@ E = lambda s: html.escape(str(s), quote=True)
 MAX_WAITING, MAX_KEPT, KEEP_SECONDS, MAX_QUESTION = 5, 30, 3600, 1000
 WAIT_FOR_AI = 900            # seconds without any sign from the AI; slow computers need minutes to read the sources
 SOURCES, SOURCE_CHARS = 5, 20000      # less than in the terminal: the first words come sooner
+LINK = 'link'                # instead of an address: the AI computer that is connected with a code
 NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -41,7 +42,8 @@ class Job:
 class Desk:
     """Takes questions and answers them one after the other."""
 
-    def __init__(self, library, addresses, kiwix):
+    def __init__(self, library, addresses, kiwix, link=None):
+        self.link = link
         self.library, self.addresses, self.kiwix = library, [a.rstrip('/') for a in addresses], kiwix
         self.tools = library / '5-software/ai/tools'
         self.jobs, self.line, self.lock, self.wake = {}, [], threading.Lock(), threading.Event()
@@ -53,7 +55,10 @@ class Desk:
 
     def ai(self, fresh=False):
         """The address where the AI answers, or None. Remembered for a few seconds."""
-        if not fresh and time.monotonic() - self.seen < 5:
+        if self.link and self.link.usable():
+            self.found = LINK
+            return LINK
+        if not fresh and self.found != LINK and time.monotonic() - self.seen < 5:
             return self.found
         good = {}
 
@@ -114,8 +119,12 @@ class Desk:
         threading.Thread(target=self.hang_up, args=(job,), daemon=True).start()
 
     def hang_up(self, job):
+        body = {'genkey': job.key}
         try:                                     # only stops our own question, not another program that uses the AI
-            NO_PROXY.open(urllib.request.Request(f'{self.found}/api/extra/abort', json.dumps({'genkey': job.key}).encode(), {'Content-Type': 'application/json'}), timeout=5).close()
+            if self.found == LINK:
+                self.link.open('/api/extra/abort', body, 8).close()
+                return
+            NO_PROXY.open(urllib.request.Request(f'{self.found}/api/extra/abort', json.dumps(body).encode(), {'Content-Type': 'application/json'}), timeout=5).close()
         except Exception:                       # noqa: BLE001
             pass
 
@@ -159,6 +168,8 @@ class Desk:
         ask.API = base
         ask.L._server = self.kiwix.up() or None
         send = ask.__dict__.setdefault('_post', ask.post)
+        if base == LINK:
+            send = lambda body, seconds: self.link.open('/v1/chat/completions', body, seconds)      # noqa: E731
 
         def post(body, timeout=0):
             if job.stop:

@@ -6,7 +6,7 @@ It needs Python 3.10 or newer and nothing else.
 
 ## Start it
 
-**Linux:** open a terminal in this folder and run `sh start-website.sh`.
+**Linux:** run `bash start.sh` in the top folder of the library. Only the website, without the questions: `sh start-website.sh` in this folder.
 
 **Windows:** double-click `start-website.bat`. If Python is missing, unpack the "Windows embeddable package" from python.org into a folder named `python` next to `server.py`. That package is not included here.
 
@@ -33,6 +33,7 @@ python3 server.py --library /path/to/library --host 0.0.0.0 --port 8092 \
 - There is no password. Everyone on the network can read the library. Do not open the port to the internet.
 - At most 32 requests run at the same time (`--max-requests`).
 - It writes one line per request to the error output, without search words. `--quiet` turns this off.
+- `--state FOLDER` is where it remembers its AI computer. The program must be allowed to write there. The library itself can be read-only.
 - It stops cleanly on SIGTERM.
 
 ## Files
@@ -43,6 +44,9 @@ The builder copies these to `5-software/website/` in the library:
 |---|---|
 | `server.py` | The website |
 | `fieldmd.py` | Turns the page files into web pages |
+| `askai.py` | Questions to the AI |
+| `link.py`, `lend.py`, `home.py` | The AI on another computer: the website's end, the other end, and what both need |
+| `reader.py` | Shows archive pages |
 | `static/` | Style, icon and a small script |
 | `start-website.sh`, `start-website.bat` | Starters for Linux and Windows |
 | `README.md` | This file |
@@ -62,20 +66,21 @@ Maps, and pages with something missing, can be opened in the archive server itse
 
 ## Questions to the AI
 
-"Ask the AI" sends questions to KoboldCpp. It may run on this computer or on another one in your home network. The website searches the library, gives the pages it found to the AI, checks the quotes in the answer and links the sources.
+"Ask the AI" sends questions to KoboldCpp, on this computer or on another one in your home network. The website searches the library, gives the pages it found to the AI, checks the quotes in the answer and links the sources.
 
-For an AI on another computer:
+**An AI on another computer:**
 
-1. Make a text file named `settings.json` in the top folder of the library with this line, then restart the website. The builder never changes this file. If there is a mistake in it, the website says so on its Help page.
+1. On the website, open "Ask the AI" and press "Connect an AI computer". It shows a code, valid for 10 minutes.
+2. On the computer with the AI, run `bash start.sh` and choose 3. It looks for the website by itself. That computer needs its own copy of the library with an AI in it, or a KoboldCpp that is already running on port 5001.
+3. Type the code there. Next time, just run `bash start.sh`.
 
-```
-{"ai": ["http://ADDRESS-OF-THAT-PC:5001"]}
-```
+How it works: the AI computer calls the website and asks for questions. The website never calls the AI computer, so nothing has to be opened there and its address may change. The website can only send questions to the AI, nothing else.
 
-Then, on the PC with the AI:
+What you should know:
 
-1. It needs a copy of the library with an AI in it. Start it with `bash start-ai.sh --share`. This works on Linux, not on Windows yet.
-2. To find its address, run `ip -4 addr` there. It often starts with `192.168.`
-3. If that computer has a firewall, let only the server in. With ufw: `sudo ufw allow from ADDRESS-OF-THE-SERVER to any port 5001 proto tcp`.
+- Only one AI computer is connected at a time. To change it, run `bash start.sh lend --forget` on the old one.
+- As long as none is connected, anyone who can open the website can connect one. After that nobody can replace it from another computer.
+- Your questions, the answers and the key travel through your home network without encryption. Use a Wi-Fi with a password and only people you trust. Never open the website to the internet.
+- Everyone who can open the website can ask.
 
-Everyone who can open the website can then ask. KoboldCpp has no password here, so never open its port to the internet.
+An AI at a fixed address works too: make a text file named `settings.json` in the top folder of the library, for example `{"ai": ["http://192.168.1.10:5001"]}`. KoboldCpp has no password there, so its port must be open for the website only. If there is a mistake in the file, the Help page says so.

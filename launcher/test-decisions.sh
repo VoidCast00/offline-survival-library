@@ -3,7 +3,7 @@
 # V=1 shows the output of failed tests, VV=1 of all. start-ai.bat is not tested here.
 HERE=$(cd "$(dirname "$0")" && pwd -P); T=$(mktemp -d) || exit 1; trap 'chmod -R u+w "$T"; rm -rf "$T"' EXIT
 LIB="$T/my library disk"; AI="$LIB/5-software/ai"; mkdir -p "$LIB/1-emergency" "$LIB/3-knowledge" "$AI/models" "$T/empty" "$T/none"; echo '# Burns' > "$LIB/1-emergency/burns.md"
-cp "$HERE/start-ai.sh" "$LIB/"; cp "$HERE/../ai/models.json" "$AI/"
+cp "$HERE/start-ai.sh" "$AI/"; cp "$HERE/../ai/models.json" "$AI/"
 touch "$AI/koboldcpp-1.127.1-linux-x64-nocuda" "$AI/koboldcpp-1.127.1-windows-nocuda.exe" "$AI/koboldcpp-1.127.1-mac-arm64"
 mk(){ mkdir -p "$(dirname "$1")"; printf GGUF > "$1"; truncate -s "$2" "$1"; }   # sparse: takes no space
 S4=2707514688 S2=1270809024 S35=37449203072
@@ -13,7 +13,7 @@ TWO="$T/two"; cp -R --sparse=always "$SMALL" "$TWO"; mk "$TWO/Qwen3.5-4B-Q4_K_M.
 UNK="$T/unk"; mk "$UNK/Mistral-Nemo-12B.Q4_K_M.gguf" 7477206976; mk "$UNK/mmproj-x.gguf" 900000000; echo junk > "$UNK/broken.gguf"; truncate -s 900000000 "$UNK/broken.gguf"
 ok=0 bad=0
 t(){ # name | expected text (several with &&) | environment...
-  local name=$1 want=$2 out w miss=''; shift 2; out=$(env "$@" bash "$LIB/start-ai.sh" --dry-run 2>&1)
+  local name=$1 want=$2 out w miss=''; shift 2; out=$(env "$@" bash "$AI/start-ai.sh" --dry-run 2>&1)
   while [ -n "$want" ]; do w=${want%%&&*}; case $want in *'&&'*) want=${want#*&&};; *) want='';; esac; case $out in *"$w"*) ;; *) miss="$miss [$w]";; esac; done
   if [ -z "$miss" ]; then ok=$((ok+1)); echo "ok    $name :: $(echo "$out" | grep -E '^(Choice|No AI)' | head -1)"; else bad=$((bad+1)); echo "FAIL  $name :: missing$miss"; [ -n "$V" ] && echo "$out"; fi
   [ -n "$VV" ] && echo "$out"; :; }

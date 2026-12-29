@@ -141,7 +141,8 @@ def copy_tools(lib):
     shutil.copytree(REPO / 'website', lib / '5-software/website', dirs_exist_ok=True, ignore=skip)
     shutil.copytree(REPO / 'ai/tools', lib / '5-software/ai/tools', dirs_exist_ok=True, ignore=skip); shutil.copy2(REPO / 'ai/models.json', lib / '5-software/ai/')
     shutil.copy2(REPO / 'launcher/README.md', lib / '5-software/ai/README.md')
-    for f in ('start-ai.sh', 'start-ai.bat'): shutil.copy2(REPO / 'launcher' / f, lib)
+    for f in ('start.sh', 'start-ai.bat'): shutil.copy2(REPO / 'launcher' / f, lib)
+    shutil.copy2(REPO / 'launcher/start-ai.sh', lib / '5-software/ai/'); (lib / 'start-ai.sh').unlink(missing_ok=True)      # it was in the top folder before
     k = lib / '2-survival/shelter/knots'; k.mkdir(parents=True, exist_ok=True); shutil.copy2(REPO / 'content/knots/essential-knots.md', k)
     for f in ('LICENSE', 'LICENSE-CONTENT.md'): shutil.copy2(REPO / f, lib)
 
@@ -295,7 +296,7 @@ def main():
     say('\n4. Writing the indexes'); subprocess.run([sys.executable, str(HERE / 'index.py'), str(lib), o.country], check=True, env=env); parts_file(lib, cat, jobs); subprocess.run([sys.executable, str(HERE / 'search_index.py'), str(lib)], check=True, env=env)
     say('\n5. Writing checksums'); say(f'  {checksums(lib)} files')
     lost = f"{miss} file{' is' if miss == 1 else 's are'} missing. BUILD-REPORT.md says which and how to add {'it' if miss == 1 else 'them'}.\n" if miss else ''
-    print(f'\nDone: {lib}\n{lost}Open the website:  sh "{lib}/5-software/website/start-website.sh"\nPrint the pages in 1-emergency. Paper needs no power.')
+    print(f'\nDone: {lib}\n{lost}Start it:  bash "{lib}/start.sh"\nPrint the pages in 1-emergency. Paper needs no power.')
     return 2 if miss else 0
 
 

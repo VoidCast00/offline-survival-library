@@ -3,7 +3,8 @@
 
     python3 server.py --library PATH --port 8092 [--open]
 
-It only reads. It never writes to the library. It accepts GET and HEAD, and POST only for questions to the AI.
+It only reads. It never writes to the library. It accepts GET and HEAD, and POST only for the AI.
+The one thing it can remember is which computer lends its AI, in a folder of its own (--state).
 """
 import argparse
 import html
@@ -16,7 +17,6 @@ import signal
 import socket
 import socketserver
 import sqlite3
-import subprocess
 import sys
 import threading
 import time
@@ -32,6 +32,8 @@ if str(HERE) not in sys.path:            # needed by the embeddable Python on Wi
     sys.path.insert(0, str(HERE))
 from fieldmd import E, Markdown, split_sections  # noqa: E402
 import askai  # noqa: E402
+import home  # noqa: E402
+import link  # noqa: E402
 import reader  # noqa: E402
 
 CHUNK = 64 * 1024
@@ -525,7 +527,7 @@ class Kiwix:
     def __init__(self, address=None, link=None, more=()):
         env = os.environ.get('KIWIX_URL')
         self.known = [address.rstrip('/')] if address else [x.rstrip('/') for x in (env, 'http://127.0.0.1:8090', *more) if x]
-        self.link = link.rstrip('/') if link else None
+        self.link, self.port = link.rstrip('/') if link else None, 8090
         self.base, self.books, self.checked = None, {}, 0.0
         self.lock, self.done = threading.Lock(), threading.Event()
         self.busy = False
@@ -640,9 +642,9 @@ class Kiwix:
 
 # ---------------------------------------------------------------- the pages
 class Site:
-    def __init__(self, library, kiwix, public=False, ai=None, desk=None):
-        self.lib, self.kiwix, self.public, self.ai = library, kiwix, public, ai
-        self.desk = desk or askai.Desk(library.root, [ai] if ai else ['http://127.0.0.1:5001', *library.ais], kiwix)
+    def __init__(self, library, kiwix, public=False, ai=None, desk=None, wire=None):
+        self.lib, self.kiwix, self.public, self.ai, self.wire = library, kiwix, public, ai, wire or link.Link()
+        self.desk = desk or askai.Desk(library.root, [ai] if ai else ['http://127.0.0.1:5001', *library.ais], kiwix, self.wire)
 
     # ---- frame
     def there(self, u):
@@ -817,7 +819,7 @@ class Site:
                 ('/archives', 'Archives', 'Wikipedia, medical and repair sites. Needs the archive server.'),
                 ('/browse/4-global', 'Maps and local advice', 'Offline maps, and official advice for your country.' if self.lib.has('4-global/maps') else 'Official advice for your country. This copy has no maps.'),
                 ('/browse/5-software', 'Software', 'Readers and tools that install without internet.'),
-                ('/ai', 'Ask the AI', 'How to start it, and when not to trust it.' if self.has_ai() or self.lib.ais else 'This copy has no AI. How to add one.'),
+                ('/ai', 'Ask the AI', 'How to start it, and when not to trust it.' if self.has_ai() or self.lib.ais or self.wire.key else 'How to add one, or connect a PC that has one.' if self.public else 'This copy has no AI. How to add one.'),
                 ('/print', 'Print the emergency pages', 'Paper needs no power. Do this before you need it.')]
         li = ''.join(f'<li><a href="{u}">{t}</a><span>{d}</span></li>' for u, t, d in rest if self.there(u))
         out.append(f'<section class="rest"><h2>The rest of the library</h2><ul role="list">{li}</ul></section>')
@@ -1065,6 +1067,8 @@ class Site:
 
     # ---- archives
     phone = False                # the visitor uses a phone; set per request
+    address = ''                 # of this website, as the visitor typed it; set per request
+    local = False                # the visitor sits at this computer; set per request
     pub = None                   # address of the archive server for the visitor's browser; set per request
 
     def shelf(self):
@@ -1210,31 +1214,66 @@ class Site:
 <input type="hidden" name="token" value="{self.desk.token}"><input type="hidden" name="before" value="{E(before)}">
 <button type="submit">Ask</button></form>'''
 
+    def button(self, to, text, css='btn two'):
+        return f'<form class="stop" action="/ai/{to}" method="post"><input type="hidden" name="token" value="{self.desk.token}"><button class="{css}" type="submit">{text}</button></form>'
+
     def ai_page(self, problem='', text=''):
-        ready, on = self.desk.ready(), self.desk.ai()
-        missing = [f for f in ('start-ai.sh', 'start-ai.bat') if not self.lib.has(f)]
-        steps = '''<ol>
-<li>Use the PC with the AI. Close games and other heavy programs.</li>
-<li>Open the top folder of the library.</li>
-{how}</li>
-<li>Wait. Loading can take several minutes. Then reload this page.</li></ol>'''.replace('{how}', '<li>Open a terminal there and run <code>bash start-ai.sh --share</code>. The Windows starter cannot share the AI yet.' if self.public else
-                                 '<li>Windows: double-click <code>start-ai.bat</code>. Linux: open a terminal there and run <code>bash start-ai.sh</code>.')
-        if missing:
-            steps += f'<p class="note">Not on this copy of the library: {" and ".join(f"<code>{f}</code>" for f in missing)}.</p>'
+        ready, on, w = self.desk.ready(), self.desk.ai(), self.wire
         note = f'<p class="note" role="alert"><b>{E(problem)}</b></p>' if problem else ''
         note += ''.join(f'<p class="note" role="alert"><b>Needs repair:</b> {E(x)}</p>' for x in self.lib.problems)
-        if not self.has_ai() and not self.lib.ais and not self.public:
-            steps = f'<p><b>This copy has no AI.</b> {MORE}</p>'
+        here, name = self.has_ai(), E(w.name)
         if on and ready:
-            state = f'''<p class="meta">The AI is on. It looks in the library first and shows its sources. An answer takes a few minutes. You can leave this page and come back.</p>{note}{self.ask_form(text)}
+            state = f'''<p class="meta">The AI is on{f", on the computer {name}" if on == askai.LINK else ""}. It looks in the library first and shows its sources. An answer takes a few minutes. You can leave this page and come back.</p>{note}{self.ask_form(text)}
 <p class="meta">One question is answered at a time. Questions are not saved on the disk. They are forgotten after an hour.</p>'''
         else:
-            none = not self.has_ai() and not self.lib.ais and not self.public
-            why = 'This copy of the library has none.' if none else 'Asking needs the folder <code>5-software/ai/tools</code>, which is not in this copy of the library.' if not ready else 'It runs on a PC, not on this website. That PC must be on, with the AI started.'
-            state = f'''{note}<div class="note" role="status"><p><b>{"The AI is off." if ready else "Asking is not possible here."}</b> {why}</p></div>
-<h2>Search without the AI</h2>{self.search_form(text)}<h2>{"How to add an AI" if none and ready else "How to start the AI"}</h2>{steps}'''
+            how = f'<h2>How to start the AI</h2><ol><li>Go to the computer <b>{name}</b>. Close games and other heavy programs.</li><li>Open a terminal in its library folder and run <code>bash start.sh</code>. It remembers what to do.</li><li>Wait. Loading can take several minutes. Then reload this page.</li></ol>'
+            if not ready:
+                head, why, how = 'Asking is not possible here.', 'It needs the folder <code>5-software/ai/tools</code>, which is not in this copy of the library.', ''
+            elif w.alive():
+                head, why, how = 'The AI is still loading.', f'The computer {name} is connected. Loading can take several minutes. Then reload this page.', ''
+            elif w.key:
+                head, why = 'The AI is off.', f'It runs on the computer {name}, which is not connected now.'
+            elif here:
+                head, why, how = 'The AI is off.', 'It is in this copy of the library, but it is not running.', '<h2>How to start the AI</h2><ol><li>Close games and other heavy programs.</li><li>Open a terminal in the library folder and run <code>bash start.sh</code>.</li><li>Wait. Loading can take several minutes. Then reload this page.</li></ol>'
+            elif self.lib.ais:
+                head, why, how = 'The AI is off.', 'It runs on another computer. That computer must be on, with the AI started. Its address is in <code>settings.json</code>.', ''
+            else:
+                head, why, how = 'The AI is off.', 'This copy of the library has none.', f'<h2>How to add an AI</h2><p><b>This copy has no AI.</b> {MORE}</p>'
+            state = f'''{note}<div class="note" role="status"><p><b>{head}</b> {why}</p></div>
+<h2>Search without the AI</h2>{self.search_form(text)}{how}'''
         guide = '<p><a href="/read/AI-GUIDE.md">More about the AI</a></p>' if self.lib.has('AI-GUIDE.md') else ''
-        return self.frame('Ask the AI', f'<h1>Ask the AI</h1>{state}{self.AI_CAUTION}{guide}', '/ai')
+        return self.frame('Ask the AI', f'<h1>Ask the AI</h1>{state}{self.AI_CAUTION}{self.other_ai() if ready else ""}{guide}', '/ai')
+
+    def other_ai(self):
+        """The part of the page about an AI on another computer."""
+        w = self.wire
+        if w.key:
+            how = self.button('disconnect', 'Disconnect it') if self.local else f'<p>To end this or to use another computer: on {E(w.name)}, run <code>bash start.sh lend --forget</code>. Is that computer gone? Then delete the file <code>{E(str(w.file))}</code> on the computer with this website and restart the website.</p>'
+            lost = '' if w.kept else '<p class="note"><b>This website cannot save the connection.</b> After a restart you need a new code. Start it with <code>--state FOLDER</code> and a folder it may write to.</p>'
+            return f'<h2>The AI computer</h2><p>{E(w.name)} is connected since {E(w.since)}.</p>{lost}{how}'
+        if self.public:
+            return f'<h2>AI on another computer</h2><p>Do you have a stronger PC at home? It can answer the questions for this website. You connect it once, with a code.</p>{self.button("connect", "Connect an AI computer", "btn")}'
+        return '<h2>AI on another computer</h2><p>A stronger PC at home can answer the questions for this website. For that, this website must be open to your home network: stop it, run <code>bash start.sh --ask</code> and choose 2.</p>'
+
+    def connect_page(self, view):
+        w = self.wire
+        if w.key:
+            return self.frame('Connected', f'<h1>Connected</h1><p class="lead">{E(w.name)} now answers the questions for this website. You will not need a code again.</p><p>The AI there may still need a few minutes to load.</p><p class="btns"><a class="btn" href="/ai">Ask the AI</a></p>', '/ai')
+        left = int(w.until - time.monotonic())
+        if not w.code or left <= 0 or not secrets.compare_digest(view.encode(), w.view.encode()):
+            return self.frame('Connect an AI computer', f'<h1>Connect an AI computer</h1><p>The code is used up or too old.</p>{self.button("connect", "Show a new code", "btn")}', '/ai')
+        address, near = self.address, home.home_addresses() if self.local else []
+        if near:                          # 127.0.0.1 would be of no use on the other computer
+            address = f'http://{near[0]}:{urllib.parse.urlsplit(address).port or 80}'
+        return self.frame('Connect an AI computer', f'''<meta http-equiv="refresh" content="5"><h1>Connect an AI computer</h1>
+<p class="lead">Your code:</p><p class="code" aria-label="Code {" ".join(w.code)}">{w.code[:3]} {w.code[3:]}</p>
+<p class="meta">Valid for {max(1, round(left / 60))} more minutes. This page notices by itself when the computer is connected.</p>
+<h2>On the computer with the AI</h2><ol>
+<li>It needs its own copy of this library, with an AI in it.</li>
+<li>Open a terminal in its library folder and run <code>bash start.sh</code>. Choose <b>3) Lend its AI</b>.</li>
+<li>It looks for this website by itself. If it does not find it, type this address: <code>{E(address)}</code></li>
+<li>Type the code.</li></ol>
+<p>Do this in your own home network, not in a public Wi-Fi.</p>''', '/ai')
 
     def source_link(self, where):
         p = askai.place(where)
@@ -1289,7 +1328,7 @@ class Site:
         bad = ''.join(f'<p class="note" role="alert"><b>Needs repair:</b> {E(x)}</p>' for x in self.lib.problems)
         phone = '<p>You can open this library on other devices in your Wi-Fi. The address was shown when the website was started. If this page is already open on another device, use the same address there.</p>' if self.public else '''<p>Right now only this computer can open the library. To use it on a phone in the same Wi-Fi:</p><ol>
 <li>Stop the website: press Ctrl+C in the window where it runs.</li>
-<li>Open a terminal in the library folder and run <code>sh 5-software/website/start-website.sh --share</code>.</li>
+<li>Open a terminal in the library folder and run <code>bash start.sh --ask</code>. Choose <b>2, the library for everyone at home</b>.</li>
 <li>It shows an address. Type it in the browser of the phone.</li></ol>
 <p>Everyone in the same network can then read the library. Do not do this in a public Wi-Fi.</p>'''
         where = '' if self.public else f'<p>The library folder on this PC: <code>{E(str(self.lib.root))}</code></p>'
@@ -1436,7 +1475,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             args = {k: v[0] for k, v in urllib.parse.parse_qs(query, max_num_fields=20).items()}
         except ValueError:
             return self.send_error(400, 'Bad address')
-        site = Site(self.site.lib, self.site.kiwix, self.site.public, self.site.ai, self.site.desk)
+        site = Site(self.site.lib, self.site.kiwix, self.site.public, self.site.ai, self.site.desk, self.site.wire)
+        site.address = f'http://{self.headers["Host"]}'
+        site.local = self.client_address[0] in LOOPBACK
         site.pub = self.archive_link(host)
         site.phone = bool(re.search(r'Android|iPhone|iPad|Mobile', self.headers.get('User-Agent', '')))
         try:
@@ -1453,7 +1494,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         """Only for the AI: a new question, or stop."""
-        m = re.fullmatch(r'/ai(?:/([\w-]{10,40})/stop)?', self.path)
+        if self.path.startswith('/link/'):
+            return self.wire()
+        m = re.fullmatch(r'/ai(?:/(connect|disconnect)|/([\w-]{10,40})/stop)?', self.path)
         if not m:
             return self.send_error(501, 'Not supported')
         if not self.host_name():
@@ -1470,10 +1513,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
         site = self.site
         ok = secrets.compare_digest(form.get('token', '').encode(), site.desk.token.encode())
         if m[1]:
-            job = site.desk.jobs.get(m[1])
+            if ok and m[1] == 'connect' and site.public:
+                site.wire.new_code()
+            if ok and m[1] == 'disconnect' and self.client_address[0] in LOOPBACK:
+                site.wire.forget()
+            to = f'/ai/connect?view={site.wire.view}' if ok and m[1] == 'connect' and not site.wire.key else '/ai'
+        elif m[2]:
+            job = site.desk.jobs.get(m[2])
             if job and ok:
                 site.desk.cancel(job)
-            to = f'/ai/{m[1]}'
+            to = f'/ai/{m[2]}'
         else:
             text = form.get('question', '')
             if not ok:
@@ -1486,12 +1535,53 @@ class Handler(http.server.BaseHTTPRequestHandler):
             to = f'/ai/{job.id}'
         self.start(303, 'text/plain', 0, {'Location': to})
 
+    def json(self, d, code=200):
+        data = json.dumps(d).encode()
+        self.start(code, 'application/json', len(data))
+        self.wfile.write(data)
+
+    def wire(self):
+        """For the AI computer (lend.py). Everything except connecting needs the secret key."""
+        w, (path, _, query) = self.site.wire, self.path.partition('?')
+        if not self.host_name():
+            return self.send_error(421, 'This host name is not allowed here')
+        do, _, number = path[6:].partition('/')
+        kind = 'application/octet-stream' if do == 'part' else 'application/json'       # a web page of someone else cannot send these
+        size = self.headers.get('Content-Length', '')
+        if do not in ('pair', 'check', 'next', 'part', 'bye', 'forget') or self.headers.get_content_type() != kind or not re.fullmatch(r'\d{1,7}', size) or int(size) > (2_000_000 if do == 'part' else 2000):
+            return self.send_error(400, 'Bad request')
+        if do != 'pair' and not w.knows(self.headers.get('Authorization')):
+            return self.send_error(401, 'Not connected')
+        data = self.rfile.read(int(size))
+        self.server.waiting.pop(self.connection, None)
+        if len(data) != int(size):
+            return self.send_error(400, 'Bad request')
+        if do == 'part':
+            a = urllib.parse.parse_qs(query, max_num_fields=5)
+            status = int(a['status'][0]) if re.fullmatch(r'\d{3}', a.get('status', [''])[0]) else 500
+            return self.json({'go': w.part(number, status, data, a.get('done') == ['1'])})
+        try:
+            d = json.loads(data)
+        except ValueError:
+            d = None
+        if not isinstance(d, dict):
+            return self.send_error(400, 'Bad request')
+        if do == 'pair':
+            got = w.pair(d.get('code', ''), d.get('name', '')) if self.site.public or self.client_address[0] in LOOPBACK else 'no-code'
+            return self.json(got if isinstance(got, dict) else {'error': got})
+        if do == 'next':
+            busy = d.get('busy')
+            return self.json(w.next(d.get('ai') is True, busy if isinstance(busy, list) else ()) or {})
+        if do in ('bye', 'forget'):
+            getattr(w, do)()
+        return self.json({'ok': True})
+
     def archive_link(self, host):
         k = self.site.kiwix
         if k.link:
             return k.link
         if self.site.public:
-            return f'http://{"[" + host + "]" if ":" in host else host}:8090'
+            return f'http://{"[" + host + "]" if ":" in host else host}:{k.port}'
         return k.base or k.known[0]
 
     def route(self, site, path, args):
@@ -1511,6 +1601,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.html(site.read(rest, int(page) if page else None))
         if head == 'file':
             return self.library_file(rest, 'save' in args)
+        if path == '/link/hello':
+            return self.json({'library': 1, 'country': site.lib.country})
+        if path == '/ai/connect':
+            return self.html(site.connect_page(args.get('view', '')))
         if head == 'ai' and rest:
             job = site.desk.jobs.get(rest)
             if not job:
@@ -1661,27 +1755,6 @@ def address(s):
     return s
 
 
-def home_addresses():
-    """Addresses of this computer in the home network, the most likely one first."""
-    found = []
-    for to in ('192.168.1.10', '10.0.0.1', '172.16.0.1', '192.0.2.1'):
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:      # sends nothing, only asks which way it would go
-            try:
-                s.connect((to, 9))
-                found.append(s.getsockname()[0])
-            except OSError:
-                pass
-    try:
-        text = subprocess.run(['ip', '-4', '-o', 'addr', 'show', 'up', 'scope', 'global'], capture_output=True, text=True, timeout=5).stdout
-        cards = [(m[1], m[2]) for m in re.finditer(r'^\d+: (\S+)\s+inet ([\d.]+)', text, re.M)]
-        real = [a for n, a in cards if not re.match(r'(docker|br-|veth|virbr|vmnet|vboxnet|tun|tap|wg|tailscale|proton|ppp|nordlynx|zt)', n)]
-        found = [a for a in found if a in real] + real if cards else found
-    except (OSError, subprocess.SubprocessError):
-        pass
-    home = re.compile(r'(10|192\.168|172\.(1[6-9]|2\d|3[01]))\.')
-    return list(dict.fromkeys(a for a in found if home.match(a)))
-
-
 def options(argv=None):
     a = argparse.ArgumentParser(description='Website for reading the offline library. It never changes the library.')
     a.add_argument('--library', type=Path, default=HERE.parent.parent, help='the library folder (default: two levels above this program)')
@@ -1691,6 +1764,8 @@ def options(argv=None):
     a.add_argument('--allow-host', action='append', default=[], metavar='NAME', help='host name or address that visitors may use; repeat for more')
     a.add_argument('--kiwix', type=address, metavar='URL', help='archive server used for searches, for example http://127.0.0.1:8090')
     a.add_argument('--kiwix-link', type=address, metavar='URL', help='archive server address put in links (default with --host: the name the visitor used, port 8090)')
+    a.add_argument('--kiwix-port', type=int, default=8090, help='port of the archive server in links for other devices (default 8090)')
+    a.add_argument('--state', type=Path, metavar='FOLDER', help='where this website may remember its AI computer (default: ~/.config/offline-library). Never inside the library')
     a.add_argument('--ai-url', type=address, metavar='URL', help='where KoboldCpp runs (default: this computer, then the "ai" list in settings.json)')
     a.add_argument('--max-requests', type=int, default=32, help='requests answered at the same time (default 32)')
     a.add_argument('--quiet', action='store_true', help='no line per request')
@@ -1707,7 +1782,7 @@ def main(argv=None):
     if not root or not (root / '1-emergency').is_dir():
         print(f'No library found at: {o.library}\nStart it like this: python3 server.py --library PATH_TO_LIBRARY', file=sys.stderr)
         return 2
-    near = home_addresses() if o.share else []
+    near = home.home_addresses() if o.share else []
     if o.share:
         if not near:
             print('No home network was found. Connect this computer to the Wi-Fi and start again.', file=sys.stderr)
@@ -1719,7 +1794,8 @@ def main(argv=None):
     Handler.hosts = frozenset(LOOPBACK) | {h.strip().strip('[]').rstrip('.').lower() for h in o.allow_host} | (set() if public else {host})
     Handler.quiet = o.quiet
     lib = Library(root)
-    Handler.site = Site(lib, Kiwix(o.kiwix, o.kiwix_link, lib.servers), public, o.ai_url)
+    Handler.site = Site(lib, Kiwix(o.kiwix, o.kiwix_link, lib.servers), public, o.ai_url, wire=link.Link(o.state))
+    Handler.site.kiwix.port = o.kiwix_port
     server = None
     for port in list(range(o.port, min(o.port + 50, 65536))) + [0]:
         try:

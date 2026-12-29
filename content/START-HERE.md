@@ -9,11 +9,16 @@ Emergency numbers in {{country}}: {{numbers_line}}.
 
 ## Open it on a computer
 
-- **Start with the website.** Linux: open a terminal in this folder and type `sh 5-software/website/start-website.sh`. It opens in the browser.
-- **On a phone too:** add ` --share` to that command. It shows the address to type on a phone in the same Wi-Fi.
-- **With an AI,** if you ticked one: `bash start-ai.sh`. It checks the computer and starts an AI that fits.
+**Linux:** open a terminal in this folder and type `bash start.sh`. It asks once what this computer should do, and remembers it:
+
+1. **Everything here.** The library opens in the browser. If you ticked an AI, it starts too.
+2. **The library for everyone at home.** The same, and it shows the address to type on a phone in your Wi-Fi.
+3. **Lend its AI.** The website runs on another computer at home, and this one answers its questions.
+
+Other computers:
+
 - **Windows:** `start-ai.bat`, or `5-software\website\start-website.bat`. Neither was ever tested on real Windows. Windows cannot read a disk in a Linux format (ext4). Use exFAT for a disk that all computers can read.
-- **Mac:** open Terminal, type `bash `, drag `start-ai.sh` into the window, press Enter. Not tested on a real Mac.
+- **Mac:** open Terminal, type `bash `, drag `start.sh` into the window, press Enter. Not tested on a real Mac.
 - **No program works?** Open `1-emergency` by hand. PDFs open in any browser.
 
 ## Blackout

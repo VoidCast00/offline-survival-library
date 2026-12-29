@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for the library website. Standard library only.  usage: python3 tests/test_site.py [LIBRARY]
 Starts its own servers on free local ports and stops them. Never contacts a real archive server or port 5001."""
+import atexit
 import http.client
 import json
 import http.server
@@ -30,7 +31,11 @@ COLLECTED = '3-knowledge/collections-text/water/005-water.txt'
 DEAD = 'http://127.0.0.1:9'          # nothing listens there
 COUNTRY = json.loads((LIB / '.index/country.json').read_text(encoding='utf-8'))
 NUMS = [n for n, _ in COUNTRY['numbers']]
+os.environ['LIBRARY_STATE'] = STATE = tempfile.mkdtemp()          # never the real connection of this computer
+atexit.register(shutil.rmtree, STATE, True)
 sys.path.insert(0, str(SERVER.parent))
+import lend  # noqa: E402
+import link  # noqa: E402
 import server  # noqa: E402
 PAGES = sorted(p.stem for p in (LIB / '1-emergency').glob('*.md') if p.name != 'INDEX.md')
 
@@ -481,7 +486,7 @@ class Starting(unittest.TestCase):
             for h in ('evil.example', '192.168.1.10', 'x.library.test'):
                 self.assertEqual(x.get('/', host=h)[0], 421, h)
             page = x.get('/ai', host='library.test')[2]
-            self.assertIn('It runs on a PC, not on this website', page)
+            self.assertIn('Connect an AI computer', page)
             self.assertNotIn(str(LIB), x.get('/help', host='library.test')[2])
             self.assertEqual(x.get('/', 'POST', host='library.test')[0], 501)
             self.assertEqual(x.get('/file/.index/pages.db', host='library.test')[0], 404)
@@ -717,8 +722,11 @@ class AskAI(unittest.TestCase):
         self.k = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
         self.k.daemon_threads = True
         threading.Thread(target=self.k.serve_forever, daemon=True).start()
-        self.x = Site('--ai-url', f'http://127.0.0.1:{self.k.server_port}')
+        self.start_site()
         self.token = re.search(r'name="token" value="([^"]+)"', self.x.get('/ai')[2])[1]
+
+    def start_site(self):
+        self.x = Site('--ai-url', f'http://127.0.0.1:{self.k.server_port}')
 
     def tearDown(self):
         self.x.stop()
@@ -786,6 +794,226 @@ class AskAI(unittest.TestCase):
         self.assertIn('class="answer', self.wait(self.ask()))
 
 
+class Lending(AskAI):
+    """The same questions, but the AI is on "another computer": the real lend.py, connected with a code."""
+    def start_site(self):
+        self.dirs = [tempfile.mkdtemp(), tempfile.mkdtemp()]
+        for d in self.dirs:
+            self.addCleanup(shutil.rmtree, d, True)
+        self.port, self.helper = free_port(), None
+        self.open_site()
+        self.url = f'http://127.0.0.1:{self.port}'
+        self.token = self.read_token()
+        self.assertIn('Connect an AI computer', self.x.get('/ai')[2])
+        self.assertEqual(self.lend('connect', '--url', self.url, '--code', self.code()).returncode, 0)
+        self.serve()
+
+    def open_site(self):
+        self.x = Site('--host', '0.0.0.0', '--allow-host', '127.0.0.1', '--state', self.dirs[0], port=self.port)
+
+    def read_token(self):
+        return re.search(r'name="token" value="([^"]+)"', self.x.get('/ai')[2])[1]
+
+    def env(self):
+        return {**os.environ, 'LIBRARY_STATE': self.dirs[1]}
+
+    def lend(self, *a):
+        return subprocess.run([sys.executable, str(SERVER.parent / 'lend.py'), *a], env=self.env(), capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
+
+    def serve(self):
+        self.helper = subprocess.Popen([sys.executable, str(SERVER.parent / 'lend.py'), 'serve', '--ai', f'http://127.0.0.1:{self.k.server_port}'], env=self.env(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.until('The AI is on')
+
+    def until(self, what, seconds=12):
+        end = time.monotonic() + seconds
+        while what not in (page := self.x.get('/ai')[2]):
+            self.assertLess(time.monotonic(), end, f'no "{what}"')
+            time.sleep(.2)
+        return page
+
+    def code(self):
+        _, h, _ = self.x.post('/ai/connect', token=self.token)
+        self.view = h['Location']
+        return re.search(r'<p class="code"[^>]*>([\d ]+)</p>', self.x.get(self.view)[2])[1]
+
+    def quit(self):
+        if self.helper and self.helper.poll() is None:
+            self.helper.terminate()
+        if self.helper:
+            out = self.helper.communicate(timeout=10)[0]
+            self.helper = None
+            return out
+        return ''
+
+    def tearDown(self):
+        self.quit()
+        super().tearDown()
+
+    def call(self, path, body=b'{}', key='', kind='application/json', method='POST', **k):
+        c = http.client.HTTPConnection('127.0.0.1', self.port, timeout=30)
+        try:
+            c.request(method, path, body, {'Content-Type': kind, **({'Authorization': 'Bearer ' + key} if key else {}), **k})
+            r = c.getresponse()
+            return r.status, r.read().decode()
+        finally:
+            c.close()
+
+    def key(self):
+        return json.loads((Path(self.dirs[1]) / 'lend.json').read_text())['key']
+
+    # ---- only what is new here
+    def test_name_and_no_secrets(self):
+        page = self.until('is connected since')
+        self.assertIn('on the computer ' + link.clean(socket.gethostname()), page)
+        saved = Path(self.dirs[0]) / link.FILE
+        self.assertNotIn(self.key(), saved.read_text() + page + self.x.get('/help')[2] + ''.join(self.x.log))
+        for f in (saved, Path(self.dirs[1]) / 'lend.json'):
+            self.assertEqual(f.stat().st_mode & 0o77, 0, f)
+        self.wait(self.ask())
+        self.assertNotIn('disinfect', self.quit())                            # questions are not written down there either
+
+    def test_strangers_stay_out(self):
+        self.assertEqual(self.x.post('/ai/connect', token=self.token)[1]['Location'], '/ai')      # somebody is connected: no new code
+        self.assertEqual(json.loads(self.call('/link/pair', b'{"code": "000000"}')[1]), {'error': 'taken'})
+        for do in ('next', 'check', 'bye', 'forget'):
+            for key in ('', 'x' * 43, link.finger(self.key())):
+                self.assertEqual(self.call('/link/' + do, key=key)[0], 401, do)
+        self.assertEqual(self.call('/link/part/abcdefgh?status=200&done=1', b'evil', kind='application/octet-stream')[0], 401)
+        self.assertEqual(self.x.post('/ai/disconnect', token='wrong')[0], 303)
+        key = self.key()
+        for path, body, kind in (('/link/next', b'{}', 'text/plain'), ('/link/next', b'[1]', 'application/json'), ('/link/next', b'{', 'application/json'), ('/link/next', b'x' * 5000, 'application/json'), ('/link/evil', b'{}', 'application/json')):
+            self.assertEqual(self.call(path, body, key, kind)[0], 400, path)
+        self.assertEqual(self.call('/link/check', key=key, Host='evil.example')[0], 421)
+        self.assertEqual(json.loads(self.call('/link/part/unknown_number?status=200', b'x', key, 'application/octet-stream')[1]), {'go': False})
+        self.assertIn('The AI is on', self.x.get('/ai')[2])
+
+    def test_only_questions_reach_the_ai_computer(self):
+        got = []
+        me = lend.Lender('http://127.0.0.1:9', 'k', f'http://127.0.0.1:{self.k.server_port}')
+        me.part = lambda number, data, status=200, done=False: got.append(status) or True
+        for path in ('/api/admin/reload_config', '/api/v1/generate', 'http://evil.example/', '/v1/chat/completions/../../x', None, ['x']):
+            me.jobs.acquire()
+            me.work({'id': 'abcdefgh', 'path': path, 'body': {}})
+        self.assertEqual(got, [403] * 6)
+        self.assertEqual(self.seen, [])
+
+    def test_website_restarts(self):
+        self.x.stop()
+        self.open_site()
+        self.token = self.read_token()
+        self.until('The AI is on', 20)                                       # no new code
+        self.assertIn('class="answer', self.wait(self.ask()))
+
+    def test_ai_computer_goes_and_comes_back(self):
+        self.slow = .4
+        u = self.ask()
+        self.wait(u, 'Writing')
+        self.quit()
+        self.assertIn('The AI is off', self.until('is not connected now'))
+        self.assertIn('stopped answering', self.wait(u, seconds=6))
+        self.slow = 0
+        self.assertEqual(self.lend('connect').returncode, 0)                  # knows the way, asks nothing
+        self.serve()
+        self.assertIn('class="answer', self.wait(self.ask()))
+
+    def crash(self):
+        self.helper.kill()                                                    # no goodbye: its last call still waits at the website
+        self.helper.communicate(timeout=10)
+        self.serve()
+
+    def test_crash_while_idle(self):
+        self.crash()
+        time.sleep(1)
+        self.assertIn('class="answer', self.wait(self.ask()))
+
+    def test_crash_in_the_middle(self):
+        self.slow = .5
+        u = self.ask()
+        self.wait(u, 'Writing')
+        self.crash()
+        self.assertIn('stopped answering', self.wait(u, seconds=6))           # soon, not after 15 minutes
+        self.slow = 0
+        self.assertIn('class="answer', self.wait(self.ask()))
+
+    def test_typing_the_address(self):
+        """Without searching the real network."""
+        asked, said = iter(['9', 'evil.invalid', f'http://127.0.0.1:{self.port}/ai']), []
+        old = lend.search, lend.say
+        lend.search, lend.say, lend.input = lambda: [], said.append, lambda _: next(asked)
+        try:
+            self.assertEqual(lend.choose(), self.url)
+            self.assertEqual(sum('No library website answers' in s for s in said), 2)
+            lend.search = lambda: [('http://192.0.2.1:8092', {'library': 'x', 'country': 'Germany'})]
+            lend.input = lambda _: ''
+            self.assertEqual(lend.choose(), 'http://192.0.2.1:8092')
+        finally:
+            lend.search, lend.say = old
+            del lend.input
+        for a, b in (('192.168.1.10', 'http://192.168.1.10:8092'), (' "http://box:99/ai?x" ', 'http://box:99'), ('[fe80::1]', 'http://[fe80::1]:8092'), ('file:///etc', ''), ('a b', '')):
+            self.assertEqual(lend.tidy(a), b, a)
+
+    def test_lost_on_the_way(self):
+        w = link.Link(self.dirs[1] + '/x')
+        w.key = 'x'
+        w.next_ = lambda *a: threading.Thread(target=lambda: got.append(w.next(True, *a)), daemon=True).start()
+        got, back = [], []
+        w.next_()
+        time.sleep(.2)
+        threading.Thread(target=lambda: back.append(w.open('/p', {}, 9).read()), daemon=True).start()
+        time.sleep(.3)
+        w.next_()                                                             # it asks again and does not know the first one
+        time.sleep(.3)
+        self.assertEqual([g['path'] for g in got], ['/p', '/p'])
+        self.assertEqual(got[0]['id'], got[1]['id'])
+        w.next_([got[0]['id']])                                               # now it works on it: not a third time
+        time.sleep(.3)
+        self.assertEqual(len(got), 2)
+        self.assertTrue(w.part(got[0]['id'], 200, b'ok', True))
+        time.sleep(.3)
+        self.assertEqual(back, [b'ok'])
+
+    def test_forget_and_connect_again(self):
+        old = self.key()
+        self.assertEqual(self.lend('forget').returncode, 0)
+        self.assertIn('does not know this computer', self.helper.communicate(timeout=30)[0])
+        self.helper = None
+        self.assertFalse((Path(self.dirs[0]) / link.FILE).exists() or (Path(self.dirs[1]) / 'lend.json').exists())
+        self.assertEqual(self.call('/link/check', key=old)[0], 401)
+        code = self.code()
+        self.assertNotIn(code, self.x.get('/ai/connect')[2])                  # only for the one who asked for it
+        for a in server.home.home_addresses()[:1]:
+            self.assertIn(f'http://{a}:{self.port}<', self.x.get(self.view)[2])  # not 127.0.0.1
+        self.assertNotIn(code, self.x.get('/ai/connect?view=x')[2])
+        bad = '000000' if not code.startswith('000') else '111111'
+        for _ in range(link.TRIES):
+            self.assertEqual(json.loads(self.call('/link/pair', json.dumps({'code': bad}).encode())[1]), {'error': 'wrong'})
+        self.assertEqual(json.loads(self.call('/link/pair', json.dumps({'code': code}).encode())[1]), {'error': 'no-code'})      # too many tries
+        self.assertEqual(self.lend('connect', '--url', self.url, '--code', self.code()).returncode, 0)
+        self.assertNotEqual(self.key(), old)
+
+    def test_a_website_that_cannot_write(self):
+        x = Site('--host', '0.0.0.0', '--allow-host', '127.0.0.1', '--state', '/proc/nowhere')
+        try:
+            token = re.search(r'name="token" value="([^"]+)"', x.get('/ai')[2])[1]
+            page = x.get(x.post('/ai/connect', token=token)[1]['Location'])[2]
+            code = re.search(r'<p class="code"[^>]*>([\d ]+)</p>', page)[1]
+            with tempfile.TemporaryDirectory() as d:
+                r = subprocess.run([sys.executable, str(SERVER.parent / 'lend.py'), 'connect', '--url', f'127.0.0.1:{x.port}', '--code', code], env={**os.environ, 'LIBRARY_STATE': d}, capture_output=True, text=True, timeout=30)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertIn('cannot save the connection', x.get('/ai')[2])
+        finally:
+            x.stop()
+
+    def test_not_from_a_private_website(self):
+        x = Site()
+        try:
+            page = x.get('/ai')[2]
+            self.assertNotIn('Connect an AI computer', page)
+            self.assertIn('choose 2', page)
+        finally:
+            x.stop()
+
+
 class Owner(unittest.TestCase):
     """Settings, what is missing, and sharing: a small library made by hand, as the builder would write it."""
     NUMS = '{"code": "XX", "name": "Testland", "numbers": [["111", "Ambulance"], ["222", "Fire"]]}'
@@ -847,7 +1075,7 @@ class Owner(unittest.TestCase):
             self.assertIn('build.sh', p)
 
     def test_share(self):
-        x = Site('--share', '--open', library=self.lib) if server.home_addresses() else self.skipTest('no home network')
+        x = Site('--share', '--open', library=self.lib) if server.home.home_addresses() else self.skipTest('no home network')
         try:
             end = time.monotonic() + 5
             while 'Ctrl+C' not in x.first and time.monotonic() < end:
