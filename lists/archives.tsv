@@ -1,29 +1,29 @@
-# part (see parts.tsv)	bytes	path	address (if this version is gone, the newest one is used)
-wiki-all	52690706555	3-knowledge/wikipedia/wikipedia_en_all_nopic_2026-06.zim	https://download.kiwix.org/zim/wikipedia/wikipedia_en_all_nopic_2026-06.zim
-wiki-top	7748075450	3-knowledge/wikipedia/wikipedia_en_top_maxi_2026-12.zim	https://download.kiwix.org/zim/wikipedia/wikipedia_en_top_maxi_2026-12.zim
-med-wikipedia	1864210320	3-knowledge/medical/wikipedia_en_medicine_maxi_2026-10.zim	https://download.kiwix.org/zim/wikipedia/wikipedia_en_medicine_maxi_2026-10.zim
-med-wiki	2302838768	3-knowledge/medical/mdwiki_en_all_maxi_2025-11.zim	https://download.kiwix.org/zim/other/mdwiki_en_all_maxi_2025-11.zim
-med-patients	1944841111	3-knowledge/medical/medlineplus.gov_en_all_2025-01.zim	https://download.kiwix.org/zim/zimit/medlineplus.gov_en_all_2025-01.zim
-med-wiki	70179585	3-knowledge/medical/zimgit-medicine_en_2024-08.zim	https://download.kiwix.org/zim/other/zimgit-medicine_en_2024-08.zim
-med-more	64986090	3-knowledge/medical/irp.fas.org_en_military-medicine_2026-10.zim	https://download.kiwix.org/zim/zimit/irp.fas.org_en_military-medicine_2026-10.zim
-med-patients	15322705	3-knowledge/medical/nhs.uk_en_medicines_2026-09b.zim	https://download.kiwix.org/zim/zimit/nhs.uk_en_medicines_2026-09b.zim
-repair	4261438116	3-knowledge/practical/ifixit_en_all_2026-12.zim	https://download.kiwix.org/zim/ifixit/ifixit_en_all_2026-12.zim
-energy	799712780	3-knowledge/practical/energypedia_en_all_maxi_2026-06.zim	https://download.kiwix.org/zim/other/energypedia_en_all_maxi_2026-06.zim
-energy	700555670	3-knowledge/practical/solar.lowtechmagazine.com_mul_all_2025-01.zim	https://download.kiwix.org/zim/zimit/solar.lowtechmagazine.com_mul_all_2025-01.zim
-howto	644665513	3-knowledge/practical/zimgit-post-disaster_en_2024-05.zim	https://download.kiwix.org/zim/other/zimgit-post-disaster_en_2024-05.zim
-howto	581641351	3-knowledge/practical/appropedia_en_all_maxi_2026-02.zim	https://download.kiwix.org/zim/other/appropedia_en_all_maxi_2026-02.zim
-farming	572637480	3-knowledge/practical/cd3wdproject.org_en_all_2026-11.zim	https://download.kiwix.org/zim/zimit/cd3wdproject.org_en_all_2026-11.zim
-howto	97822565	3-knowledge/practical/zimgit-food-preparation_en_2025-04.zim	https://download.kiwix.org/zim/other/zimgit-food-preparation_en_2025-04.zim
-howto	27945133	3-knowledge/practical/zimgit-knots_en_2024-08.zim	https://download.kiwix.org/zim/other/zimgit-knots_en_2024-08.zim
-howto	20924451	3-knowledge/practical/zimgit-water_en_2024-08.zim	https://download.kiwix.org/zim/other/zimgit-water_en_2024-08.zim
-howto	19787133	3-knowledge/practical/usda-2015_en_2025-04.zim	https://download.kiwix.org/zim/other/usda-2015_en_2025-04.zim
-textbooks	3544612812	3-knowledge/general/wikibooks_en_all_nopic_2026-10.zim	https://download.kiwix.org/zim/wikibooks/wikibooks_en_all_nopic_2026-10.zim
-qa-home	2086024326	3-knowledge/q-and-a/diy.stackexchange.com_en_all_2026-10.zim	https://download.kiwix.org/zim/stack_exchange/diy.stackexchange.com_en_all_2026-10.zim
-qa-garden	933097375	3-knowledge/q-and-a/gardening.stackexchange.com_en_all_2026-10.zim	https://download.kiwix.org/zim/stack_exchange/gardening.stackexchange.com_en_all_2026-10.zim
-qa-home	341672133	3-knowledge/q-and-a/mechanics.stackexchange.com_en_all_2026-10.zim	https://download.kiwix.org/zim/stack_exchange/mechanics.stackexchange.com_en_all_2026-10.zim
-qa-garden	238098128	3-knowledge/q-and-a/cooking.stackexchange.com_en_all_2026-10.zim	https://download.kiwix.org/zim/stack_exchange/cooking.stackexchange.com_en_all_2026-10.zim
-qa-outdoors	141820374	3-knowledge/q-and-a/outdoors.stackexchange.com_en_all_2026-10.zim	https://download.kiwix.org/zim/stack_exchange/outdoors.stackexchange.com_en_all_2026-10.zim
-qa-home	106657287	3-knowledge/q-and-a/woodworking.stackexchange.com_en_all_2026-10.zim	https://download.kiwix.org/zim/stack_exchange/woodworking.stackexchange.com_en_all_2026-10.zim
-qa-outdoors	77108284	3-knowledge/q-and-a/ham.stackexchange.com_en_all_2026-10.zim	https://download.kiwix.org/zim/stack_exchange/ham.stackexchange.com_en_all_2026-10.zim
-med-more	60659941	3-knowledge/q-and-a/medicalsciences.stackexchange.com_en_all_2026-10.zim	https://download.kiwix.org/zim/stack_exchange/medicalsciences.stackexchange.com_en_all_2026-10.zim
-qa-garden	27687333	3-knowledge/q-and-a/sustainability.stackexchange.com_en_all_2026-10.zim	https://download.kiwix.org/zim/stack_exchange/sustainability.stackexchange.com_en_all_2026-10.zim
+# part (see parts.tsv)	bytes	path	name	address (if this version is gone, the newest one is used)
+wiki-all	52690706555	3-knowledge/wikipedia/wikipedia_en_all_nopic_2026-06.zim	Wikipedia, every article, no pictures	https://download.kiwix.org/zim/wikipedia/wikipedia_en_all_nopic_2026-06.zim
+wiki-top	7748075450	3-knowledge/wikipedia/wikipedia_en_top_maxi_2026-12.zim	Wikipedia, most-read articles, with pictures	https://download.kiwix.org/zim/wikipedia/wikipedia_en_top_maxi_2026-12.zim
+med-wikipedia	1864210320	3-knowledge/medical/wikipedia_en_medicine_maxi_2026-10.zim	Medical Wikipedia, with pictures	https://download.kiwix.org/zim/wikipedia/wikipedia_en_medicine_maxi_2026-10.zim
+med-wiki	2302838768	3-knowledge/medical/mdwiki_en_all_maxi_2025-11.zim	MDWiki, medical encyclopedia edited by doctors	https://download.kiwix.org/zim/other/mdwiki_en_all_maxi_2025-11.zim
+med-patients	1944841111	3-knowledge/medical/medlineplus.gov_en_all_2025-01.zim	MedlinePlus, US health encyclopedia	https://download.kiwix.org/zim/zimit/medlineplus.gov_en_all_2025-01.zim
+med-wiki	70179585	3-knowledge/medical/zimgit-medicine_en_2024-08.zim	12 medical and first aid books	https://download.kiwix.org/zim/other/zimgit-medicine_en_2024-08.zim
+med-more	64986090	3-knowledge/medical/irp.fas.org_en_military-medicine_2026-10.zim	US military medicine manuals	https://download.kiwix.org/zim/zimit/irp.fas.org_en_military-medicine_2026-10.zim
+med-patients	15322705	3-knowledge/medical/nhs.uk_en_medicines_2026-09b.zim	NHS, UK patient information on medicines	https://download.kiwix.org/zim/zimit/nhs.uk_en_medicines_2026-09b.zim
+repair	4261438116	3-knowledge/practical/ifixit_en_all_2026-12.zim	iFixit repair guides	https://download.kiwix.org/zim/ifixit/ifixit_en_all_2026-12.zim
+energy	799712780	3-knowledge/practical/energypedia_en_all_maxi_2026-06.zim	Energypedia: solar, stoves, off-grid	https://download.kiwix.org/zim/other/energypedia_en_all_maxi_2026-06.zim
+energy	700555670	3-knowledge/practical/solar.lowtechmagazine.com_mul_all_2025-01.zim	Low-tech Magazine	https://download.kiwix.org/zim/zimit/solar.lowtechmagazine.com_mul_all_2025-01.zim
+howto	644665513	3-knowledge/practical/zimgit-post-disaster_en_2024-05.zim	102 mixed survival books	https://download.kiwix.org/zim/other/zimgit-post-disaster_en_2024-05.zim
+howto	581641351	3-knowledge/practical/appropedia_en_all_maxi_2026-02.zim	Appropedia: low-cost technology	https://download.kiwix.org/zim/other/appropedia_en_all_maxi_2026-02.zim
+farming	572637480	3-knowledge/practical/cd3wdproject.org_en_all_2026-11.zim	CD3WD: farming, water, health, building	https://download.kiwix.org/zim/zimit/cd3wdproject.org_en_all_2026-11.zim
+howto	97822565	3-knowledge/practical/zimgit-food-preparation_en_2025-04.zim	Outdoor cooking books	https://download.kiwix.org/zim/other/zimgit-food-preparation_en_2025-04.zim
+howto	27945133	3-knowledge/practical/zimgit-knots_en_2024-08.zim	Knot books	https://download.kiwix.org/zim/other/zimgit-knots_en_2024-08.zim
+howto	20924451	3-knowledge/practical/zimgit-water_en_2024-08.zim	Water treatment books	https://download.kiwix.org/zim/other/zimgit-water_en_2024-08.zim
+howto	19787133	3-knowledge/practical/usda-2015_en_2025-04.zim	USDA home canning guide	https://download.kiwix.org/zim/other/usda-2015_en_2025-04.zim
+textbooks	3544612812	3-knowledge/general/wikibooks_en_all_nopic_2026-10.zim	Wikibooks textbooks	https://download.kiwix.org/zim/wikibooks/wikibooks_en_all_nopic_2026-10.zim
+qa-home	2086024326	3-knowledge/q-and-a/diy.stackexchange.com_en_all_2026-10.zim	Q&A: home repair	https://download.kiwix.org/zim/stack_exchange/diy.stackexchange.com_en_all_2026-10.zim
+qa-garden	933097375	3-knowledge/q-and-a/gardening.stackexchange.com_en_all_2026-10.zim	Q&A: gardening	https://download.kiwix.org/zim/stack_exchange/gardening.stackexchange.com_en_all_2026-10.zim
+qa-home	341672133	3-knowledge/q-and-a/mechanics.stackexchange.com_en_all_2026-10.zim	Q&A: cars and engines	https://download.kiwix.org/zim/stack_exchange/mechanics.stackexchange.com_en_all_2026-10.zim
+qa-garden	238098128	3-knowledge/q-and-a/cooking.stackexchange.com_en_all_2026-10.zim	Q&A: cooking	https://download.kiwix.org/zim/stack_exchange/cooking.stackexchange.com_en_all_2026-10.zim
+qa-outdoors	141820374	3-knowledge/q-and-a/outdoors.stackexchange.com_en_all_2026-10.zim	Q&A: outdoors	https://download.kiwix.org/zim/stack_exchange/outdoors.stackexchange.com_en_all_2026-10.zim
+qa-home	106657287	3-knowledge/q-and-a/woodworking.stackexchange.com_en_all_2026-10.zim	Q&A: woodworking	https://download.kiwix.org/zim/stack_exchange/woodworking.stackexchange.com_en_all_2026-10.zim
+qa-outdoors	77108284	3-knowledge/q-and-a/ham.stackexchange.com_en_all_2026-10.zim	Q&A: ham radio	https://download.kiwix.org/zim/stack_exchange/ham.stackexchange.com_en_all_2026-10.zim
+med-more	60659941	3-knowledge/q-and-a/medicalsciences.stackexchange.com_en_all_2026-10.zim	Q&A: medicine	https://download.kiwix.org/zim/stack_exchange/medicalsciences.stackexchange.com_en_all_2026-10.zim
+qa-garden	27687333	3-knowledge/q-and-a/sustainability.stackexchange.com_en_all_2026-10.zim	Q&A: sustainable living	https://download.kiwix.org/zim/stack_exchange/sustainability.stackexchange.com_en_all_2026-10.zim

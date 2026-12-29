@@ -44,7 +44,7 @@ class Repo(unittest.TestCase):
             self.assertNotRegex(p.read_text(encoding='utf-8'), r'(?i)\bcall (\*\*)?\d{3}\b', p.name)
 
     def test_lists(self):
-        for n, col, width in (('documents.tsv', 0, 4), ('archives.tsv', 2, 4), ('software.tsv', 4, 6)):
+        for n, col, width in (('documents.tsv', 0, 4), ('archives.tsv', 2, 5), ('software.tsv', 4, 7)):
             r = rows(n); self.assertEqual({len(a) for a in r}, {width}, n); self.assertEqual(len({a[col] for a in r}), len(r), n)
             for a in r:
                 self.assertTrue(all(u.startswith('https://') for u in a[-1].split()), a); self.assertNotRegex(a[col], r'(^/|\.\.)')
@@ -79,9 +79,10 @@ class Repo(unittest.TestCase):
         self.assertNotIn('kiwix', f({'book-food'})); self.assertIn('kiwix-tools_linux', f({'repair'})); self.assertNotIn('koboldcpp', f({'repair'}))
         self.assertIn('koboldcpp', f({'ai-small'}, 'standard')); self.assertIn('abliterated', f({'ai-small'}, 'uncensored')); self.assertNotIn('abliterated', f({'ai-small'}, 'standard')); self.assertNotIn('4B', f({'ai-small'}, 'standard'))
 
-    def tick(self, *typed, chosen=None, free=10**12):
+    def tick(self, *typed, chosen=None, free=10**12, skip=(), full=False):
         with mock.patch('builtins.input', side_effect=typed), mock.patch('builtins.print') as out:
-            got = choose.tick(build.PARTS, self.cat('PL'), chosen or build.preset('pocket'), build.preset, build.ORDER, build.plan, [], free, 'always', 'x')
+            both = choose.tick(build.PARTS, self.cat('PL'), chosen or build.preset('pocket'), skip, build.preset, build.ORDER, build.plan, build.key, build.must, [], free, 'always', 'x')
+        got = both if full or both is None else both[0]
         return got, '\n'.join(' '.join(map(str, c.args)) for c in out.call_args_list)
 
     def test_the_list_to_tick(self):
@@ -92,10 +93,28 @@ class Repo(unittest.TestCase):
         got, text = self.tick('full', '', 'pocket', '', free=5 * 10**9); self.assertEqual(got, build.preset('pocket')); self.assertIn('NOT ENOUGH SPACE', text); self.assertIn('does not fit', text)
         self.assertIn('Total: 34', self.tick('medium', '')[1])
 
+    def test_single_files(self):
+        ids = list(build.PARTS); n = str(ids.index('qa-home') + 1); diy = 'diy.stackexchange.com_en_all'; pocket = build.preset('pocket')
+        got, text = self.tick(n, f'c {n}', '1', '', '', full=True)                       # tick the part, open it, the biggest file is number 1
+        self.assertEqual(got, (pocket | {'qa-home'}, {diy})); self.assertIn('[-]', text); self.assertIn('2 of 3 files', text)
+        files = [j['path'] for j in build.plan(self.cat('PL'), *(got[0], 'none', got[1]))]; self.assertFalse([p for p in files if 'diy.' in p]); self.assertTrue([p for p in files if 'mechanics.' in p])
+        self.assertEqual(self.tick(f'c {n}', '1', '', '', full=True)[0], (pocket | {'qa-home'}, {'mechanics.stackexchange.com_en_all', 'woodworking.stackexchange.com_en_all'}))      # one file of a part that is not ticked
+        self.assertEqual(self.tick(n, f'c {n}', '1-3', '', '', full=True)[0], (pocket, set()))                    # all files off: the part is off
+        self.assertEqual(self.tick(n, f'c {n}', '1-3', '1-3', '', '', full=True)[0], (pocket | {'qa-home'}, set()))    # and they can be ticked again
+        self.assertEqual(self.tick(n, '', chosen=pocket | {'qa-home'}, skip={diy}, full=True)[0], (pocket | {'qa-home'}, set()))         # half ticked becomes fully ticked
+        self.assertEqual(self.tick('', chosen=pocket | {'qa-home'}, skip={diy}, full=True)[0][1], {diy}); self.assertIn('I did not understand', self.tick('c 99', '')[1])
+        got, text = self.tick('c', '', '', full=True); self.assertIn('TICK SINGLE FILES', text); self.assertEqual(got, (pocket, set()))
+
+    def test_programs_that_are_needed_cannot_be_left_out(self):
+        cat = self.cat('PL'); every = {build.key(j) for j in cat}; got = [j['path'] for j in build.plan(cat, {'repair', 'ai-small'}, 'standard', every - {'ifixit_en_all', 'Qwen3.5-2B-Q4_K_M.gguf'})]
+        for x in ('kiwix-tools_', 'koboldcpp', 'ifixit', '2B', *build.named()): self.assertTrue([p for p in got if x in p], x)
+        self.assertFalse([p for p in got if 'windows' in p])
+        self.assertFalse([p for p in (j['path'] for j in build.plan(cat, {'repair'}, 'none', {'ifixit_en_all'})) if 'kiwix' in p])        # no archive left: no readers
+
     def test_choices_are_remembered(self):
         with tempfile.TemporaryDirectory() as d:
-            lib = Path(d); self.assertEqual(build.recall(lib), {}); build.remember(lib, C['PL'], {'repair', 'ai-small'}, 'uncensored', ['CZ'])
-            self.assertEqual(build.recall(lib), {'country': 'PL', 'parts': ['ai-small', 'repair'], 'ai': 'uncensored', 'maps': ['CZ']})
+            lib = Path(d); self.assertEqual(build.recall(lib), {}); build.remember(lib, C['PL'], {'repair', 'ai-small'}, 'uncensored', ['CZ'], {'kiwix-android-4.1.0.apk'})
+            self.assertEqual(build.recall(lib), {'country': 'PL', 'parts': ['ai-small', 'repair'], 'ai': 'uncensored', 'maps': ['CZ'], 'without': ['kiwix-android-4.1.0.apk']})
             r = subprocess.run([sys.executable, str(R / 'build/build.py'), '--country', 'CZ', '--size', 'pocket', '--out', d, '--yes'], capture_output=True, text=True)
             self.assertNotEqual(r.returncode, 0); self.assertIn('is for Poland', r.stdout); self.assertIn('Nothing was changed', r.stderr); self.assertEqual(os.listdir(d), ['.build'])
 

@@ -30,7 +30,9 @@ Total: 6.8 GB
 To download: 6.8 GB, about 18 minutes at 50 Mbit/s. Free on this disk: 134 GB.
 ```
 
-Type numbers to tick or untick, or type one of these ready-made choices:
+Type numbers to tick or untick. Type `c` to **customize**: then every single book, archive and program has its own box, the biggest first, so you can leave out what you will not use. `c 18` opens only part 18.
+
+Or type one of these ready-made choices:
 
 | Choice | Download | What is in it |
 |---|---|---|
@@ -48,8 +50,8 @@ Maps differ: Slovakia is 0.5 GB, Germany 3.9 GB, the USA 16.6 GB. A map above 5 
 Without questions:
 
 ```
-./build.sh --list --country PL
-./build.sh --country PL --size small --add repair --skip phone --out /media/me/usb-disk/library --yes
+./build.sh --list --files --country PL
+./build.sh --country PL --size small --add repair --skip phone,appropedia_en_all_maxi --out /media/me/usb-disk/library --yes
 ```
 
 `--dry-run` only shows the files. `--help` shows everything.

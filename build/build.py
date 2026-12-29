@@ -45,25 +45,38 @@ def named():
 
 def catalogue(c, countries, extra=()):
     """Everything that can be fetched for this country, as dicts with part, kind, path, bytes, urls. Part '' always comes along."""
-    out, always = [], named()
-    for path, b, sha, urls in table('documents.tsv'): out.append({'part': '' if path in always else 'book-' + path.split('/')[1], 'kind': 'doc', 'path': path, 'bytes': int(b), 'sha': sha, 'urls': urls.split()})
+    out, always, title = [], named(), {a[0]: a[1] for a in table('descriptions.tsv')}
+    for path, b, sha, urls in table('documents.tsv'): out.append({'part': '' if path in always else 'book-' + path.split('/')[1], 'kind': 'doc', 'path': path, 'name': title[path], 'bytes': int(b), 'sha': sha, 'urls': urls.split()})
     for d in c['documents']: out.append({'part': '', 'kind': 'doc', 'path': f"4-global/{pages.slug(c)}/{d['path']}", 'bytes': 5_000_000, 'sha': '-', 'urls': [d['url']]})
-    for part, ai, b, sha, path, urls in table('software.tsv'): out.append({'part': part, 'ai': ai, 'kind': 'soft', 'path': path, 'bytes': int(b), 'sha': sha, 'urls': urls.split()})
-    for part, b, path, url in table('archives.tsv'): out.append({'part': part, 'kind': 'zim', 'path': path, 'bytes': int(b), 'urls': [url]})
+    for part, ai, b, sha, path, name, urls in table('software.tsv'): out.append({'part': part, 'ai': ai, 'kind': 'soft', 'path': path, 'name': name, 'bytes': int(b), 'sha': sha, 'urls': urls.split()})
+    for part, b, path, name, url in table('archives.tsv'): out.append({'part': part, 'kind': 'zim', 'path': path, 'name': name, 'bytes': int(b), 'urls': [url]})
     maps = {m: 'map' for m in c['maps']}
     for part, codes in (('extra', extra), ('neighbours', c['neighbours'])):
         for x in codes:
             for m in countries[x]['maps']: maps.setdefault(m, part)
     with ThreadPoolExecutor(8) as ex: sizes = dict(zip(maps, ex.map(map_size, maps)))
-    return out + [{'part': p, 'kind': 'zim', 'path': f'4-global/maps/{m}.zim', 'bytes': sizes[m], 'urls': [map_url(m)]} for m, p in maps.items()]
+    return out + [{'part': p, 'kind': 'zim', 'path': f'4-global/maps/{m}.zim', 'name': 'Map: ' + re.sub(r'^maps_en_|_\d{4}-\d\d$', '', m).replace('-', ' ').title(), 'bytes': sizes[m], 'urls': [map_url(m)]} for m, p in maps.items()]
 
 
-def plan(cat, chosen, ai):
-    """The files for the chosen parts. Readers come with any archive, the AI program with any AI."""
-    want = set(chosen) | {'', 'extra'}
-    if want & {'ai-small', 'ai-medium'}: want.add('ai')
-    if any(j['kind'] == 'zim' and j['part'] in want for j in cat): want.add('readers')
-    return [dict(j) for j in cat if j['part'] in want and j.get('ai', 'all') in ('all', ai)]
+def key(j):
+    """A short name for one file, the same for newer versions of an archive."""
+    n = j['path'].rsplit('/', 1)[1]; return re.sub(r'_\d{4}-\d\d[a-z]?$', '', n[:-4]) if j['kind'] == 'zim' else n
+
+
+NEEDED = {'Linux': ('kiwix-tools_linux', 'linux-x64'), 'Darwin': ('kiwix-tools_macos', 'mac-arm64')}.get(platform.system(), ('kiwix-tools_linux', 'linux-x64'))
+
+
+def must(j):
+    """Files that nobody can leave out: without them the ticked archives or the AI do not work on this kind of computer."""
+    return j['part'] in ('readers', 'ai') and any(x in j['path'] for x in NEEDED)
+
+
+def plan(cat, chosen, ai, skip=()):
+    """The files for the chosen parts, without the ones in `skip`. Readers come with any archive, the AI program with any AI."""
+    want = set(chosen) | {'', 'extra'}; keep = lambda j: j['part'] in want and j.get('ai', 'all') in ('all', ai) and (j['part'] == '' or must(j) or key(j) not in skip)
+    if any(j['part'] in ('ai-small', 'ai-medium') and keep(j) for j in cat): want.add('ai')
+    if any(j['kind'] == 'zim' and keep(j) for j in cat): want.add('readers')
+    return [dict(j) for j in cat if keep(j)]
 
 
 def there(lib, j):
@@ -72,9 +85,9 @@ def there(lib, j):
     p = lib / j['path']; return p.is_file() or p.parent.is_dir() and any(p.parent.glob(re.sub(r'\d{4}-\d\d[a-z]?\.zim$', '', p.name) + '*.zim'))
 
 
-def remember(lib, c, chosen, ai, extra):
+def remember(lib, c, chosen, ai, extra, skip=()):
     (lib / '.build').mkdir(parents=True, exist_ok=True)
-    (lib / '.build/choice.json').write_text(json.dumps({'country': c['code'], 'parts': sorted(chosen), 'ai': ai, 'maps': list(extra)}, indent=1), encoding='utf-8')
+    (lib / '.build/choice.json').write_text(json.dumps({'country': c['code'], 'parts': sorted(chosen), 'ai': ai, 'maps': list(extra), 'without': sorted(skip)}, indent=1), encoding='utf-8')
 
 
 def recall(lib):
@@ -82,7 +95,7 @@ def recall(lib):
     for f in ('.build/choice.json', '.index/country.json'):
         try: d = json.loads((lib / f).read_text(encoding='utf-8'))
         except (OSError, ValueError): continue
-        if isinstance(d, dict) and (d.get('country') or d.get('code')): return {'country': d.get('country') or d['code'], 'parts': [x for x in d.get('parts', []) if x in PARTS], 'ai': d.get('ai') if d.get('ai') in AI else None, 'maps': d.get('maps', []) if 'parts' in d else []}
+        if isinstance(d, dict) and (d.get('country') or d.get('code')): return {'country': d.get('country') or d['code'], 'parts': [x for x in d.get('parts', []) if x in PARTS], 'ai': d.get('ai') if d.get('ai') in AI else None, 'maps': d.get('maps', []) if 'parts' in d else [], 'without': [str(x) for x in d.get('without', [])]}
     return {}
 
 
@@ -165,7 +178,7 @@ def checksums(lib):
     f.write_text(''.join(f'{h}  {n}\n' for h, n in zip(hs, names)), encoding='utf-8'); return len(names)
 
 
-def report(lib, c, chosen, ai, jobs, notes):
+def report(lib, c, chosen, ai, jobs, notes, left_out=()):
     miss = [j for j in jobs if j['state'] == 'missing']; new = [j for j in jobs if j['state'] == 'changed']; o = ['# Build report', '', f"Country: {c['name']}. AI: {ai}. Built on {time.strftime('%d %B %Y')}.", '']
     if miss:
         o += ['## Missing files', '', 'Some sites refuse automatic downloads, or were not reachable. Two ways to fix it:', '', '1. Run the builder again later: `./build.sh --out "' + str(lib) + '"`. It knows your choices and only fetches what is missing.', '2. Open the address in a browser, save the file under exactly the name shown, then run the builder again.', '']
@@ -174,7 +187,7 @@ def report(lib, c, chosen, ai, jobs, notes):
     if new: o += ['## Newer editions', '', 'The publisher has replaced these files since they were checked. **Page numbers in the emergency pages may no longer fit.**', ''] + [f"- `{j['path']}`" for j in new] + ['']
     if notes: o += ['## Notes', ''] + [f'- {n}' for n in notes] + ['']
     if not (miss or new or notes): o += ['Everything is there.', '']
-    o += ['## What was chosen', '', f'- {ALWAYS}'] + [f"- {p['title']}" for k, p in PARTS.items() if k in chosen] + ['', 'Want more? Run the builder again, choose this folder and tick more. What is here stays.', '']
+    o += ['## What was chosen', '', f'- {ALWAYS}'] + [f"- {p['title']}" for k, p in PARTS.items() if k in chosen] + ([''] + ['Left out by you:', ''] + [f'- {x}' for x in left_out] if left_out else []) + ['', 'Want more? Run the builder again, choose this folder and tick more. What is here stays.', '']
     (lib / 'BUILD-REPORT.md').write_text('\n'.join(o), encoding='utf-8'); return len(miss)
 
 
@@ -204,7 +217,8 @@ def main():
     codes = lambda x: [y.strip() for y in x.split(',') if y.strip()]
     a = argparse.ArgumentParser(prog='build.sh', description='Build an offline survival library. Without options it asks, and shows a list to tick with the size of everything.')
     a.add_argument('--country', type=code, choices=countries, help='country, for example PL or Poland'); a.add_argument('--size', choices=ORDER, help='a ready-made choice')
-    a.add_argument('--add', type=codes, default=[], metavar='PART,PART', help='parts to add, names from --list'); a.add_argument('--skip', type=codes, default=[], metavar='PART,PART', help='parts to leave out')
+    a.add_argument('--add', type=codes, default=[], metavar='PART,PART', help='parts to add, names from --list'); a.add_argument('--skip', type=codes, default=[], metavar='PART,PART', help='parts to leave out, or single files with the names from --list --files')
+    a.add_argument('--files', action='store_true', help='with --list: show every single file too')
     a.add_argument('--list', action='store_true', help='show all parts with their size, and stop')
     a.add_argument('--ai', choices=AI, help='AI to include: the small one, from medium up also the medium one'); a.add_argument('--also-maps', default='', metavar='CC,CC', help='maps of more countries, or "neighbours"')
     a.add_argument('--big-map', action='store_true', help='include the map even if it is bigger than 5 GB'); a.add_argument('--out', type=Path, help='folder for the library (default ./library-CC)')
@@ -212,7 +226,7 @@ def main():
     a.add_argument('--yes', '-y', action='store_true', help='do not ask'); a.add_argument('--dry-run', action='store_true', help='only show what would be downloaded')
     a.add_argument('--parallel', type=int, default=4, metavar='N', help='downloads at the same time (default 4)'); o = a.parse_args()
     asking = sys.stdin.isatty() and not o.yes
-    wrong = [x for x in o.add + o.skip if x not in PARTS]
+    wrong = [x for x in o.add if x not in PARTS]
     if wrong: sys.exit(f"Unknown part: {', '.join(wrong)}. The parts are: {', '.join(PARTS)}")
     folder = lambda p: Path(p).expanduser().resolve()
     old = recall(folder(o.out)) if o.out else {}
@@ -225,7 +239,7 @@ def main():
     if bad: sys.exit(f'countries/{o.country}.json has a problem:\n  ' + '\n  '.join(bad))
     if o.list:
         cat = catalogue(c, countries); print(f"Parts for {c['name']}. The sizes are downloads.\n\n{size(sum(j['bytes'] for j in cat if j['part'] == '')):>8}  {'(always)':19} {ALWAYS}")
-        for k, p in PARTS.items(): print(f"{size(choose.weigh(cat, k)):>8}  {k:19} {p['title']}: {p['about']}" + ('' if p['size'] == '-' else f" [{p['size']}]"))
+        for k, p in PARTS.items(): print(f"{size(choose.weigh(cat, k)):>8}  {k:19} {p['title']}: {p['about']}" + ('' if p['size'] == '-' else f" [{p['size']}]")); [print(f"{'':8}    {size(j['bytes']):>8}  {key(j)}  ({j['name']})") for j in cat if o.files and j['part'] == k and j.get('ai', 'all') in ('all', 'standard')]
         return 0
     if not shutil.which('pdftotext') or not (shutil.which('pdfunite') or shutil.which('qpdf')):
         sys.exit('The program "pdftotext" is needed (package poppler).\n  Debian, Ubuntu, Mint: sudo apt install poppler-utils\n  Fedora: sudo dnf install poppler-utils\n  Arch: sudo pacman -S poppler\n  Mac: brew install poppler')
@@ -251,16 +265,19 @@ def main():
     elif o.ai: chosen |= {'ai-small', 'ai-medium'} if o.size in ('medium', 'full') else {'ai-small'}
     big = choose.weigh(cat, 'map') > BIG_MAP and 'map' not in old.get('parts', []) and not o.big_map
     if big and 'map' in chosen and (o.size or 'small') != 'full': chosen.discard('map'); notes.append(f"The map of {c['name']} is {size(choose.weigh(cat, 'map'))}, so it is left out. Tick it, or add --big-map, to get it.")
-    chosen = (chosen | set(o.add)) - set(o.skip)
+    names = {key(j) for j in cat if j['part'] and not must(j)}; wrong = [x for x in o.skip if x not in PARTS and x not in names]
+    if wrong: sys.exit(f"Unknown part or file: {', '.join(wrong)}. See ./build.sh --list --files")
+    chosen = (chosen | set(o.add)) - set(o.skip); skip = ({x for x in old.get('without', []) if x in names} if not o.size else set()) | {x for x in o.skip if x not in PARTS}
     if asking and not o.size and not o.add and not o.skip:
         for n in notes: print('Note:', n)
         kept = [j for j in cat if there(lib, j)]
-        chosen = choose.tick(PARTS, cat, chosen, preset, ORDER, plan, kept, free, ALWAYS, lib); notes = []
-        if chosen is None: print('Nothing was downloaded.'); return 0
+        got = choose.tick(PARTS, cat, chosen, skip, preset, ORDER, plan, key, must, kept, free, ALWAYS, lib); notes = []
+        if got is None: print('Nothing was downloaded.'); return 0
+        chosen, skip = got
     if not chosen & {'ai-small', 'ai-medium'}: ai = 'none'
     elif ai == 'none': ai = ask('Which kind of AI? Small models make mistakes, also with doses.', [(k, f'{k:11}{v}') for k, v in AI.items() if k != 'none'], 'standard') if asking else 'standard'
     if c.get('maps_note') and 'map' in chosen: notes.append(c['maps_note'].replace('`', ''))
-    jobs = plan(cat, chosen, ai); total = sum(j['bytes'] for j in jobs); left = sum(j['bytes'] for j in jobs if not there(lib, j))
+    jobs = plan(cat, chosen, ai, skip); total = sum(j['bytes'] for j in jobs); left = sum(j['bytes'] for j in jobs if not there(lib, j))
     print(f"\n{c['name']}, {len(chosen)} parts, AI: {ai}\n{len(jobs)} files, {size(total)}. Still to download: about {size(left)}.\nFolder: {lib} ({size(free)} free)")
     for n in notes: print('Note:', n)
     if o.dry_run:
@@ -268,13 +285,13 @@ def main():
         return 0
     if left * 1.05 + 500_000_000 > free: sys.exit('There is not enough free space for this.')
     if asking and input('Start? [Y/n]: ').strip().lower() not in ('', 'y', 'yes'): print('Nothing was downloaded.'); return 0
-    remember(lib, c, chosen, ai, extra)
+    remember(lib, c, chosen, ai, extra, skip)
 
     say('\n1. Writing the emergency pages'); n = pages.render(REPO / 'content', lib, c); copy_tools(lib); say(f"  {n} pages for {c['name']}")
     say('\n2. Downloading'); run(sorted(jobs, key=lambda j: j['bytes']), lib, max(1, min(o.parallel, 8)))
     say('\n3. Making everything searchable'); bad = extract.documents(lib) + with_kiwix(lib, lambda base: extract.collections(lib, base))
     for x in bad: say('  ' + x)
-    miss = report(lib, c, chosen, ai, jobs, notes + bad); env = os.environ | {'PYTHONUTF8': '1'}
+    miss = report(lib, c, chosen, ai, jobs, notes + bad, [j['name'] for j in cat if key(j) in skip and j['part'] in chosen | {'readers', 'ai'}]); env = os.environ | {'PYTHONUTF8': '1'}
     say('\n4. Writing the indexes'); subprocess.run([sys.executable, str(HERE / 'index.py'), str(lib), o.country], check=True, env=env); parts_file(lib, cat, jobs); subprocess.run([sys.executable, str(HERE / 'search_index.py'), str(lib)], check=True, env=env)
     say('\n5. Writing checksums'); say(f'  {checksums(lib)} files')
     lost = f"{miss} file{' is' if miss == 1 else 's are'} missing. BUILD-REPORT.md says which and how to add {'it' if miss == 1 else 'them'}.\n" if miss else ''
