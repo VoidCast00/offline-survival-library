@@ -26,7 +26,7 @@ Stopped halfway? Run it again. It continues, and it can also make a small librar
 
 | Size | Download | What is in it |
 |---|---|---|
-| `pocket` | about 0.5 GB | 23 emergency pages, 63 manuals and books, the website with search |
+| `pocket` | about 0.5 GB | 24 emergency pages, 63 manuals and books, the website with search |
 | `small` | about 7 GB | + medical wiki, practical guides, map of your country, reading programs |
 | `medium` | about 35 GB | + repair guides, most-read Wikipedia articles, medical archives, questions and answers, bootable Linux |
 | `full` | about 90 GB | + all of English Wikipedia (text) |

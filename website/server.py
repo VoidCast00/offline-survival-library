@@ -76,6 +76,9 @@ GROUPS = [
         ('food-without-fridge', 'What to keep, what to throw away'),
         ('toilet-and-hygiene', 'Bag toilet, washing hands'),
     ]),
+    ('For calm days', 'care', [
+        ('prepare-now', 'Supplies, crank radio, solar, tools'),
+    ]),
 ]
 SECTIONS = {
     '2-survival': ('Manuals', 'Books and manuals by topic.'),
