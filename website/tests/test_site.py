@@ -673,6 +673,52 @@ class Archive(unittest.TestCase):
             x.stop()
 
 
+class Icons(unittest.TestCase):
+    """The small pictures of the archives, from a pretend archive server."""
+    PNG = b'\x89PNG\r\n\x1a\n' + b'x' * 50
+
+    def setUp(self):
+        test, self.asked = self, []
+        entry = '<entry><link href="/catalog/v2/illustration/{}/?size=48"/><link type="text/html" href="/content/{}"/></entry>'
+        feed = '<feed>' + entry.format('aa-1', 'good_en_2025-01') + entry.format('bb-2', 'bad_en_2025-01') + '<entry><link href="/content/none_en_2025-01"/></entry></feed>'
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                test.asked.append(self.path)
+                data = feed.encode() if 'entries' in self.path else test.PNG if 'aa-1' in self.path else b'<svg onload="evil()"/>'
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *a):
+                pass
+        self.k = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
+        threading.Thread(target=self.k.serve_forever, daemon=True).start()
+        self.x = Site(kiwix=f'http://127.0.0.1:{self.k.server_port}')
+
+    def tearDown(self):
+        self.x.stop()
+        self.k.shutdown()
+        self.k.server_close()
+
+    def test_icons(self):
+        self.x.get('/archives')
+        for _ in range(2):
+            code, h, data = self.x.get('/icon/good_en_2025-01', raw=True)
+            self.assertEqual((code, h['Content-Type'], data), (200, 'image/png', self.PNG))
+        self.assertEqual(sum('aa-1' in p for p in self.asked), 1)                 # kept in memory
+        for bad in ('bad_en_2025-01', 'none_en_2025-01', 'nothing', '', '../../x', 'good_en_2025-01/..'):
+            self.assertEqual(self.x.get('/icon/' + bad)[0], 404, bad)
+
+    def test_menu(self):
+        for u in ('/', '/archives', '/help'):
+            page = self.x.get(u)[2]
+            panel = re.search(r'<details><summary>.*?Menu</summary>(.*?)</details>', page, re.S)[1]
+            for t in ('/search', '/print', '/help'):
+                self.assertIn(f'href="{t}"', panel)
+            self.assertNotIn('href="#menu"', page)
+
+
 class AskAI(unittest.TestCase):
     """A pretend KoboldCpp. The real AI is never asked."""
     DOC = '2-survival/water/treatment/epa-emergency-disinfection-of-drinking-water-2017.pdf'

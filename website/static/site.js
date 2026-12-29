@@ -1,29 +1,47 @@
 /* Small extras. The site works without this file. */
 (function () {
-  var root = document.documentElement, key = 'library-theme', saved = null;
+  var root = document.documentElement, key = 'library-theme', colors = 'library-colors', saved = null,
+    moon = 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z', sun = 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4';
   try { saved = localStorage.getItem(key); } catch (e) {}
   if (saved === 'dark' || saved === 'light') root.setAttribute('data-theme', saved);
+  try { if (localStorage.getItem(colors) === 'blue') root.setAttribute('data-colors', 'blue'); } catch (e) {}
   root.className += ' js';
+  function blue() { return root.getAttribute('data-colors') === 'blue'; }
   function dark() {
     var t = root.getAttribute('data-theme');
     return t ? t === 'dark' : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
   }
   document.addEventListener('DOMContentLoaded', function () {
-    var b = document.createElement('button'), i, list;
-    b.type = 'button';
-    b.className = 'theme';
-    function label() { b.textContent = dark() ? 'Light' : 'Dark'; b.setAttribute('aria-label', dark() ? 'Light screen' : 'Dark screen'); }
-    b.onclick = function () {
+    var li = document.createElement('li'), nav = document.querySelector('.top ul'), menu = document.querySelector('.menu details'), i, list;
+    function draw(d) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; }
+    function round(click, label) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'theme';
+      function show() { var x = label(); b.innerHTML = x[0]; b.title = x[1]; b.setAttribute('aria-label', x[1]); }
+      b.onclick = function () { click(); show(); };
+      show();
+      li.appendChild(b);
+    }
+    function keep(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    li.className = 'themes';
+    round(function () {
+      var c = blue() ? 'green' : 'blue';
+      root.setAttribute('data-colors', c);
+      keep(colors, c);
+    }, function () { return ['<span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>', blue() ? 'Change to green colours' : 'Change to blue colours']; });
+    round(function () {
       var t = dark() ? 'light' : 'dark';
       root.setAttribute('data-theme', t);
-      try { localStorage.setItem(key, t); } catch (e) {}
-      label();
-    };
-    label();
-    var nav = document.querySelector('.top ul'), li = document.createElement('li');
-    li.className = 'themes';
-    li.appendChild(b);
+      keep(key, t);
+    }, function () { return dark() ? [draw(sun), 'Light screen'] : [draw(moon), 'Dark screen']; });
     if (nav) nav.appendChild(li);
+    if (menu) {                                            // a tap beside the menu closes it without this file too
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); }
+      });
+      window.addEventListener('pagehide', function () { menu.open = false; });
+    }
     // the answer of the AI: fetch the changing part again until it is finished
     (function again(wait) {
       var box = document.getElementById('job');

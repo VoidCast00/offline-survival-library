@@ -47,6 +47,7 @@ The builder copies these to `5-software/website/` in the library:
 | `askai.py` | Questions to the AI |
 | `link.py`, `lend.py`, `home.py` | The AI on another computer: the website's end, the other end, and what both need |
 | `reader.py` | Shows archive pages |
+| `icons.py` | Small drawings for the menu and sections |
 | `static/` | Style, icon and a small script |
 | `start-website.sh`, `start-website.bat` | Starters for Linux and Windows |
 | `README.md` | This file |

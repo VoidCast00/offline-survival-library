@@ -33,6 +33,7 @@ if str(HERE) not in sys.path:            # needed by the embeddable Python on Wi
 from fieldmd import E, Markdown, split_sections  # noqa: E402
 import askai  # noqa: E402
 import home  # noqa: E402
+import icons  # noqa: E402
 import link  # noqa: E402
 import reader  # noqa: E402
 
@@ -529,6 +530,7 @@ class Kiwix:
         self.known = [address.rstrip('/')] if address else [x.rstrip('/') for x in (env, 'http://127.0.0.1:8090', *more) if x]
         self.link, self.port = link.rstrip('/') if link else None, 8090
         self.base, self.books, self.checked = None, {}, 0.0
+        self.icons, self.drawn = {}, {}          # archive -> address of its icon, and the pictures we already have
         self.lock, self.done = threading.Lock(), threading.Event()
         self.busy = False
         self.slots, self.quick, self.pages = threading.Semaphore(2), threading.Semaphore(4), threading.Semaphore(4)
@@ -544,9 +546,29 @@ class Kiwix:
     def ask(self, base):
         data = self.get(base + '/catalog/v2/entries?count=-1', 4)
         found = re.findall(rb'href="/content/([^"/]+)"', data)
+        pics = {}
+        for e in data.split(b'<entry>')[1:]:
+            a, b = re.search(rb'href="/content/([^"/]+)"', e), re.search(rb'href="(/catalog/v2/illustration/[\w-]+/\?size=\d+)"', e)
+            if a and b:
+                pics[urllib.parse.unquote(a[1].decode('utf-8', 'replace'))] = b[1].decode()
         if b'<feed' not in data[:500]:
             raise ValueError
-        return {re.sub(r'_\d{4}-\d\d[a-z]?$', '', b): b for b in (urllib.parse.unquote(x.decode('utf-8', 'replace')) for x in found)}
+        return {re.sub(r'_\d{4}-\d\d[a-z]?$', '', b): b for b in (urllib.parse.unquote(x.decode('utf-8', 'replace')) for x in found)}, pics
+
+    def icon(self, book):
+        """The small picture (PNG) of an archive, or None."""
+        where = self.icons.get(book) if self.up() else None
+        if not where:
+            return None
+        if where not in self.drawn:
+            try:
+                data = self.get(self.base + where, 4, 100_000)
+            except Exception:               # noqa: BLE001 - only a decoration
+                return None
+            if not data.startswith(b'\x89PNG\r\n\x1a\n') or len(data) >= 100_000:
+                return None
+            self.drawn[where] = data
+        return self.drawn[where]
 
     def refresh(self):
         results = {}
@@ -559,7 +581,8 @@ class Kiwix:
             good = next((b for b in self.known if results.get(b) is not None), None)
             if good or len(results) == len(set(self.known)):
                 with self.lock:
-                    self.base, self.books = good, results.get(good) or {}
+                    self.base = good
+                    self.books, self.icons = results.get(good) or ({}, {})
                     self.checked = time.monotonic()
                 self.done.set()
         ts = [threading.Thread(target=one, args=(b,), daemon=True) for b in dict.fromkeys(self.known)]
@@ -664,6 +687,7 @@ class Site:
         nums = nums or '<li><a href="/emergency/numbers-and-sirens"><b>Emergency numbers</b> <span>Open the list</span></a></li>'
         sos = f'<aside class="sos" aria-label="Emergency numbers{where}"><ul role="list">{nums}</ul></aside>\n' if strong else ''
         nav = ''.join(item(u, t) for u, t in NAV if self.there(u))
+        panel = ''.join(item(u, icons.draw(icons.PAGES[u]) + t) for u, t in [*NAV, ('/help', 'Help')] if self.there(u))
         name = 'Library' if title == 'Library' else f'{E(title)} - Library'
         return f'''<!doctype html>
 <html lang="en" class="calm{' alert' if strong else ''}">
@@ -678,11 +702,11 @@ class Site:
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
-<header class="top"><nav aria-label="Main"><ul role="list">{nav}<li class="menu"><a href="#menu">Menu</a></li></ul></nav></header>
+<header class="top"><nav aria-label="Main"><ul role="list">{nav}<li class="menu"><details><summary>{icons.draw("menu")}Menu</summary><ul role="list" class="panel">{panel}</ul></details></li></ul></nav></header>
 {sos}<main id="main" tabindex="-1"{' class="wide"' if wide else ''}>
 {body}
 </main>
-<footer class="foot" id="menu">
+<footer class="foot">
 <nav aria-label="All sections"><ul role="list">{nav}<li><a href="/help">Help</a></li></ul></nav>
 <p>This site works without internet. It only shows files. It cannot change them.</p>
 </footer>
@@ -821,8 +845,8 @@ class Site:
                 ('/browse/5-software', 'Software', 'Readers and tools that install without internet.'),
                 ('/ai', 'Ask the AI', 'How to start it, and when not to trust it.' if self.has_ai() or self.lib.ais or self.wire.key else 'How to add one, or connect a PC that has one.' if self.public else 'This copy has no AI. How to add one.'),
                 ('/print', 'Print the emergency pages', 'Paper needs no power. Do this before you need it.')]
-        li = ''.join(f'<li><a href="{u}">{t}</a><span>{d}</span></li>' for u, t, d in rest if self.there(u))
-        out.append(f'<section class="rest"><h2>The rest of the library</h2><ul role="list">{li}</ul></section>')
+        li = ''.join(f'<li><a class="ic" href="{u}">{icons.draw(icons.PAGES[u])}<strong>{t}</strong><span>{d}</span></a></li>' for u, t, d in rest if self.there(u))
+        out.append(f'<section class="group rest"><h2>The rest of the library</h2><ul class="tiles" role="list">{li}</ul></section>')
         return self.frame('Library', '\n'.join(out), '/', wide=True, strong=True)
 
     def print_all(self):
@@ -907,7 +931,8 @@ class Site:
         if fs:
             out.append(f'<ul class="docs" role="list">{"".join(self.doc_row(f, 2) for f in fs)}</ul>')
         if ds and (d == '2-survival' or self.count(d) > 40):
-            li = ''.join(f'<li><a href="/browse/{q(x)}"><strong>{E(self.folder_name(x))}</strong><span>{E(self.lib.dirs.get(x, ""))}</span><span class="meta">{self.files_word(self.count(x))}</span></a></li>' for x in ds)
+            pic = {x: icons.draw(x.rsplit('/', 1)[-1]) for x in ds}
+            li = ''.join(f'<li><a{" class=\"ic\"" if pic[x] else ""} href="/browse/{q(x)}">{pic[x]}<strong>{E(self.folder_name(x))}</strong><span>{E(self.lib.dirs.get(x, ""))}</span><span class="meta">{self.files_word(self.count(x))}</span></a></li>' for x in ds)
             out.append(f'<ul class="tiles plain" role="list">{li}</ul>')
         else:
             out += [self.folder_part(x) for x in ds]
@@ -1149,7 +1174,8 @@ class Site:
                 real = self.lib.has(f)
                 size = human(real.stat().st_size) if real else ''
                 if b in books.values():
-                    li.append(f'<li><a href="/a/{q(b)}/"><strong>{E(title)}</strong><span>{E(about)}</span><span class="size">{size}</span></a></li>')
+                    pic = f'<img src="/icon/{q(b)}" alt="" width="48" height="48" loading="lazy">' if b in self.kiwix.icons else icons.draw('globe')
+                    li.append(f'<li><a class="ic" href="/a/{q(b)}/">{pic}<strong>{E(title)}</strong><span>{E(about)}</span><span class="size">{size}</span></a></li>')
                 else:
                     li.append(f'<li class="off"><strong>{E(title)}</strong><span>{E(about)}</span><span class="size">{size}, <code>{E(f)}</code></span></li>')
             out.append(f'<section class="part"><h3 id="{d.rsplit("/", 1)[-1]}">{E(self.folder_name(d))}</h3><ul class="tiles shelf" role="list">{"".join(li)}</ul></section>')
@@ -1614,6 +1640,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.archive_page(site, rest)
         if head == 'static':
             return self.static(rest)
+        if head == 'icon':
+            data = site.kiwix.icon(rest)
+            if not data:
+                raise NotFound
+            self.start(200, 'image/png', len(data), {'Cache-Control': 'private, max-age=86400'}, "sandbox; default-src 'none'")
+            if self.command != 'HEAD':
+                self.wfile.write(data)
+            return None
         simple = {'/search': lambda: site.search(args.get('q', '')), '/archives': lambda: site.archives(args.get('q', ''), args.get('topic', ''), args.get('book', ''), 'full' in args),
                   '/ai': site.ai_page, '/print': site.print_all, '/help': site.help}
         if path in simple:
