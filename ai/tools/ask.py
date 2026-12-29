@@ -177,6 +177,8 @@ class Finder:
 
     def start(self, q, history):
         docs, arts = self.look()
+        near = [x for x in L.emergency_pages(' '.join(self.searches)) if x not in {d[0] for d in docs}][:2]          # by title: a page for the danger itself comes first
+        docs = [(x, 1, 'EMERGENCY PAGE', x.split('/')[1][:-3].replace('-', ' ')) for x in near] + list(docs)
         a = '\n'.join(f'- path="{p}" page={n} | {t} | {s[:330]}' for p, n, t, s in docs) or 'Nothing found.'
         b = '\n'.join(f'- link="{l}" | {t} ({b}) | {d}' for t, l, d, b in arts) or 'Nothing found.'
         prev = f'Previous question: {history[-1][0]}\n' if history else ''

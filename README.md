@@ -38,7 +38,7 @@ Or type one of these ready-made choices:
 
 | Choice | Download | What is in it |
 |---|---|---|
-| `pocket` | about 0.5 GB | 24 emergency pages, 63 manuals and books, the website with search |
+| `pocket` | about 0.5 GB | 25 emergency pages, 63 manuals and books, the website with search |
 | `small` | 7 to 10 GB, depending on the map | + medical encyclopedia, how-to and energy guides, map of your country, phone apps |
 | `medium` | 34 to 40 GB | + repair guides, most-read Wikipedia articles, more medicine, questions and answers, Linux on USB |
 | `full` | 87 to 105 GB | + all of English Wikipedia (text) |
