@@ -207,7 +207,7 @@ class Main(unittest.TestCase):
                 self.assertIn(f'<b>{n}</b>', page)
 
     def test_reading_pages_are_calm(self):
-        for u in ('/search?q=x', '/ai', '/nothing', '/help', '/archives', '/browse/2-survival', '/read/START-HERE.md'):
+        for u in ('/search?q=x', '/ai', '/nothing', '/help', '/status', '/archives', '/browse/2-survival', '/read/START-HERE.md'):
             page = self.s.get(u)[2]
             self.assertIn('<html lang="en" class="calm">', page, u)
             self.assertNotIn('class="sos"', page, u)
@@ -292,7 +292,7 @@ class Main(unittest.TestCase):
 
     # ---- links
     def test_every_internal_link(self):
-        todo, seen, ids, frags = ['/', '/search?q=clean+water', '/search?q=knots', '/archives?q=burn&topic=repair'], {}, {}, []
+        todo, seen, ids, frags = ['/', '/status', '/search?q=clean+water', '/search?q=knots', '/archives?q=burn&topic=repair'], {}, {}, []
         while todo:
             u = todo.pop()
             if u in seen:
@@ -405,6 +405,7 @@ class Main(unittest.TestCase):
             self.assertEqual(code, 200, q)
             self.assertNotIn('<script>alert', page)
             self.assertNotIn('does not work', page, q)
+            self.assertNotRegex(page, r'\.{8}| \(\)</a>', q)
         self.assertEqual(self.s.get('/search?q=%ff%fe&q=2&' + '&'.join(f'a{i}=1' for i in range(50)))[0], 400)
 
     def test_odd_page_numbers(self):
@@ -419,6 +420,10 @@ class Main(unittest.TestCase):
             self.assertEqual(code, 200)
             self.assertLess(time.monotonic() - t, 2, u)
         self.assertIn('The archive server does not answer', self.s.get('/archives')[2])
+        page = self.s.get('/search?q=burn')[2]
+        self.assertIn('Wikipedia and the other archives were not searched', page)
+        self.assertNotIn('data-from', page)
+        self.assertRegex(self.s.get('/status')[2], r'Off</p><div><h2>Archives.*?bash start\.sh')
         self.assertIn('The AI is off', self.s.get('/ai')[2])
         self.assertNotIn('<textarea', self.s.get('/ai')[2])
 
@@ -590,6 +595,48 @@ class Archive(unittest.TestCase):
         finally:
             x.stop()
 
+    def test_one_search(self):
+        x = Site(kiwix=self.url)
+        try:
+            page = x.get('/search?q=%22burn%3E')[2]
+            self.assertLess(page.index('id="em"'), page.index('id="archives"'))
+            self.assertEqual(re.findall(r'data-from="([^"]*)"', page), ['/search?q=%22burn%3E&amp;part=medical'])       # only what the server has
+            part = x.get('/search?q=burn&part=medical')[2]
+            self.assertNotIn('<html', part)
+            self.assertEqual(part.count('href="/a/mdwiki_en_all_maxi_2025-11/Burn"'), 1)
+            self.assertIn('Burn &lt;b&gt;', part)
+            self.assertNotIn('javascript:', part)
+            whole = x.get('/search?q=burn&all=1')[2]                              # without the script
+            self.assertIn(part, whole)
+            self.assertNotIn('data-from', whole)
+            self.assertIn('data-from', x.get('/archives?q=burn')[2])              # the old address leads to the same search
+            for bad in ('q=burn&part=repair', 'q=burn&part=x', 'q=burn&part=', 'q=&part=medical'):
+                code, _, page = x.get('/search?' + bad)
+                self.assertIn(code, (200, 404) if bad.endswith('=') else (404,), bad)
+            self.assertRegex(x.get('/status')[2], r'(Works|Works in part|Not in this copy)</p><div><h2>Archives')
+        finally:
+            x.stop()
+
+    def test_same_page_once_and_lists_last(self):
+        item = '<item><title>{}</title><link>/content/mdwiki_en_all_maxi_2025-11/{}</link><description>d</description></item>'
+        self.HITS = ('<rss><channel>' + ''.join(item.format(t, i) for i, t in enumerate(("Highest Voted 'burn' Questions", 'Burn (disambiguation)', 'Burn', 'BURN', 'Scald', 'Fire', 'Heat', 'Sun'))) + '</channel></rss>').encode()
+        x = Site(kiwix=self.url)
+        try:
+            self.assertEqual(re.findall(r'<h3><a [^>]*>([^<]*)', x.get('/search?q=burn&part=medical')[2]), ['Burn', 'Scald', 'Fire', 'Heat'])
+        finally:
+            x.stop()
+
+    def test_slow_archives_say_so(self):
+        x = Site(kiwix=self.url)
+        try:
+            self.assertIn('data-from', x.get('/search?q=burn')[2])
+            self.slow = 30
+            part = x.get('/search?q=burn&part=medical')[2]
+            self.assertIn('gave no answer yet', part)
+            self.assertNotIn('Nothing found', part)
+        finally:
+            x.stop()
+
     def test_reader(self):
         x = Site(kiwix=self.url)
         b = '/a/mdwiki_en_all_maxi_2025-11/'
@@ -714,7 +761,7 @@ class Icons(unittest.TestCase):
         for u in ('/', '/archives', '/help'):
             page = self.x.get(u)[2]
             panel = re.search(r'<details><summary>.*?Menu</summary>(.*?)</details>', page, re.S)[1]
-            for t in ('/search', '/print', '/help'):
+            for t in ('/search', '/print', '/status', '/help'):
                 self.assertIn(f'href="{t}"', panel)
             self.assertNotIn('href="#menu"', page)
 
@@ -816,7 +863,10 @@ class AskAI(unittest.TestCase):
         self.assertEqual(self.x.post('/ai', question='x' * 30000, token=self.token)[0], 400)
         self.assertEqual(self.x.post('/search', question='x', token=self.token)[0], 501)
         self.assertEqual(self.ask('  ')[0], 400)
-        self.assertEqual(self.x.get('/ai?question=water')[0], 200)
+        page = self.x.get('/ai?q=water+%3C%2Ftextarea%3E')[2]                      # from the search box: filled in, not asked
+        self.assertIn('>water &lt;/textarea&gt;</textarea>', page)
+        self.assertIn('formaction="/ai"', self.x.get('/search?q=water')[2])
+        self.assertRegex(self.x.get('/status')[2], r'Works</p><div><h2>AI')
         self.assertEqual(self.x.get('/ai/' + 'a' * 22)[0], 404)
         self.assertEqual(self.seen, [])
 
@@ -1113,13 +1163,16 @@ class Owner(unittest.TestCase):
 
     def test_says_what_is_missing(self):
         (self.lib / '.index/parts.json').write_text('[{"title": "Emergency pages", "have": true}, {"title": "Repair guides", "have": false}]')
-        (ai, maps, find, helps), _ = self.pages('/ai', '/browse/4-global', '/search?q=phone+repair', '/help')
+        (ai, maps, find, works), _ = self.pages('/ai', '/browse/4-global', '/search?q=phone+repair', '/status')
         self.assertIn('This copy has no AI', ai)
         self.assertNotIn('start-ai.sh', ai)
         self.assertIn('This copy has no maps', maps)
         self.assertIn('no repair guides', find)
-        self.assertRegex(helps, r'Not in this copy</h3><ul><li>Repair guides</li>')
-        for p in (ai, maps, find, helps):
+        for what in ('Archives', 'AI'):
+            self.assertRegex(works, r'Not in this copy</p><div><h2>' + what)
+        self.assertNotIn('Ask the AI</button>', find)
+        self.assertRegex(works, r'Not in this copy</h3><ul><li>Repair guides</li>')
+        for p in (ai, maps, find, works):
             self.assertIn('build.sh', p)
 
     def test_share(self):
@@ -1204,7 +1257,7 @@ class SmallCopy(unittest.TestCase):
                     for pre in ('/file/', '/read/', '/doc/'):
                         self.assertEqual(x.get(pre + '2-survival/water/' + f)[0], 404)
                 self.assertEqual(x.get('/emergency/burns')[0], 200)      # its sources are missing here
-                for u in ('/', '/archives', '/browse/2-survival', '/print', '/ai', '/help'):
+                for u in ('/', '/archives', '/browse/2-survival', '/print', '/ai', '/status', '/help'):
                     self.assertEqual(x.get(u)[0], 200, u)
             finally:
                 x.stop()
@@ -1219,6 +1272,7 @@ class SmallCopy(unittest.TestCase):
                 page = x.get('/search?q=tourniquet')[2]
                 self.assertIn('/emergency/severe-bleeding', page)
                 self.assertIn('does not work on this copy', page)
+                self.assertRegex(x.get('/status')[2], r'Needs repair</p><div><h2>Manuals and their search')
             finally:
                 x.stop()
 

@@ -31,7 +31,7 @@ run --ask < <(echo q); c '--ask asks again' '[[ $out == *"What should this compu
 run < <(printf 'c\nq\n'); c 'c = change' '[[ $out == *"As last time"*"What should this computer do"* ]]'
 run website --no-ai < <(echo 5); c 'for everyone at home: shows the address, offers to connect an AI' '[[ $out == *"can lend its AI"*"The library is at"*phone* ]] && [ "$(cat "$T/state/role")" = website ] && none'
 port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
-python3 "$L/5-software/website/server.py" --library "$L" --host 0.0.0.0 --allow-host 127.0.0.1 --port "$port" --state "$T/web" > "$T/web.log" 2>&1 & w=$!; sleep 2
+python3 "$L/5-software/website/server.py" --library "$L" --host 0.0.0.0 --allow-host 127.0.0.1 --port "$port" --state "$T/web" --ai-url http://127.0.0.1:9 > "$T/web.log" 2>&1 & w=$!; sleep 2
 cat > "$T/ask.py" <<'P'
 import re, sys, urllib.parse, urllib.request
 u = f'http://127.0.0.1:{sys.argv[1]}/ai'
@@ -48,7 +48,7 @@ out=$(bash "$L/start.sh" lend --forget 2>&1); c 'ends the connection' '[[ $out =
 for _ in $(seq 60); do kill -0 $s 2>/dev/null || break; sleep 0.5; done; wait $s; r=$?; out=$(cat "$T/o"); c 'stops when the website does not know it any more' '[ $r = 3 ] && [[ $out == *"does not know this computer"*Stopping* ]] && ! pgrep -f "$T/.*koboldcpp-9" >/dev/null'
 kill $w; wait $w 2>/dev/null
 mkdir "$T/x"; cp "$L/start.sh" "$T/x/"; out=$(bash "$T/x/start.sh" 2>&1); c 'outside a library: says so' '[[ $out == *"belongs in the top folder"* ]]'
-python3 "$L/5-software/website/server.py" --library "$L" --host 0.0.0.0 --allow-host 127.0.0.1 --port "$port" --state "$T/web" > "$T/web.log" 2>&1 & w=$!; sleep 2
+python3 "$L/5-software/website/server.py" --library "$L" --host 0.0.0.0 --allow-host 127.0.0.1 --port "$port" --state "$T/web" --ai-url http://127.0.0.1:9 > "$T/web.log" 2>&1 & w=$!; sleep 2
 python3 "$L/5-software/website/lend.py" connect --url "127.0.0.1:$port" --code "$(python3 "$T/ask.py" "$port" code)" >/dev/null 2>&1 < /dev/null
 bash "$L/start.sh" lend --yes > "$T/o" 2>&1 < /dev/null & s=$!; for _ in $(seq 60); do grep -q 'Ready. Questions' "$T/o" && break; sleep 0.5; done; kill -TERM $s; wait $s; page=$(python3 "$T/ask.py" "$port" page); out=$(cat "$T/o")
 c 'closing it: the AI stops and the website knows at once' '[[ $out == *Stopping* && $page == *"The AI is off"*"not connected now"* ]] && ! pgrep -f "$T/.*koboldcpp-9" >/dev/null'

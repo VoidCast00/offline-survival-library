@@ -59,6 +59,12 @@ The builder copies these to `5-software/website/` in the library:
 - Restart the program after the indexes or cautions change. It reads them once at the start.
 - On a PC, page links open the PDF with `#page=N`. Most phones ignore that, so phones get the text of the page, with a link to the PDF.
 
+- `/status` ("What works") shows what is on, what is off and what to do about it. Look there first when something is wrong.
+
+## The search
+
+There is one search for everything. The emergency pages and manuals come at once, from the index in `.index/pages.db`. The archives are slower, so the page asks for them afterwards, one group after the other. Without JavaScript there is a button for them. Which archives belong to which group stands in `ARCHIVE_TOPICS` near the top of `server.py`.
+
 ## Archives on a phone
 
 `reader.py` shows pages from the Kiwix archives (Wikipedia, iFixit, Q&A sites and others) in the style of this site, at `/a/ARCHIVE/PAGE`.
@@ -84,4 +90,4 @@ What you should know:
 - Your questions, the answers and the key travel through your home network without encryption. Use a Wi-Fi with a password and only people you trust. Never open the website to the internet.
 - Everyone who can open the website can ask.
 
-An AI at a fixed address works too: make a text file named `settings.json` in the top folder of the library, for example `{"ai": ["http://192.168.1.10:5001"]}`. KoboldCpp has no password there, so its port must be open for the website only. If there is a mistake in the file, the Help page says so.
+An AI at a fixed address works too: make a text file named `settings.json` in the top folder of the library, for example `{"ai": ["http://192.168.1.10:5001"]}`. KoboldCpp has no password there, so its port must be open for the website only. If there is a mistake in the file, "What works" says so.

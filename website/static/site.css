@@ -84,13 +84,29 @@ main.wide{max-width:76rem}
 .topics legend{font-weight:650;padding:0}
 .topics label{font-weight:400;display:flex;align-items:center;gap:.4rem;min-height:2.6rem}
 .topics input{width:1.2rem;height:1.2rem;margin:0}
-.hits>ul>li{border-top:1px solid var(--line);padding:.9rem 0}
+.hits>ul>li,.hits>details>ul>li,.group-hits>ul>li{border-top:1px solid var(--line);padding:.9rem 0}
 .hits>h2{border-bottom:3px solid var(--rule);padding-bottom:.3rem;margin-top:1.8rem}
 .hits.em>h2{border-color:var(--solid)}
 .hits ul ul{margin:.3rem 0 0}
 .hits p{margin:.25rem 0}
 .hits li li{border-left:3px solid var(--line);padding-left:.8rem;margin:.6rem 0}
 .hits h3 a{display:inline-block;padding:.15rem 0}
+.hits .also{color:var(--soft)}
+.also a{display:inline-block;padding:.3rem .45rem}
+.group-hits{display:none}
+.js .group-hits,.group-hits:not([data-from]){display:block}
+.hide{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.found ul{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1.2rem}
+.found a{display:block;padding:.45rem .95rem;border:1px solid var(--rule);border-radius:99px;background:var(--paper);text-decoration:none}
+
+/* what works */
+.states{margin:1.2rem 0}
+.states>li{display:grid;grid-template-columns:9.5rem minmax(0,1fr);gap:.2rem 1.2rem;padding:1rem 1.1rem;margin:.7rem 0;border:1px solid var(--line);border-radius:.9rem;background:var(--paper)}
+.states h2{font-size:1.13rem;margin:0}
+.states p{margin:.25rem 0}
+.states .state{justify-self:start;align-self:start;margin:0;padding:.2rem .8rem;border:1px solid var(--soft);border-radius:99px;font-size:.92rem;font-weight:650}
+.states .on .state{background:var(--num);border-color:var(--num);color:var(--onnum)}
+.states .loading .state,.states .off .state,.states .part .state,.states .bad .state{background:var(--warn);border-color:var(--warnline)}
 
 /* home */
 .home{font-size:2.2rem}
@@ -289,6 +305,8 @@ summary{cursor:pointer;padding:.7rem 0;font-weight:650}
 
 .calm .find input[type=search],.calm .jump input{border:1.5px solid var(--edge);border-radius:99px;padding:.6rem 1.1rem}
 .calm .find input[type=search]:focus{border-color:var(--link);outline:.25rem solid var(--tint);outline-offset:0}
+.calm .found a:hover{border-color:var(--link)}
+.calm .found a[aria-current]{background:var(--tint);border-color:var(--link);font-weight:650}
 .calm .topics{gap:.5rem}
 .calm .topics label{padding:0 .95rem 0 .7rem;border:1px solid var(--rule);border-radius:99px;background:var(--paper);cursor:pointer}
 .calm .topics label:has(:checked){background:var(--tint);border-color:var(--link)}
@@ -304,7 +322,7 @@ summary{cursor:pointer;padding:.7rem 0;font-weight:650}
 .calm .part>h2,.calm .hits>h2,.calm .art h2{border-bottom:0;padding-bottom:0}
 .calm .part>h3{color:var(--soft)}
 
-.calm .hits>ul>li{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shade);padding:.9rem 1.1rem;margin:.8rem 0}
+.calm .hits>ul>li,.calm .hits>details>ul>li,.calm .group-hits>ul>li{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shade);padding:.9rem 1.1rem;margin:.8rem 0}
 .calm .hits>ul.titles{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shade);overflow:hidden}
 .calm .hits>ul.titles>li{border:0;border-radius:0;box-shadow:none;margin:0;padding:0 1.1rem}
 .calm .hits>ul.titles>li+li{border-top:1px solid var(--line)}
@@ -482,7 +500,10 @@ summary{cursor:pointer;padding:.7rem 0;font-weight:650}
   .md .first ol[role=list]>li,.md ol[role=list]>li{padding-left:2.7rem}
   .md .first,.md{font-size:1.06rem}
   .foot ul{display:grid;grid-template-columns:1fr 1fr}
-  .find .row{flex-wrap:nowrap}
+  .find .row{flex-wrap:wrap}
+  .find input[type=search]{flex:1 1 calc(100% - 8rem)}
+  .find .ai{flex:1 1 100%}
+  .states>li{grid-template-columns:1fr}
   .shelf{grid-template-columns:1fr}
   .pics{grid-template-columns:1fr}
   .art{font-size:1.03rem}

@@ -65,6 +65,26 @@
         x.send();
       }, wait);
     })(700);
+    // the search page: fetch the archives one group after the other, so the server is never flooded
+    (function next() {
+      var box = document.querySelector('.group-hits[data-from]'), x;
+      if (!box) return;
+      function put(s) {
+        if (s) box.outerHTML = s;                         // made and escaped by our own server
+        else {
+          box.removeAttribute('data-from');
+          box.querySelector('.note').className = 'note';
+          box.querySelector('.note').textContent = 'No answer. Reload the page to try again.';
+        }
+        next();
+      }
+      x = new XMLHttpRequest();
+      x.open('GET', box.getAttribute('data-from'));
+      x.timeout = 40000;
+      x.onload = function () { put(x.status === 200 && x.responseText); };
+      x.onerror = x.ontimeout = function () { put(''); };
+      x.send();
+    })();
     list = document.querySelectorAll('[data-print]');
     for (i = 0; i < list.length; i++) {
       list[i].hidden = false;

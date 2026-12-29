@@ -18,9 +18,10 @@ LINES = {
     'communication': 'M12 12v9M12 11.9v.1M8.5 14.5a4.5 4.5 0 1 1 7 0M5.7 17a8.5 8.5 0 1 1 12.6 0',
     'repair': 'M20.5 7.5a5 5 0 0 1-6.7 5.2L7 19.5a2.1 2.1 0 0 1-3-3l6.8-6.8a5 5 0 0 1 5.7-6.2l-3 3 4 4z',
     'self-defence': 'M15 6.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM5.5 20.5c0-4.5 2.5-8 6.5-8s6.5 3.5 6.5 8',
+    'status': 'M3 12.5h4L10 5l4.5 14 2.5-6.5h4',
     'menu': 'M4 7h16M4 12h16M4 17h16',
 }
-PAGES = {'/': 'alert', '/browse/2-survival': 'book', '/search': 'search', '/browse/4-global': 'map', '/archives': 'globe', '/browse/5-software': 'screen', '/ai': 'chat', '/print': 'print', '/help': 'help'}
+PAGES = {'/': 'alert', '/browse/2-survival': 'book', '/search': 'search', '/browse/4-global': 'map', '/archives': 'globe', '/browse/5-software': 'screen', '/ai': 'chat', '/print': 'print', '/status': 'status', '/help': 'help'}
 
 
 def draw(name):
