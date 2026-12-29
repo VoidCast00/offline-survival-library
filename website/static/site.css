@@ -249,18 +249,19 @@ summary{cursor:pointer;padding:.7rem 0;font-weight:650}
 .votes.ok{color:var(--blue)}
 .end{border-top:1px solid var(--line);margin-top:2.4rem;padding-top:1rem}
 
-/* Soft look for reading: every page except the emergency pages. Only on screens, so paper stays the same. */
+/* The soft green look of all pages. Red only marks the emergency numbers and danger. Only on screens, so paper stays plain black and white. */
 .side{display:none}
 @media screen{
 .calm{
-  --bg:#f1f6fb; --paper:#fff; --ink:#22313f; --soft:#51657a; --rule:#d3e0ed; --line:#dde7f1;
-  --blue:#235f9e; --link:#235f9e; --num:#2b6cb0; --onnum:#fff; --field:#fff; --hit:#d9eafb;
-  --warn:#fff6dc; --warnline:#d9a83c; --red:#a63a42; --redbg:#fff7f7;
-  --tint:#e4effa; --edge:#7591ae; --shade:0 1px 2px rgba(35,75,115,.05),0 4px 14px rgba(35,75,115,.06); --r:.9rem;
+  --bg:#f1f8f2; --paper:#fff; --ink:#1a2c21; --soft:#48624f; --rule:#cbe2d0; --line:#d9eadc;
+  --blue:#137547; --link:#137547; --head:#054a29; --num:#137547; --onnum:#fff; --field:#fff; --hit:#cdeed3;
+  --warn:#fff6dc; --warnline:#d9a83c; --red:#a3262f; --redbg:#fff6f5; --solid:#ad2831; --onred:#fff;
+  --tint:#def2e1; --edge:#3fa34d; --mark:#2a9134; --shade:0 1px 2px rgba(5,74,41,.05),0 4px 14px rgba(5,74,41,.06); --r:.9rem;
 }
 .calm body{line-height:1.7}
 .calm h1,.calm h2,.calm h3{font-weight:650;letter-spacing:-.005em}
 .calm h1{font-size:1.85rem}
+.calm h1,.calm h2{color:var(--head)}
 .calm a{text-decoration-color:color-mix(in srgb,currentColor 35%,transparent)}
 .calm a:hover{text-decoration-color:currentColor}
 .calm button,.calm .btn{border-radius:99px;padding:.65rem 1.25rem;font-weight:650;transition:background .15s,box-shadow .15s}
@@ -281,7 +282,7 @@ summary{cursor:pointer;padding:.7rem 0;font-weight:650}
 .calm .topics{gap:.5rem}
 .calm .topics label{padding:0 .95rem 0 .7rem;border:1px solid var(--rule);border-radius:99px;background:var(--paper);cursor:pointer}
 .calm .topics label:has(:checked){background:var(--tint);border-color:var(--link)}
-.calm .topics input{accent-color:var(--num)}
+.calm .topics input{accent-color:var(--mark)}
 
 .calm .tiles a,.calm .shelf .off,.calm .art .cat{border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shade);transition:border-color .15s,transform .15s}
 .calm .tiles a{padding:.95rem 1.1rem}
@@ -306,7 +307,7 @@ summary{cursor:pointer;padding:.7rem 0;font-weight:650}
 .calm .page,.calm .art pre,.calm .md pre{border-color:var(--line)}
 .calm .art pre,.calm .md pre{border-radius:.7rem}
 .calm .turn a{border:1.5px solid var(--edge);border-radius:99px;color:var(--link);font-weight:650}
-.calm .md ul[role=list]>li::before{border-width:.2rem;border-color:var(--edge);border-radius:50%}
+.calm .md ul[role=list]>li::before{border-width:.2rem;border-color:var(--mark);border-radius:50%}
 .calm .md ol[role=list]>li::before{border:0;background:var(--tint);color:var(--link);border-radius:50%;line-height:2.1rem;font-weight:700;font-size:1rem}
 .calm .md blockquote,.calm .art blockquote{border:0;border-left:4px solid var(--rule);background:var(--tint);border-radius:0 .7rem .7rem 0;font-size:1em;padding:.7rem 1.1rem}
 
@@ -323,16 +324,38 @@ summary{cursor:pointer;padding:.7rem 0;font-weight:650}
 .calm .steps ul{padding-left:1.1rem}
 .calm .end{border-top-color:var(--line)}
 .calm .reader{max-width:46rem;margin:0 auto}
+
+/* emergency pages: same shapes, red for danger. The numbers stay on screen instead of the menu. */
+.alert .top{position:static;box-shadow:none}
+.alert .sos ul{gap:.5rem}
+.alert .sos b{font-weight:750}
+.alert .group,.alert .rest{border-top:1px solid var(--line)}
+.alert .home{font-size:2rem}
+.alert .now h2{color:var(--red)}
+.alert .now .tiles a{background:var(--solid);border-color:var(--solid);color:#fff}
+.alert .now .tiles strong,.alert .now .tiles span{color:#fff}
+.alert .now .tiles a:hover{box-shadow:0 0 0 .25rem var(--tint)}
+.alert .topic .toc{border-top:0;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:1rem 1.1rem}
+.alert .toc a{text-decoration:none}
+.alert .md .first{border:1px solid var(--line);border-top:5px solid var(--mark);border-radius:var(--r);box-shadow:var(--shade)}
+.alert .md .first ol[role=list]>li::before{background:var(--num);color:var(--onnum)}
+.alert .md .dont{border:2px solid var(--red);border-radius:var(--r)}
+.alert .md .dont>h2{color:var(--red)}
+.alert .md .dont ul[role=list]>li.no::before{border:0;border-radius:0;color:var(--red)}
+.alert .md .help{border-left:5px solid var(--mark);background:var(--tint);border-radius:.3rem var(--r) var(--r) .3rem;padding:1rem 1.2rem}
+.alert .md .help>h2{color:var(--head)}
+.alert .md .intro{border-left:4px solid var(--rule)}
+.alert .md .notes,.alert .md .sources{border-top-color:var(--line)}
 }
 @media screen and (prefers-color-scheme:dark){.calm:not([data-theme=light]){
-  --bg:#111c29; --paper:#192737; --ink:#dbe5ef; --soft:#a5b8cb; --rule:#32475d; --line:#283b4f;
-  --blue:#93c4f3; --link:#93c4f3; --num:#a5cff7; --onnum:#10202f; --field:#142130; --hit:#27517a;
-  --warn:#352d17; --warnline:#b58f3d; --red:#f0a3a3; --redbg:#2a1f27; --tint:#213a54; --edge:#6d8cab; --shade:none;
+  --bg:#0a1c13; --paper:#11291c; --ink:#dcebe0; --soft:#a4c1ad; --rule:#28503a; --line:#1f4030;
+  --blue:#7fd090; --link:#7fd090; --head:#c4ecca; --num:#5bba6f; --onnum:#04240f; --field:#0d2217; --hit:#1f6a35;
+  --warn:#352d17; --warnline:#b58f3d; --red:#f5a8a5; --redbg:#2b1a18; --solid:#97222b; --onred:#fff; --tint:#17402a; --edge:#3fa34d; --mark:#5bba6f; --shade:none;
 }}
 @media screen{.calm[data-theme=dark]{
-  --bg:#111c29; --paper:#192737; --ink:#dbe5ef; --soft:#a5b8cb; --rule:#32475d; --line:#283b4f;
-  --blue:#93c4f3; --link:#93c4f3; --num:#a5cff7; --onnum:#10202f; --field:#142130; --hit:#27517a;
-  --warn:#352d17; --warnline:#b58f3d; --red:#f0a3a3; --redbg:#2a1f27; --tint:#213a54; --edge:#6d8cab; --shade:none;
+  --bg:#0a1c13; --paper:#11291c; --ink:#dcebe0; --soft:#a4c1ad; --rule:#28503a; --line:#1f4030;
+  --blue:#7fd090; --link:#7fd090; --head:#c4ecca; --num:#5bba6f; --onnum:#04240f; --field:#0d2217; --hit:#1f6a35;
+  --warn:#352d17; --warnline:#b58f3d; --red:#f5a8a5; --redbg:#2b1a18; --solid:#97222b; --onred:#fff; --tint:#17402a; --edge:#3fa34d; --mark:#5bba6f; --shade:none;
 }}
 @media screen and (min-width:68rem){
   .calm .reader.two{display:grid;grid-template-columns:minmax(0,46rem) 15rem;gap:0 3rem;justify-content:center;max-width:none}
@@ -356,6 +379,10 @@ summary{cursor:pointer;padding:.7rem 0;font-weight:650}
   .calm .theme{padding:.4rem .55rem;min-height:2.6rem}
   .calm .page{border:1px solid var(--line);margin-left:0;margin-right:0;padding:1rem}
   .calm .steps .step,.calm .qa{padding:.9rem .9rem}
+  .alert .home{font-size:1.6rem}
+  .alert .md .first,.alert .md .dont{margin-left:0;margin-right:0;padding:.9rem}
+  .alert .md .dont{border:2px solid var(--red)}
+  .alert .topic .toc{padding:.4rem 1rem}
   .calm .foot a{padding:.7rem 0}
 }
 @media screen and (max-width:22rem){

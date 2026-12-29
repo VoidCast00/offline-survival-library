@@ -184,7 +184,8 @@ class Main(unittest.TestCase):
             self.assertEqual(page.count(f'href="/emergency/{n}"'), 1, n)
         for u in ('/', '/emergency/burns', '/print'):
             page = self.s.get(u)[2]
-            self.assertNotIn('class="calm"', page, u)
+            self.assertIn('<html lang="en" class="calm alert">', page, u)
+            self.assertIn('class="sos"', page, u)
             for n in NUMS:
                 self.assertIn(f'<b>{n}</b>', page)
 
@@ -204,7 +205,7 @@ class Main(unittest.TestCase):
                 v = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
                 v = [x / 12.92 if x <= .03928 else ((x + .055) / 1.055) ** 2.4 for x in v]
                 return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]
-            for text, backs in (('ink', 'bg paper field warn hit tint redbg'), ('soft', 'bg paper warn'), ('link', 'bg paper tint warn'), ('red', 'bg paper redbg'), ('onnum', 'num')):
+            for text, backs in (('ink', 'bg paper field warn hit tint redbg'), ('soft', 'bg paper warn'), ('link', 'bg paper tint warn'), ('red', 'bg paper redbg'), ('head', 'bg paper tint'), ('onred', 'solid'), ('onnum', 'num')):
                 for back in backs.split():
                     x, y = sorted((light(c[text]), light(c[back])))
                     self.assertGreaterEqual((y + .05) / (x + .05), 4.5, f'{text} on {back}, dark={dark}')

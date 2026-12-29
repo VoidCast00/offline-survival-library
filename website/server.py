@@ -570,7 +570,7 @@ class Site:
         return 'a Kiwix reader from <a href="/browse/5-software/kiwix-readers">the software folder</a>' if self.lib.has('5-software/kiwix-readers') else 'a Kiwix reader'
 
     def frame(self, title, body, path='/', wide=False, strong=False):
-        """strong: the emergency look with the red number bar. Everything else gets the soft look for reading."""
+        """strong: an emergency page, with the red numbers under the menu. The look is the same everywhere."""
         def item(u, t):
             here = ' aria-current="page"' if u == path else ''
             return f'<li{" class=\"arch\"" if u == "/archives" else ""}><a href="{u}"{here}>{t}</a></li>'
@@ -580,7 +580,7 @@ class Site:
         nav = ''.join(item(u, t) for u, t in NAV if self.there(u))
         name = 'Library' if title == 'Library' else f'{E(title)} - Library'
         return f'''<!doctype html>
-<html lang="en"{'' if strong else ' class="calm"'}>
+<html lang="en" class="calm{' alert' if strong else ''}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -592,8 +592,8 @@ class Site:
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
-{sos}<header class="top"><nav aria-label="Main"><ul role="list">{nav}<li class="menu"><a href="#menu">Menu</a></li></ul></nav></header>
-<main id="main" tabindex="-1"{' class="wide"' if wide else ''}>
+<header class="top"><nav aria-label="Main"><ul role="list">{nav}<li class="menu"><a href="#menu">Menu</a></li></ul></nav></header>
+{sos}<main id="main" tabindex="-1"{' class="wide"' if wide else ''}>
 {body}
 </main>
 <footer class="foot" id="menu">
