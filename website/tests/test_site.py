@@ -210,7 +210,7 @@ class Main(unittest.TestCase):
             self.assertEqual(page.count(f'href="/emergency/{n}"'), 1, n)
         for u in ('/', '/emergency/burns', '/print'):
             page = self.s.get(u)[2]
-            self.assertIn('<html lang="en" class="calm alert">', page, u)
+            self.assertIn('<html lang="en" class="alert">', page, u)
             self.assertIn('class="sos"', page, u)
             for n in NUMS:
                 self.assertIn(f'<b>{n}</b>', page)
@@ -218,23 +218,24 @@ class Main(unittest.TestCase):
     def test_reading_pages_are_calm(self):
         for u in ('/search?q=x', '/ai', '/nothing', '/help', '/status', '/archives', '/browse/2-survival', '/read/START-HERE.md'):
             page = self.s.get(u)[2]
-            self.assertIn('<html lang="en" class="calm">', page, u)
+            self.assertIn('<html lang="en">', page, u)
             self.assertNotIn('class="sos"', page, u)
             self.assertIn('<a href="/">Emergencies</a>', page, u)
         css = (HERE.parent / 'static/site.css').read_text(encoding='utf-8')
-        for dark in (0, 1):                      # readable colours: at least 4.5 to 1
-            block = css.split('.calm[data-theme=dark]{' if dark else '\n.calm{')[1].split('}')[0]
-            c = dict(re.findall(r'--(\w+):(#[0-9a-f]{3,6})\b', block))
+        colours = lambda head: dict(re.findall(r'--(\w+):(#[0-9a-f]{3,6})\b', css.split(head)[1].split('}')[0]))
+        green = {0: colours('\n:root{'), 1: colours(':root[data-theme=dark]{')}
+        blue = {0: green[0] | colours(':root[data-colors=blue]{'), 1: green[1] | colours(':root[data-colors=blue][data-theme=dark]{')}
+        for name, dark, c in [(n, d, x[d]) for n, x in (('green', green), ('blue', blue)) for d in (0, 1)]:        # readable colours: at least 4.5 to 1
 
             def light(h):
                 h = h[1:] if len(h) == 7 else ''.join(x * 2 for x in h[1:])
                 v = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
                 v = [x / 12.92 if x <= .03928 else ((x + .055) / 1.055) ** 2.4 for x in v]
                 return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]
-            for text, backs in (('ink', 'bg paper field warn hit tint redbg'), ('soft', 'bg paper warn'), ('link', 'bg paper tint warn'), ('red', 'bg paper redbg'), ('head', 'bg paper tint'), ('onred', 'solid'), ('onnum', 'num')):
+            for text, backs in (('ink', 'bg paper field warn hit tint redbg'), ('soft', 'bg paper field warn'), ('link', 'bg paper tint warn'), ('red', 'bg paper redbg'), ('head', 'bg paper tint'), ('onred', 'solid'), ('onnum', 'num')):
                 for back in backs.split():
                     x, y = sorted((light(c[text]), light(c[back])))
-                    self.assertGreaterEqual((y + .05) / (x + .05), 4.5, f'{text} on {back}, dark={dark}')
+                    self.assertGreaterEqual((y + .05) / (x + .05), 4.5, f'{text} on {back}, {name}, dark={dark}')
 
     def test_crosses_only_on_things_forbidden(self):
         for n in PAGES:
@@ -856,6 +857,14 @@ class Icons(unittest.TestCase):
             for t in ('/search', '/print', '/status', '/help'):
                 self.assertIn(f'href="{t}"', panel)
             self.assertNotIn('href="#menu"', page)
+            rail = re.search(r'<div class="rail"><nav aria-label="Main">(.*?)</nav>', page, re.S)[1]        # the same menu at the side of wide screens
+            self.assertEqual(re.findall('href="([^"]+)"', rail), re.findall('href="([^"]+)"', panel))
+            bar = re.sub('<details>.*?</details>', '', page.split('<header')[1].split('</header>')[0], flags=re.S)
+            self.assertIn('<a href="/"', bar)                                      # emergencies are one tap away, without opening the menu
+
+    def test_danger_to_life_comes_first(self):
+        page = self.x.get('/')[2]
+        self.assertLess(page.index('Life in danger now'), page.index('Start here'))
 
 
 class AskAI(unittest.TestCase):
@@ -954,6 +963,8 @@ class AskAI(unittest.TestCase):
         page = self.x.get(u)[2]
         parse(page)                                                                  # no double ids
         self.assertIn('Next question', page)
+        self.assertIn('The AI can be confidently wrong', page)
+        self.assertIn('Open the source before you use a dose', page)
         self.assertRegex(page, 'value="xhigh" selected')                             # the last choice, on every device
         self.assertRegex(page, 'value="strict" selected')
         self.assertRegex(self.x.get('/ai')[2], 'value="helper" selected')            # a new chat starts with the helper

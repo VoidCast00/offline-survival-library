@@ -771,21 +771,25 @@ class Site:
     def reader(self):
         return 'a Kiwix reader from <a href="/browse/5-software/kiwix-readers">the software folder</a>' if self.lib.has('5-software/kiwix-readers') else 'a Kiwix reader'
 
-    def frame(self, title, body, path='/', wide=False, strong=False):
-        """strong: an emergency page, with the red numbers under the menu. The look is the same everywhere."""
-        def item(u, t):
-            here = ' aria-current="page"' if u == path else ''
-            return f'<li{" class=\"arch\"" if u == "/archives" else ""}><a href="{u}"{here}>{t}</a></li>'
+    def frame(self, title, body, path='/', wide=False, strong=False, side='', foot=True):
+        """The menu stands at the left on wide screens and opens as a panel on small ones; CSS shows one of the two.
+        strong: an emergency page, with the red numbers on top. side: more for the left side, only on wide screens. foot: with the links at the bottom."""
+        def items(pages, draw=''.format):
+            here = {path: ' aria-current="page"'}
+            return ''.join(f'<li><a href="{u}"{here.get(u, "")}>{draw(icons.PAGES[u])}{t}</a></li>' for u, t in pages if self.there(u))
         nums = ''.join(f'<li><a href="tel:{re.sub("[^0-9]", "", n)}"><b>{E(n)}</b> <span>{E(t)}</span></a></li>' for n, t in self.lib.numbers)
         where = f' in {E(self.lib.country)}' if self.lib.country else ''
         nums = nums or '<li><a href="/emergency/numbers-and-sirens"><b>Emergency numbers</b> <span>Open the list</span></a></li>'
         sos = f'<aside class="sos" aria-label="Emergency numbers{where}"><ul role="list">{nums}</ul></aside>\n' if strong else ''
-        nav = ''.join(item(u, t) for u, t in NAV if self.there(u))
-        panel = ''.join(item(u, icons.draw(icons.PAGES[u]) + t) for u, t in [*NAV, *MORE_PAGES] if self.there(u))
-        more = ''.join(item(u, t) for u, t in MORE_PAGES)
+        menu = f'<ul role="list">{items([*NAV, *MORE_PAGES], icons.draw)}</ul>'
         name = 'Library' if title == 'Library' else f'{E(title)} - Library'
+        footer = f'''<footer class="foot">
+<nav aria-label="All sections"><ul role="list">{items([*NAV, *MORE_PAGES])}</ul></nav>
+<p>This site works without internet. It cannot change the files of the library.</p>
+</footer>
+''' if foot else ''
         return f'''<!doctype html>
-<html lang="en" class="calm{' alert' if strong else ''}">
+<html lang="en"{' class="alert"' if strong else ''}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -797,23 +801,26 @@ class Site:
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
-<header class="top"><nav aria-label="Main"><ul role="list">{nav}<li class="menu"><details><summary>{icons.draw("menu")}Menu</summary><ul role="list" class="panel">{panel}</ul></details></li></ul></nav></header>
+<header class="top"><nav aria-label="Main"><div class="menu"><details><summary>{icons.draw("menu")}Menu</summary><div class="panel">{menu}</div></details></div><ul role="list">{items(NAV[:1], icons.draw)}{items(NAV[2:3], icons.draw)}</ul></nav></header>
+<div class="rail"><nav aria-label="Main">{menu}</nav>{side}</div>
 {sos}<main id="main" tabindex="-1"{' class="wide"' if wide else ''}>
 {body}
 </main>
-<footer class="foot">
-<nav aria-label="All sections"><ul role="list">{nav}{more}</ul></nav>
-<p>This site works without internet. It cannot change the files of the library.</p>
-</footer>
-</body>
+{footer}</body>
 </html>
 '''
 
     def search_form(self, text='', where='/search', extra='', label='Search the library', ai=True):
-        ask = '<button class="btn two ai" type="submit" formaction="/ai">Ask the AI</button>' if ai and where == '/search' and self.ai_known() else ''
-        return (f'<form class="find" action="{where}" method="get" role="search"><label for="q">{label}</label>'
-                f'<div class="row"><input id="q" name="q" type="search" value="{E(text)}" maxlength="200" autocomplete="off" spellcheck="false">'
-                f'<button type="submit">Search</button>{ask}</div>{extra}</form>')
+        ask = f'<button class="btn two ai" type="submit" formaction="/ai" title="Ask the AI">{icons.draw("chat")}<span>Ask the AI</span></button>' if ai and where == '/search' and self.ai_known() else ''
+        return (f'<form class="find" action="{where}" method="get" role="search"><label class="hide" for="q">{label}</label>'
+                f'<div class="row"><input id="q" name="q" type="search" value="{E(text)}" placeholder="{label}" maxlength="200" autocomplete="off" spellcheck="false">'
+                f'<button type="submit" title="Search">{icons.draw("search")}<span>Search</span></button>{ask}</div>{extra}</form>')
+
+    @staticmethod
+    def on_page(links, more=''):
+        """The headings of a long page, twice: folded above the text on small screens, beside it on wide ones. CSS shows one of them."""
+        return (f'<details class="onpage"><summary>On this page</summary><ul role="list">{links}</ul></details>',
+                f'<nav class="side" aria-label="On this page"><h2>On this page</h2><ul role="list">{links}</ul>{more}</nav>')
 
     # ---- links inside library text
     def link_for(self, s):
@@ -900,7 +907,8 @@ class Site:
 
     def emergency(self, name):
         title, body, heads, src = self.article(name)
-        toc = ''.join(f'<li class="l{lv}"><a href="#{i}">{E(t)}</a></li>' for lv, i, t in heads if lv in (2, 3))
+        fold, side = self.on_page(''.join(f'<li class="l{lv}"><a href="#{i}">{E(t)}</a></li>' for lv, i, t in heads if lv in (2, 3)),
+                                  f'<button class="btn two" type="button" data-print hidden>{icons.draw("print")}Print this page</button>')
         rows = []
         for n, rel in sorted(src.items()):
             links = []
@@ -913,7 +921,7 @@ class Site:
                  f'<p>The small page numbers in the text open {"the text of that page" if self.phone else "the PDF at that page"}. {"The PDF has the pictures." if self.phone else "If a PDF does not open, read it as text."}</p><ol>{"".join(rows)}</ol></section>') if rows else ''
         main = f'''<div class="topic">
 <div class="src title">{title}</div>
-<nav class="toc" aria-label="On this page"><h2>On this page</h2><ul role="list">{toc}</ul><button type="button" data-print hidden>Print this page</button></nav>
+{fold}{side}
 <article class="src md">{body}</article>
 <div class="after">{extra}
 <nav class="others" aria-labelledby="others"><h2 id="others">All emergency pages</h2>{self.short_list(name)}</nav></div>
@@ -929,8 +937,8 @@ class Site:
         return '<div class="cols">' + ''.join(out) + '</div>'
 
     def home(self):
-        out = ['<h1 class="home">What is happening?</h1>', self.search_form()]
-        groups = self.lib.groups()
+        out = [f'<div class="hero"><h1>What is happening?</h1>{self.search_form()}</div>']
+        groups = sorted(self.lib.groups(), key=lambda g: g[1] != 'now')          # danger to life first, so that a small phone shows it at once
         if not groups:
             out.append('<p class="note">No emergency pages were found in this library.</p>')
         for head, css, rows in groups:
@@ -1410,10 +1418,8 @@ class Site:
         name = self.book_title(book)
         short = '<p class="note">This is only the introduction. This copy of the library has whole Wikipedia articles only for the most-read ones.</p>\n' if book.startswith(MINI) and path else ''
         toc = side = ''
-        if len(page.toc) > 2:                # folded above the text on small screens, beside it on wide ones; CSS shows one of them
-            links = '<ul role="list">' + ''.join(f'<li><a href="#{E(i)}">{E(t)}</a></li>' for i, t in page.toc[:80]) + '</ul>'
-            toc = f'<details class="onpage"><summary>On this page</summary>{links}</details>'
-            side = f'<nav class="side" aria-label="On this page"><h2>On this page</h2>{links}</nav>'
+        if len(page.toc) > 2:
+            toc, side = self.on_page(''.join(f'<li><a href="#{E(i)}">{E(t)}</a></li>' for i, t in page.toc[:80]))
         body = page.body if re.search(r'\w|<img', re.sub(r'<(?!img)[^>]*>', '', page.body)) else '<p class="note">This page has no text that can be shown here.</p>'
         return self.frame(page.title, f'''<div class="reader{" two" if side else ""}"><div class="text">{self.archive_crumbs(book, name)}
 {self.book_search(book)}
@@ -1447,10 +1453,10 @@ class Site:
     def ask_form(self, text='', chat='', style='helper', label='Your question', rows=3, busy=False):
         """The box for a question. The last thinking level is remembered for everybody, the way of answering for each chat."""
         def pick(name, title, choices, now):
-            return f'<label>{title} <select name="{name}">' + ''.join(f'<option value="{k}"{" selected" if k == now else ""}>{v}</option>' for k, v in choices) + '</select></label>'
-        return f'''<form class="ask" action="/ai" method="post"{" hidden" if busy else ""}><label for="question">{label}</label>
-<textarea id="question" name="question" rows="{rows}" maxlength="{askai.MAX_QUESTION}" required>{E(text)}</textarea>
-<div class="how">{pick("style", "Answer", self.STYLES, style)}{pick("level", "Thinking", self.THINKING, self.desk.chats.last("level", "low"))}<button type="submit">Ask</button></div>
+            return f'<label><span>{title}</span> <select name="{name}">' + ''.join(f'<option value="{k}"{" selected" if k == now else ""}>{v}</option>' for k, v in choices) + '</select></label>'
+        return f'''<form class="ask" action="/ai" method="post"{" hidden" if busy else ""}><label class="hide" for="question">{label}</label>
+<textarea id="question" name="question" placeholder="{label}" rows="{rows}" maxlength="{askai.MAX_QUESTION}" required>{E(text)}</textarea>
+<div class="how">{pick("style", "Answer", self.STYLES, style)}{pick("level", "Thinking", self.THINKING, self.desk.chats.last("level", "low"))}<button type="submit">{icons.draw("send")}Ask</button></div>
 <input type="hidden" name="token" value="{self.desk.token}"><input type="hidden" name="chat" value="{E(chat)}"></form>'''
 
     def button(self, to, text, css='btn two', more=''):
@@ -1481,14 +1487,15 @@ class Site:
         note = f'<p class="note" role="alert"><b>{E(problem)}</b></p>' if problem else ''
         note += ''.join(f'<p class="note" role="alert"><b>Needs repair:</b> {E(x)}</p>' for x in self.lib.problems)
         if state == 'on':
-            body = f'''<p class="meta">{head} {why} It looks in the library first and shows its sources. An answer takes a few minutes. You can leave this page and come back.</p>{note}{self.ask_form(text)}
+            body = f'''{note}{self.ask_form(text)}{self.AI_CAUTION}
+<p class="meta">{head} {why} It looks in the library first and shows its sources. An answer takes a few minutes. You can leave this page and come back.</p>
 <p class="meta">{self.who_reads()}</p>'''
         else:
             how = f'<h2>How to {"add an AI" if state == "none" else "start the AI"}</h2>{how}' if how else ''
             body = f'''{note}<div class="note" role="status"><p><b>{head}</b> {why}</p></div>
-<h2>Search without the AI</h2>{self.search_form(text, ai=False)}{how}'''
+<h2>Search without the AI</h2>{self.search_form(text, ai=False)}{how}{self.AI_CAUTION}'''
         guide = '<p><a href="/read/AI-GUIDE.md">More about the AI</a></p>' if self.lib.has('AI-GUIDE.md') else ''
-        return self.beside(self.frame, 'Ask the AI', f'<h1>Ask the AI</h1>{self.all_chats()}{body}{self.AI_CAUTION}{self.other_ai() if self.desk.ready() else ""}{guide}')
+        return self.beside('Ask the AI', f'{self.all_chats()}<div class="hero"><h1>Ask the AI</h1></div>{body}{self.other_ai() if self.desk.ready() else ""}{guide}')
 
     # ---- chats
     def who_reads(self):
@@ -1515,18 +1522,16 @@ class Site:
     def all_chats(self):
         """On small screens the list is a page of its own."""
         n = len(self.desk.chats.list())
-        return f'<p class="allchats"><a class="btn two" href="/ai/chats">All chats ({n})</a></p>' if n else ''
+        return f'<p class="allchats"><a class="btn two" href="/ai/chats">{icons.draw("chat")}All chats ({n})</a></p>' if n else ''
 
-    def beside(self, frame, title, body, now=''):
-        """The page with the list of chats beside it."""
-        chats_ = self.chat_list(now, 60)
-        if not chats_:
-            return frame(title, body, '/ai')
+    def beside(self, title, body, now='', foot=True):
+        """A page about the AI. On wide screens the chats stand under the menu."""
+        list_, new = self.chat_list(now, 60), f'<a class="btn two" href="/ai">{icons.draw("plus")}New chat</a>'
         more = '<p><a href="/ai/chats">All chats</a></p>' if len(self.desk.chats.list()) > 60 else ''
-        return frame(title, f'<div class="talk"><nav class="chats" aria-label="Chats"><a class="btn" href="/ai">New chat</a>{chats_}{more}</nav><div class="now">{body}</div></div>', '/ai', wide=True)
+        return self.frame(title, body, '/ai', side=f'<nav class="chats" aria-label="Chats">{new}{list_}{more}</nav>' if list_ else '', foot=foot)
 
     def chats_page(self):
-        return self.frame('All chats', f'<h1>All chats</h1><p><a class="btn" href="/ai">New chat</a></p><nav class="chats own" aria-label="Chats">{self.chat_list() or "<p>There are no saved chats.</p>"}</nav><p class="meta">{self.who_reads()}</p>', '/ai')
+        return self.frame('All chats', f'<h1>All chats</h1><p><a class="btn" href="/ai">{icons.draw("plus")}New chat</a></p><nav class="chats own" aria-label="Chats">{self.chat_list() or "<p>There are no saved chats.</p>"}</nav><p class="meta">{self.who_reads()}</p>', '/ai')
 
     def chat_page(self, c, problem='', text=''):
         """One chat: what was said, and the box for the next question below."""
@@ -1543,11 +1548,11 @@ class Site:
         change = f'''<details class="change"><summary>Rename or delete</summary>
 <form action="/ai/chat/{i}/rename" method="post">{token}<label for="title">New name</label> <input id="title" name="title" maxlength="80" value="{E(c["title"])}" required> <button class="btn two" type="submit">Rename</button></form>
 <p>Deleting removes this chat for everybody. It cannot be brought back here.</p><form action="/ai/chat/{i}/delete" method="post">{token}<button class="btn two danger" type="submit">Delete this chat</button></form></details>''' if self.desk.chats.kept else ''
-        return self.beside(self.frame, c['title'], f'''{'<noscript><meta http-equiv="refresh" content="5"></noscript>' if job else ''}<p class="allchats"><a class="btn two" href="/ai">New chat</a> <a class="btn two" href="/ai/chats">All chats</a></p>
-<h1 class="question">{E(c["title"])}</h1>{change}
+        return self.beside(c['title'], f'''{'<noscript><meta http-equiv="refresh" content="5"></noscript>' if job else ''}<div class="chat"><p class="allchats"><a class="btn two" href="/ai">{icons.draw("plus")}New chat</a> <a class="btn two" href="/ai/chats">{icons.draw("chat")}All chats</a></p>
+<div class="head"><h1>{E(c["title"])}</h1>{change}</div>
 <div class="said">{said}</div>
-<div class="box">{note}{stop}{box}</div>
-<p class="meta">The AI can be confidently wrong. In danger use <a href="/">the emergency pages</a>. Open the source before you use a dose, bleach, gas, a wild plant or a mushroom.</p>''', i)
+<p class="meta">Open the source before you use a dose, bleach, gas, a wild plant or a mushroom.</p>
+<div class="box">{note}{stop}{box}<p class="meta">The AI can be confidently wrong. In danger use <a href="/">the emergency pages</a>.</p></div></div>''', i, foot=False)
 
     def other_ai(self):
         """The part of the page about an AI on another computer."""
@@ -1687,7 +1692,7 @@ class Site:
 <p>There is one search for everything. Emergency pages come first, then the manuals{then}. Two or three English words work best.</p>
 {ask}<h2>Reading</h2><ul>
 <li><b>Text too small or too big?</b> {zoom}</li>
-<li><b>Colours and a dark screen:</b> the two round buttons at the top. A dark screen saves battery on many phones.</li>
+<li><b>Colours and a dark screen:</b> the two round buttons in the menu. A dark screen saves battery on many phones.</li>
 <li><b>Back:</b> the Back button of the browser takes you back from a PDF.</li>
 <li><b>A PDF does not open?</b> Choose "Read as text".</li></ul>
 <h2>What the marks mean</h2><ul>

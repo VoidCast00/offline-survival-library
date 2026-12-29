@@ -20,6 +20,8 @@ LINES = {
     'self-defence': 'M15 6.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM5.5 20.5c0-4.5 2.5-8 6.5-8s6.5 3.5 6.5 8',
     'status': 'M3 12.5h4L10 5l4.5 14 2.5-6.5h4',
     'menu': 'M4 7h16M4 12h16M4 17h16',
+    'plus': 'M12 5v14M5 12h14',
+    'send': 'M12 19.5v-15M5.5 11 12 4.5l6.5 6.5',
 }
 PAGES = {'/': 'alert', '/browse/2-survival': 'book', '/search': 'search', '/browse/4-global': 'map', '/archives': 'globe', '/browse/5-software': 'screen', '/ai': 'chat', '/print': 'print', '/status': 'status', '/help': 'help'}
 

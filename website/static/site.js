@@ -12,30 +12,36 @@
     return t ? t === 'dark' : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
   }
   document.addEventListener('DOMContentLoaded', function () {
-    var li = document.createElement('li'), nav = document.querySelector('.top ul'), menu = document.querySelector('.menu details'), i, list;
+    var menu = document.querySelector('.menu details'), show = [], i, list;
     function draw(d) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; }
-    function round(click, label) {
+    function round(box, click, label) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'theme';
-      function show() { var x = label(); b.innerHTML = x[0]; b.title = x[1]; b.setAttribute('aria-label', x[1]); }
-      b.onclick = function () { click(); show(); };
-      show();
-      li.appendChild(b);
+      show.push(function () { var x = label(); b.innerHTML = x[0]; b.title = x[1]; b.setAttribute('aria-label', x[1]); });
+      b.onclick = function () { click(); redraw(); };
+      box.appendChild(b);
     }
+    function redraw() { for (var k = 0; k < show.length; k++) show[k](); }
     function keep(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-    li.className = 'themes';
-    round(function () {
-      var c = blue() ? 'green' : 'blue';
-      root.setAttribute('data-colors', c);
-      keep(colors, c);
-    }, function () { return ['<span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>', blue() ? 'Change to green colours' : 'Change to blue colours']; });
-    round(function () {
-      var t = dark() ? 'light' : 'dark';
-      root.setAttribute('data-theme', t);
-      keep(key, t);
-    }, function () { return dark() ? [draw(sun), 'Light screen'] : [draw(moon), 'Dark screen']; });
-    if (nav) nav.appendChild(li);
+    function themes(into) {                                // two round buttons at the end of the menu
+      var box = document.createElement('div');
+      box.className = 'themes';
+      round(box, function () {
+        var c = blue() ? 'green' : 'blue';
+        root.setAttribute('data-colors', c);
+        keep(colors, c);
+      }, function () { return ['<span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>', blue() ? 'Change to green colours' : 'Change to blue colours']; });
+      round(box, function () {
+        var t = dark() ? 'light' : 'dark';
+        root.setAttribute('data-theme', t);
+        keep(key, t);
+      }, function () { return dark() ? [draw(sun), 'Light screen'] : [draw(moon), 'Dark screen']; });
+      into.appendChild(box);
+    }
+    list = document.querySelectorAll('.panel, .rail');     // CSS shows one of the two
+    for (i = 0; i < list.length; i++) themes(list[i]);
+    redraw();
     if (menu) {                                            // a tap beside the menu closes it without this file too
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); }
