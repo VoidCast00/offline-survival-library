@@ -3,15 +3,15 @@
 
 Everything is downloaded from the original publishers. Run it again to continue, repair or enlarge a library.
 """
-import argparse, json, os, platform, re, shutil, socket, subprocess, sys, tarfile, time, urllib.request
+import argparse, json, os, platform, re, shutil, socket, subprocess, sys, tarfile, threading, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-HERE = Path(__file__).resolve().parent; REPO = HERE.parent; sys.path.insert(0, str(HERE))
+HERE = Path(__file__).resolve().parent; REPO = HERE.parent; INSIDE = REPO.parents[1] if REPO.parent.name == '5-software' and (REPO.parents[1] / '1-emergency').is_dir() else None; sys.path.insert(0, str(HERE))
 import choose, extract, pages  # noqa: E402
-from fetch import Failed, fetch, fetch_zim, say, sha256, size  # noqa: E402
+from fetch import GOT, Failed, fetch, fetch_zim, say, sha256, size, together  # noqa: E402
 
 SIZES = {'pocket': 'emergency pages, books and the website', 'small': '+ medical encyclopedia, how-to and energy guides, map, phone apps',
          'medium': '+ repair guides, most-read Wikipedia articles, more medicine, questions and answers, Linux on USB', 'full': '+ all of English Wikipedia (text)'}
@@ -85,6 +85,12 @@ def there(lib, j):
     p = lib / j['path']; return p.is_file() or p.parent.is_dir() and any(p.parent.glob(re.sub(r'\d{4}-\d\d[a-z]?\.zim$', '', p.name) + '*.zim'))
 
 
+def still(lib, j):
+    """Bytes that are missing of one file. A half file of an earlier try counts."""
+    if there(lib, j): return 0
+    p = lib / (j['path'] + '.part'); return max(0, j['bytes'] - (p.stat().st_size if p.is_file() else 0))
+
+
 def remember(lib, c, chosen, ai, extra, skip=()):
     (lib / '.build').mkdir(parents=True, exist_ok=True)
     (lib / '.build/choice.json').write_text(json.dumps({'country': c['code'], 'parts': sorted(chosen), 'ai': ai, 'maps': list(extra), 'without': sorted(skip)}, indent=1), encoding='utf-8')
@@ -126,14 +132,21 @@ def get_one(job, lib):
 
 
 def run(jobs, lib, workers):
-    done = 0
+    done = 0; todo = sum(still(lib, j) for j in jobs); over = threading.Event(); start = time.monotonic(); GOT[0] = 0
+
+    def progress():
+        while not over.wait(15):
+            speed = GOT[0] / (time.monotonic() - start); left = max(0, todo - GOT[0])
+            if GOT[0] and left: say(f"  ... {min(99, GOT[0] * 100 // todo)} %, {size(GOT[0])} of {size(todo)}, {choose.duration(left, speed * 8)} left. Ctrl+C stops, and next time it goes on from here.")
+    if todo > 50e6: threading.Thread(target=progress, daemon=True).start()
 
     def one(j):
         nonlocal done
         state, why = get_one(j, lib); j['state'], j['why'] = state, why; done += 1
         text = {'ok': 'ok', 'have': 'already there', 'changed': 'ok, but a newer edition than the one that was checked', 'missing': f'MISSING: {why}'}[state]
         say(f"  [{done}/{len(jobs)}] {j['path']}: {text}")
-    with ThreadPoolExecutor(workers) as ex: list(ex.map(one, jobs))
+    try: together(one, jobs, workers)
+    finally: over.set()
 
 
 def copy_tools(lib, tidy=True):
@@ -146,6 +159,10 @@ def copy_tools(lib, tidy=True):
     if tidy: (lib / 'start-ai.sh').unlink(missing_ok=True)      # it was in the top folder before
     k = lib / '2-survival/shelter/knots'; k.mkdir(parents=True, exist_ok=True); shutil.copy2(REPO / 'content/knots/essential-knots.md', k)
     for f in ('LICENSE', 'LICENSE-CONTENT.md'): shutil.copy2(REPO / f, lib)
+    if INSIDE: return                                          # started from the copy in this library
+    b = lib / '5-software/builder'; b.mkdir(exist_ok=True)      # so that the library can be repaired and enlarged without looking for this project
+    for d in ('ai', 'build', 'content', 'countries', 'launcher', 'lists', 'website'): shutil.copytree(REPO / d, b / d, dirs_exist_ok=True, ignore=skip)
+    for f in ('build.sh', 'README.md', 'SOURCES.md', 'LICENSE', 'LICENSE-CONTENT.md'): shutil.copy2(REPO / f, b)
 
 
 def with_kiwix(lib, work):
@@ -177,20 +194,20 @@ def checksums(lib):
     names = sorted(p.relative_to(lib).as_posix() for p in lib.rglob('*') if p.is_file() and '.build' not in p.parts and '__pycache__' not in p.parts and p != f and p.suffix != '.part' and p not in OWN)
     def one(n):
         s = (lib / n).stat(); return old[n] if n in old and s.st_size > 50e6 and max(s.st_mtime, s.st_ctime) < when else sha256(lib / n)
-    with ThreadPoolExecutor(3) as ex: hs = list(ex.map(one, names))
+    hs = together(one, names, 3)
     f.write_text(''.join(f'{h}  {n}\n' for h, n in zip(hs, names)), encoding='utf-8'); return len(names)
 
 
 def report(lib, c, chosen, ai, jobs, notes, left_out=()):
     miss = [j for j in jobs if j['state'] == 'missing']; new = [j for j in jobs if j['state'] == 'changed']; o = ['# Build report', '', f"Country: {c['name']}. AI: {ai}. Built on {time.strftime('%d %B %Y')}.", '']
     if miss:
-        o += ['## Missing files', '', 'Some sites refuse automatic downloads, or were not reachable. Two ways to fix it:', '', '1. Run the builder again later: `./build.sh --out "' + str(lib) + '"`. It knows your choices and only fetches what is missing.', '2. Open the address in a browser, save the file under exactly the name shown, then run the builder again.', '']
+        o += ['## Missing files', '', 'Some sites refuse automatic downloads, or were not reachable. Two ways to fix it:', '', '1. Run the builder again later. Open a terminal in the library folder and type `bash 5-software/builder/build.sh`. It knows your choices and only fetches what is missing.', '2. Open the address in a browser, save the file under exactly the name shown, then run the builder again.', '']
         for j in miss: o += [f"- `{j['path']}`: {j['why']}"] + [f'  - {u}' for u in (j['urls'] if len(j['urls']) < 3 else j['urls'][:1] + [f"and {len(j['urls']) - 1} more parts, see lists/documents.tsv in the builder"])]
         o.append('')
     if new: o += ['## Newer editions', '', 'The publisher has replaced these files since they were checked. **Page numbers in the emergency pages may no longer fit.**', ''] + [f"- `{j['path']}`" for j in new] + ['']
     if notes: o += ['## Notes', ''] + [f'- {n}' for n in notes] + ['']
     if not (miss or new or notes): o += ['Everything is there.', '']
-    o += ['## What was chosen', '', f'- {ALWAYS}'] + [f"- {p['title']}" for k, p in PARTS.items() if k in chosen] + ([''] + ['Left out by you:', ''] + [f'- {x}' for x in left_out] if left_out else []) + ['', 'Want more? Run the builder again, choose this folder and tick more. What is here stays.', '']
+    o += ['## What was chosen', '', f'- {ALWAYS}'] + [f"- {p['title']}" for k, p in PARTS.items() if k in chosen] + ([''] + ['Left out by you:', ''] + [f'- {x}' for x in left_out] if left_out else []) + ['', 'Want more? Open a terminal in the library folder, type `bash 5-software/builder/build.sh` and tick more. What is here stays.', '']
     (lib / 'BUILD-REPORT.md').write_text('\n'.join(o), encoding='utf-8'); return len(miss)
 
 
@@ -202,7 +219,9 @@ def ask(text, options, default):
     while True:
         k = input(f'Number [{pre}]: ').strip() or str(pre)
         if k.isdigit() and 1 <= int(k) <= len(options): return options[int(k) - 1][0]
-        print('Please type one of the numbers.')
+        same = [v for v, line in options if k.lower() == v.lower()] or [v for v, line in options if line.lower().startswith(k.lower())]
+        if len(same) == 1: return same[0]
+        print('Please type one of the numbers, or the name.')
 
 
 def parts_file(lib, cat, jobs):
@@ -210,7 +229,7 @@ def parts_file(lib, cat, jobs):
     now = {j['path'] for j in jobs if j['state'] != 'missing'}; rows = []
     for k, p in PARTS.items():
         files = [j for j in cat if j['part'] == k]
-        if files: rows.append({'title': p['title'], 'have': any(j['path'] in now or there(lib, j) for j in files)})
+        if files: rows.append({'title': p['title'], 'about': p['about'], 'search': files[0]['kind'] != 'soft' and k not in ('map', 'neighbours'), 'have': any(j['path'] in now or there(lib, j) for j in files)})
     (lib / '.index/parts.json').write_text(json.dumps([{'title': ALWAYS, 'have': True}] + rows, ensure_ascii=False, indent=0), encoding='utf-8')
 
 
@@ -231,7 +250,9 @@ def update(lib, countries):
         remember(lib, c, {j['part'] for j in cat if j['part'] in PARTS and there(lib, j)}, ai, old['maps'])
     say(f"Updating {lib} ({c['name']}). Books, archives and programs stay as they are.\n\n1. Emergency pages, website and tools"); n = pages.render(REPO / 'content', lib, c); copy_tools(lib, tidy=False); say(f"  {n} pages")
     say('\n2. Writing the indexes'); indexes(lib, c['code'], cat, [])
-    say('\n3. Writing checksums'); say(f'  {checksums(lib)} files\n\nDone. If the website is running, stop it and start it again.'); return 0
+    say('\n3. Writing checksums'); say(f'  {checksums(lib)} files\n\nDone. If the website is running, stop it and start it again.')
+    if (lib / 'MY-NOTES.md').is_file(): say('Your notes from MY-NOTES.md are now in START-HERE.md. Everyone who can open the website can read them there: no passwords.')
+    return 0
 
 
 def main():
@@ -253,6 +274,7 @@ def main():
     wrong = [x for x in o.add if x not in PARTS]
     if wrong: sys.exit(f"Unknown part: {', '.join(wrong)}. The parts are: {', '.join(PARTS)}")
     folder = lambda p: Path(p).expanduser().resolve()
+    if INSIDE and not o.out: o.out = INSIDE; print(f'Library: {INSIDE}')
     if o.update: return update(folder(o.out), countries) if o.out else a.error('say which library, for example --update --out /media/me/usb-disk/library')
     old = recall(folder(o.out)) if o.out else {}
     if not o.country and old.get('country') in countries: o.country = old['country']; print(f"This library is for {countries[o.country]['name']}.")
@@ -270,9 +292,18 @@ def main():
         sys.exit('The program "pdftotext" is needed (package poppler).\n  Debian, Ubuntu, Mint: sudo apt install poppler-utils\n  Fedora: sudo dnf install poppler-utils\n  Arch: sudo pacman -S poppler\n  Mac: brew install poppler')
     if not o.out and asking and not o.size:
         print('\nWhere should the library go? For a USB disk, type its folder, for example /media/me/usb-disk/library.'); o.out = input(f'Folder [library-{o.country}]: ').strip().strip('\'"') or None
-    lib = folder(o.out or Path.cwd() / f'library-{o.country}'); old = recall(lib)
-    if lib == REPO or lib in REPO.parents: sys.exit('Choose another folder for the library, not the one with the builder.')
-    if lib.is_dir() and any(lib.iterdir()) and not (lib / '.build').is_dir(): sys.exit(f'{lib} already has other files in it. Choose an empty or new folder.')
+    def wrong_place(lib):
+        if lib == REPO or lib in REPO.parents and lib != INSIDE: return 'Choose another folder for the library, not the one with the builder.'
+        if lib.is_file(): return f'{lib} is a file, not a folder.'
+        if lib.is_dir() and any(lib.iterdir()) and not (lib / '.build').is_dir(): return f'{lib} already has other files in it. Choose an empty or new folder, for example {lib}/library'
+        return ''
+    lib = folder(o.out or Path.cwd() / f'library-{o.country}')
+    while why := wrong_place(lib):
+        if not asking: sys.exit(why)
+        print(why); k = input('Folder, q = stop: ').strip().strip('\'"')
+        if k.lower() in ('q', ''): print('Nothing was downloaded.'); return 0
+        lib = folder(k)
+    old = recall(lib)
     if old and old['country'] != o.country and not o.change_country:
         was = countries.get(old['country'], {}).get('name', old['country']); print(f"\nThe library in {lib} is for {was}. Going on changes its emergency numbers, sirens and pages to {c['name']}.")
         if not asking: sys.exit('Nothing was changed. Choose another folder with --out, or add --change-country.')
@@ -302,7 +333,7 @@ def main():
     if not chosen & {'ai-small', 'ai-medium'}: ai = 'none'
     elif ai == 'none': ai = ask('Which kind of AI? Small models make mistakes, also with doses.', [(k, f'{k:11}{v}') for k, v in AI.items() if k != 'none'], 'standard') if asking else 'standard'
     if c.get('maps_note') and 'map' in chosen: notes.append(c['maps_note'].replace('`', ''))
-    jobs = plan(cat, chosen, ai, skip); total = sum(j['bytes'] for j in jobs); left = sum(j['bytes'] for j in jobs if not there(lib, j))
+    jobs = plan(cat, chosen, ai, skip); total = sum(j['bytes'] for j in jobs); left = sum(still(lib, j) for j in jobs)
     print(f"\n{c['name']}, {len(chosen)} parts, AI: {ai}\n{len(jobs)} files, {size(total)}. Still to download: about {size(left)}.\nFolder: {lib} ({size(free)} free)")
     for n in notes: print('Note:', n)
     if o.dry_run:
@@ -320,10 +351,10 @@ def main():
     say('\n4. Writing the indexes'); indexes(lib, o.country, cat, jobs)
     say('\n5. Writing checksums'); say(f'  {checksums(lib)} files')
     lost = f"{miss} file{' is' if miss == 1 else 's are'} missing. BUILD-REPORT.md says which and how to add {'it' if miss == 1 else 'them'}.\n" if miss else ''
-    print(f'\nDone: {lib}\n{lost}Start it:  bash "{lib}/start.sh"\nPrint the pages in 1-emergency. Paper needs no power.')
+    print(f'\nDone: {lib}\n{lost}Start it:  bash "{lib}/start.sh"\nAdd or repair something later:  bash "{lib}/5-software/builder/build.sh"\nPrint the pages in 1-emergency. Paper needs no power.')
     return 2 if miss else 0
 
 
 if __name__ == '__main__':
     try: sys.exit(main())
-    except (KeyboardInterrupt, EOFError): print('\nStopped. Run it again to continue where it stopped.'); os._exit(130)
+    except (KeyboardInterrupt, EOFError): print('\nStopped. What is downloaded stays, also half files. Run it again to go on from here.'); os._exit(130)

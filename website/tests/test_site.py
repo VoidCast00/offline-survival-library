@@ -140,10 +140,16 @@ def parse(page):
     return t
 
 
+def titled(md):
+    """The site shows the title of another emergency page, not its file name."""
+    title = lambda m: re.match(r'# (.+)', f.read_text(encoding='utf-8'))[1] if (f := LIB / '1-emergency' / m[1]).is_file() else m[1]
+    return re.sub(r'`([\w-]+\.md)`', title, md)
+
+
 def plain(md):
     """The words of a markdown file, worked out without the site's renderer."""
     out = []
-    for line in md.split('\n'):
+    for line in titled(md).split('\n'):
         line = re.sub(r'^\s*(> ?)+', '', line)
         if re.fullmatch(r'\s*\|?[\s:|-]+\|[\s:|-]*', line):
             continue
@@ -421,7 +427,7 @@ class Main(unittest.TestCase):
             self.assertLess(time.monotonic() - t, 2, u)
         self.assertIn('The archive server does not answer', self.s.get('/archives')[2])
         page = self.s.get('/search?q=burn')[2]
-        self.assertIn('Wikipedia and the other archives were not searched', page)
+        self.assertIn('the archives were not searched', page)
         self.assertNotIn('data-from', page)
         self.assertRegex(self.s.get('/status')[2], r'Off</p><div><h2>Archives.*?bash start\.sh')
         self.assertIn('The AI is off', self.s.get('/ai')[2])
@@ -533,7 +539,7 @@ class Archive(unittest.TestCase):
     """A pretend archive server."""
     FEED = b'<?xml version="1.0"?><feed><entry><link href="/content/mdwiki_en_all_maxi_2025-11" /></entry><entry><link href="/content/zimgit-water_en_2024-08" /></entry></feed>'
     HITS = b'<rss><channel><item><title>Burn &lt;b&gt;</title><link>/content/mdwiki_en_all_maxi_2025-11/Burn</link><description>&lt;b&gt;Burn&lt;/b&gt; text</description><book><title>MDWiki</title></book></item><item><title>Bad</title><link>javascript:alert(1)</link></item></channel></rss>'
-    slow, lack = 0, ''
+    slow, lack, refuse, broken = 0, '', '', False
     BAD = b'''<html><head><title>T</title><style>x{}</style></head><body onload="evil()"><h1>Burn &amp; <i>scald</i></h1><script>evil()</script>
 <p onclick="evil()" style="color:red" class="k">Cool it. <a href="javascript:evil()">js</a> <a href="Skin?x=1#Top">skin</a> <a href="https://example.org/">out</a> <a href="../../../../catalog">up</a>
 <a href="#Later">later</a> <a href="//example.org/x">other</a></p><iframe src="/"></iframe><svg><script>evil()</script></svg><img src="data:image/png;base64,AA"><img src="https://example.org/a.png"><img src="I/a%20b.png" onerror="evil()" alt="&quot;&gt;<script>">
@@ -553,6 +559,8 @@ class Archive(unittest.TestCase):
                 time.sleep(test.slow)
                 if test.lack and test.lack in self.path:
                     return self.send_error(404)
+                if self.path.startswith('/search') and (test.broken or test.refuse and test.refuse in self.path):
+                    return self.send_error(500 if test.broken else 400)
                 kind, data = 'text/xml', test.FEED if self.path.startswith('/catalog') else test.HITS
                 if self.path.startswith('/raw/'):
                     page = test.PAGES.get(self.path.split('/content/', 1)[1])
@@ -621,7 +629,7 @@ class Archive(unittest.TestCase):
 
     def test_same_page_once_and_lists_last(self):
         item = '<item><title>{}</title><link>/content/mdwiki_en_all_maxi_2025-11/{}</link><description>d</description></item>'
-        self.HITS = ('<rss><channel>' + ''.join(item.format(t, i) for i, t in enumerate(("Highest Voted 'burn' Questions", 'Burn (disambiguation)', 'Burn', 'BURN', 'Scald', 'Fire', 'Heat', 'Sun'))) + '</channel></rss>').encode()
+        self.HITS = ('<rss><channel>' + ''.join(item.format(t, i) for i, t in enumerate(("Highest Voted 'burn' Questions", 'Burn/th', 'Burn stove/pt-br', 'Burn (disambiguation)', 'Burn', 'BURN', 'Scald', 'Fire', 'Heat', 'Sun'))) + '</channel></rss>').encode()
         x = Site(kiwix=self.url)
         try:
             self.assertEqual(re.findall(r'<h3><a [^>]*>([^<]*)', x.get('/search?q=burn&part=medical')[2]), ['Burn', 'Scald', 'Fire', 'Heat'])
@@ -650,8 +658,71 @@ class Archive(unittest.TestCase):
             self.assertIn('data-from', x.get('/search?q=burn')[2])
             self.slow = 30
             part = x.get('/search?q=burn&part=medical')[2]
-            self.assertIn('gave no answer yet', part)
+            self.assertIn('gave no answer. It is slow or busy', part)
+            self.assertIn('href="/status"', part)
             self.assertNotIn('Nothing found', part)
+        finally:
+            x.stop()
+
+    def test_stopped_is_not_slow(self):
+        x = Site(kiwix=self.url)
+        try:
+            self.assertIn('data-from', x.get('/search?q=burn')[2])
+            self.k.shutdown()
+            self.k.server_close()
+            for u in ('/search?q=burn&part=medical', '/a/mdwiki_en_all_maxi_2025-11/Burn'):
+                page = x.get(u)[2]
+                self.assertIn('has stopped', page, u)
+                self.assertNotIn('slow or busy', page, u)
+                self.assertIn('href="/status"', page, u)
+        finally:
+            x.stop()
+
+    def test_many_languages_do_not_stop_a_group(self):
+        """The real archive server answers 400 to every search that includes an archive in many languages."""
+        mixed, good = 'solar.lowtechmagazine.com_mul_all_2025-01', 'appropedia_en_all_maxi_2026-02'
+        self.FEED = f'<feed><entry><language>eng,fra</language><link href="/content/{mixed}"/></entry><entry><language>eng</language><link href="/content/{good}"/></entry></feed>'.encode()
+        self.HITS = self.HITS.replace(b'mdwiki_en_all_maxi_2025-11', good.encode())
+        self.refuse = mixed
+        x = Site(kiwix=self.url)
+        try:
+            part = x.get('/search?q=burn&part=practical')[2]
+            self.assertIn(f'/a/{good}/Burn', part)
+            self.assertIn('Burn &lt;b&gt;', part)
+            self.assertNotIn('no answer', part)
+            self.assertFalse([a for a in self.asked if a.startswith('/search') and mixed in a])
+            self.assertIn(f'/a/{mixed}/Burn', x.get(f'/archives?q=burn&book={mixed}')[2])
+            self.FEED = self.FEED.replace(b'eng,fra', b'eng')              # the list does not say it: the refusal must be enough
+            y = Site(kiwix=self.url)
+            try:
+                part = y.get('/search?q=burn&part=practical')[2]
+                self.assertIn('/Burn"', part)
+                self.assertTrue([a for a in self.asked if a.startswith('/suggest') and mixed in a])
+                self.assertNotIn('no answer', part)
+            finally:
+                y.stop()
+        finally:
+            x.stop()
+
+    def test_what_works_really_searches(self):
+        lib = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, lib)
+        for d in ('1-emergency', '3-knowledge/medical', '.index'):
+            (lib / d).mkdir(parents=True)
+        (lib / '1-emergency/burns.md').write_text('# Burns\n')
+        (lib / '3-knowledge/medical/mdwiki_en_all_maxi_2025-11.zim').write_text('x')
+        x = Site(kiwix=self.url, library=lib)
+        try:
+            self.assertRegex(x.get('/status')[2], r'Works</p><div><h2>Archives</h2><p>[^<]*A test search just worked')
+            self.assertTrue([a for a in self.asked if a.startswith('/search?')])
+        finally:
+            x.stop()
+        self.broken = True
+        x = Site(kiwix=self.url, library=lib)
+        try:
+            page = x.get('/status')[2]
+            self.assertRegex(page, r'Works in part</p><div><h2>Archives</h2><p>[^<]*the search does not work in: Medical')
+            self.assertNotIn('Everything in this copy works', page)
         finally:
             x.stop()
 
@@ -1186,6 +1257,15 @@ class Owner(unittest.TestCase):
         self.assertNotIn('start-ai.sh', ai)
         self.assertIn('This copy has no maps', maps)
         self.assertIn('no repair guides', find)
+        (self.lib / '3-knowledge/practical').mkdir(parents=True)
+        (self.lib / '3-knowledge/practical/appropedia_en_all_maxi_2026-02.zim').write_text('x')
+        (self.lib / '.index/parts.json').write_text('[{"title": "Repair guides", "about": "phones, household", "search": true, "have": false}, {"title": "Textbooks", "about": "school", "search": true, "have": false}, {"title": "Map", "have": false}]')
+        (home, shelf, broad, helps), _ = self.pages('/', '/archives', '/search?q=broken+phone+screen', '/help')
+        self.assertRegex(broad, r'Not in this copy</h2><p>These may fit your words: <b>Repair guides</b> \(phones, household\)\.</p><details>.*Textbooks')
+        self.assertNotIn('Map', broad.split('class="lacks"')[1].split('</section>')[0])
+        for page in (home, shelf, helps):
+            self.assertIn('ow-to and energy guides', page)
+            self.assertNotRegex(page.split('<main')[1], r'Wikipedia|medical sites')
         for what in ('Archives', 'AI'):
             self.assertRegex(works, r'Not in this copy</p><div><h2>' + what)
         self.assertNotIn('Ask the AI</button>', find)
@@ -1208,6 +1288,33 @@ class Owner(unittest.TestCase):
             self.assertEqual(x.get('/', host='evil.example')[0], 421)
         finally:
             x.stop()
+
+
+class Damage(unittest.TestCase):
+    def test_a_partly_damaged_index_is_noticed(self):
+        lib = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, lib)
+        (lib / '1-emergency').mkdir()
+        (lib / '1-emergency/burns.md').write_text('# Burns\n\nCool the burn with water.\n')
+        (lib / '.index').mkdir()
+        db = lib / '.index/pages.db'
+        c = sqlite3.connect(db)
+        c.execute("create virtual table pages using fts5(path unindexed, page unindexed, title, body, boost unindexed, tokenize='porter unicode61')")
+        c.executemany('insert into pages values(?,?,?,?,?)', [('1-emergency/burns.md', 1, 'Burns', 'Cool the burn with water', 1)] + [(f'2-survival/{i}.txt', 1, f'Book {i}', f'water burn word{i} ' * 60, 1) for i in range(800)])
+        c.commit()
+        c.close()
+        def state():
+            x = Site(library=lib)
+            try:
+                return re.search(r'<p class="state">([^<]*)</p><div><h2>Manuals', x.get('/status')[2])[1]
+            finally:
+                x.stop()
+        self.assertEqual(state(), 'Works')
+        data = bytearray(db.read_bytes())
+        for at in (len(data) // 3, len(data) // 2):
+            data[at:at + 20000] = b'\x5a' * 20000
+        db.write_bytes(data)
+        self.assertEqual(state(), 'Needs repair')
 
 
 class Words(unittest.TestCase):

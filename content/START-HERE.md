@@ -11,15 +11,15 @@ Emergency numbers in {{country}}: {{numbers_line}}.
 
 **Linux:** open a terminal in this folder and type `bash start.sh`. It asks once what this computer should do, and remembers it:
 
-1. **Everything here.** The library opens in the browser. If you ticked an AI, it starts too.
+1. **Everything here.** The library opens in the browser. If this copy has an AI, it starts too.
 2. **The library for everyone at home.** The same, and it shows the address to type on a phone in your Wi-Fi.
 3. **Lend its AI.** The website runs on another computer at home, and this one answers its questions.
 
-Other computers:
+**Mac:** open Terminal, type `bash `, drag `start.sh` into the window, press Enter. Not tested on a real Mac.
 
-- **Windows:** `start-ai.bat`, or `5-software\website\start-website.bat`. Neither was ever tested on real Windows. Windows cannot read a disk in a Linux format (ext4). Use exFAT for a disk that all computers can read.
-- **Mac:** open Terminal, type `bash `, drag `start.sh` into the window, press Enter. Not tested on a real Mac.
-- **No program works?** Open `1-emergency` by hand. PDFs open in any browser.
+**Windows:** double-click `start-ai.bat` and choose "Library website" in its menu. It works without an AI too. Not tested on real Windows. Windows cannot read a disk in a Linux format (ext4). Use exFAT for a disk that all computers can read.
+
+**No program works?** Open the folders by hand. The emergency pages are plain text: any text program opens a file that ends in `.md`. The books are PDFs: any browser opens them.
 
 {{notes}}## Blackout
 
@@ -33,20 +33,29 @@ Other computers:
 - Files marked OUTDATED or OLD contain advice that is wrong today. Each `INDEX.md` says what a file is good for.
 - When sources disagree: IFRC 2025, TCCC 2026, WHO, MSF and FEMA 2022 come first.
 - Never eat a wild plant or mushroom because of a book, picture or AI alone.
-- **An AI can be confidently wrong, and small AI models get doses wrong.** One gave the wrong bleach amount in a test. Read amounts only from the emergency page or the book itself.
+- **An AI can be wrong and sound sure, also with doses.** Read amounts only from the emergency page or the book itself.
 - Numbers and siren rules change. Check `1-emergency/numbers-and-sirens.md` once a year.
 
 ## Look after it
 
 - **Keep two copies** in two places.
 - **Print the pages in `1-emergency`.** The website has a page for that. Paper needs no power.
-- Phone maps need their regions downloaded while there is still internet.
-- Check the files every few months. On Linux: `sha256sum --quiet -c CHECKSUMS.sha256` in this folder. No output means all is well.
-- `BUILD-REPORT.md`, if it is there, says what could not be downloaded. To add something, run the builder again, choose this folder and tick more.
-- **Your own notes** go into a file named `MY-NOTES.md` in this folder: where the second copy is, which disk to take, addresses at home. The builder shows them on this page and never changes that file.
+- **Check the files** every few months. On Linux, in this folder: `sha256sum --quiet -c CHECKSUMS.sha256`. No output means all is well. Does it name a file? Delete that file and run the builder as below. It downloads the file again.
+- **Add or repair something** while there is internet: `bash 5-software/builder/build.sh`. Tick what you want. What you have stays. `BUILD-REPORT.md`, if it is there, says what could not be downloaded.
+- If this copy has phone apps for maps: download the map regions in the app while there is still internet.
 
-## Every file
+## Your own notes
 
-First line: what it is. Then where it is.
+Where is the second copy? Which disk do you take with you? Write it in a file named `MY-NOTES.md` in this folder. Then run `bash 5-software/builder/build.sh --update`. It needs no internet, puts your notes on this page and never changes your file.
 
-{{files}}
+**Everyone who can open the website can read your notes.** Write no passwords there, and nothing that a guest should not know.
+
+## What is where
+
+- `1-emergency`: short pages for right now
+- `2-survival`: manuals and books by topic
+- `3-knowledge`: big archives, if this copy has them
+- `4-global`: official advice for {{country}}, and maps if this copy has them
+- `5-software`: programs that work without internet
+
+`FILES.md` lists every single file and says what it is.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks that need no download: country files, page templates, lists, links, private data."""
-import os, re, shutil, subprocess, sys, tempfile, unittest
+import http.server, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, unittest
 from unittest import mock
 from pathlib import Path
 sys.dont_write_bytecode = True
@@ -132,6 +132,46 @@ class Repo(unittest.TestCase):
             self.assertIn('192.168.1.10', (lib / 'settings.json').read_text()); self.assertEqual(build.recall(lib)['parts'], ['repair']); self.assertTrue((lib / '5-software/website/server.py').is_file())
             sums = (lib / 'CHECKSUMS.sha256').read_text(); self.assertNotIn('MY-NOTES', sums); self.assertNotIn('settings.json', sums); self.assertIn('  START-HERE.md\n', sums); self.assertFalse(list(lib.rglob('*.pdf')))
         for k, c in C.items(): self.assertIn('`air-raid-and-shelling.md`', pages.numbers_page(c), k)
+
+    def test_the_library_has_its_own_builder(self):
+        with tempfile.TemporaryDirectory() as d:
+            lib = Path(d) / 'my library'; (lib / '1-emergency').mkdir(parents=True); build.remember(lib, C['PL'], {'repair'}, 'none', []); (lib / 'MY-NOTES.md').write_text('Red box.\n')
+            r = subprocess.run([sys.executable, str(R / 'build/build.py'), '--update', '--out', str(lib)], capture_output=True, text=True); self.assertEqual(r.returncode, 0, r.stderr)
+            (lib / 'START-HERE.md').unlink(); (lib / '1-emergency/burns.md').unlink(); own = lib / '5-software/builder'
+            r = subprocess.run(['bash', '5-software/builder/build.sh', '--update'], cwd=lib, capture_output=True, text=True); self.assertEqual(r.returncode, 0, r.stderr); self.assertIn('no passwords', r.stdout)
+            self.assertIn('Red box.', (lib / 'START-HERE.md').read_text()); self.assertTrue((lib / '1-emergency/burns.md').is_file()); self.assertFalse((own / '5-software').exists())
+            files = (lib / 'FILES.md').read_text(); self.assertIn('`5-software/website/server.py`', files); self.assertNotIn('builder/build', files); self.assertNotIn('Every file\n', (lib / 'START-HERE.md').read_text()); self.assertIn('builder', (lib / '5-software/INDEX.md').read_text())
+            have = {p['title']: p for p in json.loads((lib / '.index/parts.json').read_text())}; self.assertTrue(have['Repair guides']['search'] and 'phones' in have['Repair guides']['about']); self.assertFalse(have['Map of your country']['search'] or have['Linux on a USB stick']['search'])
+            r = subprocess.run(['bash', '5-software/builder/build.sh', '--dry-run', '--yes'], cwd=lib, capture_output=True, text=True); self.assertEqual(r.returncode, 0, r.stderr); self.assertIn(f'Folder: {lib.resolve()} (', r.stdout); self.assertIn('ifixit', r.stdout)
+
+    def test_questions_accept_names_and_ask_again(self):
+        o = [('PL', 'Poland'), ('GB', 'United Kingdom'), ('US', 'United States')]
+        for typed, want in ((['poland'], 'PL'), (['gb'], 'GB'), (['united', 'united s'], 'US'), (['x', '2'], 'GB'), ([''], 'PL')):
+            with mock.patch('builtins.input', side_effect=typed), mock.patch('builtins.print'): self.assertEqual(build.ask('?', o, 'PL'), want)
+
+    def test_stopping_is_immediate_and_goes_on_later(self):
+        body = b'%PDF' + bytes(3_000_000)
+
+        class Slow(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                a = int((self.headers.get('Range') or 'bytes=0-')[6:-1]); self.send_response(206 if a else 200); self.send_header('Content-Length', str(len(body) - a)); a and self.send_header('Content-Range', f'bytes {a}-{len(body) - 1}/{len(body)}'); self.end_headers()
+                try:
+                    self.wfile.write(body[a:a + 600_000]); self.wfile.flush()
+                    if not a: time.sleep(30)
+                    self.wfile.write(body[a + 600_000:])
+                except OSError: pass
+            def log_message(self, *a): pass
+        s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Slow); s.daemon_threads = True; threading.Thread(target=s.serve_forever, daemon=True).start()
+        code = f'''import os, sys; from pathlib import Path; sys.path.insert(0, {str(R / 'build')!r}); import build
+j = {{'kind': 'doc', 'path': 'a.pdf', 'bytes': {len(body)}, 'sha': '-', 'urls': ['http://127.0.0.1:{s.server_port}/a.pdf']}}; lib = Path(sys.argv[1]); print(build.still(lib, j), flush=True)
+try: build.run([j], lib, 2)
+except KeyboardInterrupt: print('stopped', flush=True); os._exit(130)'''
+        with tempfile.TemporaryDirectory() as d:
+            p = subprocess.Popen([sys.executable, '-B', '-c', code, d], stdout=subprocess.PIPE, text=True); part = Path(d, 'a.pdf.part'); end = time.monotonic() + 15
+            while (not part.exists() or part.stat().st_size < 500_000) and time.monotonic() < end: time.sleep(0.05)
+            t = time.monotonic(); p.send_signal(signal.SIGINT); out = p.communicate(timeout=10)[0]; self.assertLess(time.monotonic() - t, 3); self.assertIn('Stopping...', out); self.assertEqual(p.returncode, 130)
+            r = subprocess.run([sys.executable, '-B', '-c', code, d], capture_output=True, text=True, timeout=20); self.assertLess(int(r.stdout.split()[0]), len(body)); self.assertEqual(Path(d, 'a.pdf').read_bytes(), body)
+        s.shutdown(); s.server_close()
 
     def test_ai_tools_read_the_owners_settings(self):
         with tempfile.TemporaryDirectory() as d:

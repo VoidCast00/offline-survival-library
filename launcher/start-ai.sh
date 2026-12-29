@@ -99,7 +99,7 @@ find_bin(){ local pat f; case $OS-$ARCH in
     Linux-x64) pat='koboldcpp*linux*x64*';; Linux-arm64) pat='koboldcpp*linux*arm64*';; macOS-arm64) pat='koboldcpp*mac*arm64*';; Windows-*) pat='koboldcpp*.exe';; *) pat='';; esac
   if [ -n "$pat" ]; then for f in "$AI"/$pat "$HERE"/$pat "$HERE"/runtime/$pat; do case $f in *.txt|*.json) continue;; esac; [ -f "$f" ] && { BIN=$f; return 0; }; done; fi
   [ -z "$FAKE_RAM" ] && f=$(command -v koboldcpp) && { BIN=$f; return 0; }
-  BINWHY="There is no AI program (KoboldCpp) here for $OS on $ARCH."; case $ARCH in x64) BINWHY="$BINWHY To add one, run the builder (build.sh) again with internet, choose this library and tick an AI.";; esac; return 1; }
+  BINWHY="There is no AI program (KoboldCpp) here for $OS on $ARCH."; case $ARCH in x64) BINWHY="$BINWHY To add one, open a terminal in the library folder while there is internet, run: bash 5-software/builder/build.sh   and tick an AI.";; esac; return 1; }
 find_bin
 
 # ---------- models ----------
@@ -212,7 +212,12 @@ start_kiwix(){ local t exe port zims=() z pat; [ -n "$ROOT" ] || return
   [ -z "$exe" ] && exe=$(command -v kiwix-serve)
   for z in "$ROOT"/3-knowledge/*/*.zim "$ROOT"/4-global/*/*.zim; do [ -f "$z" ] && zims+=("$z"); done
   [ -n "$exe" ] && [ ${#zims[@]} -gt 0 ] && port=$(free_port 8091) && KIWIX_PORT=$port || { say 'Archives (Wikipedia and others): not available here. The documents still work.'; return; }
-  start "$WORK/kiwix.log" "$exe" --address="$([ "$ROLE" = website ] && echo 0.0.0.0 || echo 127.0.0.1)" --port="$port" --nodatealiases --blockexternal --skipInvalid --attachToProcess=$$ "${zims[@]}"; local n=0
+  # The archive server refuses to search an archive with many languages, and every group with it. A list that names only the first language helps.
+  local mg list="$WORK/archives.xml" at=() what=("${zims[@]}"); mg=$(dirname "$exe")/kiwix-manage; rm -f "$list" "$list.new"
+  if [ -x "$mg" ]; then for z in "${zims[@]}"; do "$mg" "$list.new" add "$z" >/dev/null 2>&1; done      # one by one: a damaged file stops only itself
+    sed 's/\(language="[a-z]*\),[a-z,]*"/\1"/' "$list.new" > "$list" 2>/dev/null && [ -s "$list" ] && what=(--library "$list"); fi
+  [ "$ROLE" = website ] || at=(--address=127.0.0.1)       # without an address it answers the whole home network
+  start "$WORK/kiwix.log" "$exe" "${at[@]}" --port="$port" --nodatealiases --blockexternal --skipInvalid --attachToProcess=$$ "${what[@]}"; local n=0
   say "Opening ${#zims[@]} archives..."; while [ $n -lt 180 ] && kill -0 "$LASTPID" 2>/dev/null; do case $(http 3 "127.0.0.1:$port" /catalog/v2/root.xml | tr -d '\0' | head -c 3000) in *'<feed'*) export KIWIX_URL="http://127.0.0.1:$port"; say "Archives (Wikipedia and others): started from this disk, ${#zims[@]} files."; return;; esac; sleep 1; n=$((n+1)); done
   say "Archives (Wikipedia and others): could not start, see $WORK/kiwix.log. The documents still work."; }
 
@@ -260,8 +265,8 @@ no_ai(){ # reason
   [ "$ROLE" = website ] && say 'A stronger PC at home can lend its AI: on the website, open "Ask the AI".'
   [ $DRY = 1 ] && exit 0
   PORT=''; basics; [ -n "$ROLE" ] && [ -z "$WEBPORT" ] && website
-  while :; do say ''; say '1) Emergency pages  2) Library website  3) Search the documents  5) Quit'; printf '> '; read -r k || finish 0
-    case $k in 1|'') pages;; 2) website;; 3) if [ -n "$PY" ] && [ -n "$ASK" ]; then printf 'Search for: '; read -r q; [ -n "$q" ] && "$PY" "$ASK" --no-ai -- "$q"; else say 'Searching needs Python 3.'; fi;; 5|q) finish 0;; esac; done; }
+  while :; do say ''; say '1) Emergency pages  2) Library website  3) Search the documents  4) Quit'; printf '> '; read -r k || finish 0
+    case $k in 1|'') pages;; 2) website;; 3) if [ -n "$PY" ] && [ -n "$ASK" ]; then printf 'Search for: '; read -r q; [ -n "$q" ] && "$PY" "$ASK" --no-ai -- "$q"; else say 'Searching needs Python 3.'; fi;; 4|5|q) finish 0;; esac; done; }
 # how ask.py should work with this setup
 ask_style(){ local i=$(part "$1" 1) c=$(part "$1" 4) fast=0; THINK=${M_THINK[$i]} MODE=auto SRC=34000 NSRC=6
   { [ "$(part "$1" 6)" = 1 ] && [ "$(part "$1" 7)" = 0 ]; } || [ $UNIFIED = 1 ] && fast=1
@@ -273,7 +278,7 @@ ask_style(){ local i=$(part "$1" 1) c=$(part "$1" 4) fast=0; THINK=${M_THINK[$i]
 if [ ! -t 0 ] && [ $DRY = 0 ] && [ $YES = 0 ] && [ $NOAI = 0 ] && [ -z "$LIBRARY_NO_TERMINAL" ]; then   # double-clicked: open a window
   for t in x-terminal-emulator konsole xfce4-terminal kitty alacritty xterm; do have $t && LIBRARY_NO_TERMINAL=1 exec $t -e bash "${BASH_SOURCE[0]}"; done; have gnome-terminal && LIBRARY_NO_TERMINAL=1 exec gnome-terminal -- bash "${BASH_SOURCE[0]}"; fi
 trap 'finish 0' EXIT; trap 'finish 130' INT TERM HUP
-say 'OFFLINE LIBRARY AI'; say ''; say 'This computer'
+[ -n "$ROLE" ] || { say 'OFFLINE SURVIVAL LIBRARY'; say ''; }; say 'This computer'
 say "  System     $OS, $ARCH processor, $CORES cores$([ $ARCH = x64 ] && { [ $AVX2 = 1 ] && echo '' || echo ' (old: no AVX2)'; })"
 say "  Memory     $(gb "$RAM"), $(gb "$FREE") free now"
 if [ ${#GPUS[@]} = 0 ]; then say '  Graphics   no separate card found'; else for g in "${GPUS[@]}"; do say "  Graphics   $g"; done; fi
@@ -299,7 +304,7 @@ EOF
   [ -n "$USERMODEL" ] && { [ -f "$USERMODEL" ] && add_model "$USERMODEL" && USERIDX=$ADDED || say "Not a usable model file: $USERMODEL"; }
   sort_models; choose
   while :; do say ''
-    if [ $BEST -lt 0 ]; then if [ ${#M_PATH[@]} = 0 ]; then WHY='no AI model file (.gguf) was found. To add one, run the builder (build.sh) again with internet, choose this library and tick an AI.'; else WHY="$(gb "$FREE") of free memory is too little for the smallest model."; [ $((RAM/2)) -gt "$FREE" ] && WHY="$WHY Close other programs and start again."; fi
+    if [ $BEST -lt 0 ]; then if [ ${#M_PATH[@]} = 0 ]; then WHY='no AI model file (.gguf) was found. To add one, open a terminal in the library folder while there is internet, run: bash 5-software/builder/build.sh   and tick an AI.'; else WHY="$(gb "$FREE") of free memory is too little for the smallest model."; [ $((RAM/2)) -gt "$FREE" ] && WHY="$WHY Close other programs and start again."; fi
       { [ $DRY = 1 ] || [ $YES = 1 ]; } && no_ai "$WHY"; say "No AI: $WHY"; say 'p) type the path of a model   n) go on without AI'; printf '> '; read -r k || finish 0; [ "$k" = p ] || no_ai "$WHY"
     else
       [ -n "$USERIDX" ] && for i in "${!OPTS[@]}"; do [ "$(part "${OPTS[$i]}" 1)" = "$USERIDX" ] && { BEST=$i; break; }; done; USERIDX=''

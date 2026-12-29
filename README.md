@@ -2,7 +2,7 @@
 
 Build your own library for the day the internet, the power, the water or the doctor is gone. One command downloads manuals, medical books, maps, Wikipedia and a small website onto a disk. After that, **nothing needs the internet**.
 
-You choose the **country** and the **size**. Everything is in English.
+You choose the **country** and the **size**. The pages and books are in English.
 
 > **Read this first.** This is not medical advice. No doctor has checked the emergency pages. They are short versions of guides from the Red Cross, WHO, MSF, FEMA and others, with page numbers so you can check them. If you can call for help, call for help.
 
@@ -16,7 +16,9 @@ cd offline-survival-library
 ./build.sh
 ```
 
-It asks for your country and the folder. Then it shows **a list to tick, with the size of every part and the total**. Nothing is downloaded before you say yes:
+No `git`? Press the green button **Code** on this page, then **Download ZIP**, and unpack it. Start it with `bash build.sh`.
+
+It asks for your country (a number or its name) and the folder. Then it shows **a list to tick, with the size of every part and the total**. The choice `small` is already ticked. Nothing is downloaded before you say yes:
 
 ```
 More books (the most important ones always come along)
@@ -26,8 +28,8 @@ Making and repairing
   14  [x]   1.4 GB  Survival and how-to collections: low-cost technology, knots, water, ...
   16  [ ]   4.3 GB  Repair guides: iFixit: phones, computers, household, step by step ...
 
-Total: 6.8 GB
-To download: 6.8 GB, about 18 minutes at 50 Mbit/s. Free on this disk: 134 GB.
+Total: 8.5 GB
+To download: 8.5 GB, about 23 minutes at 50 Mbit/s. Free on this disk: 134 GB.
 ```
 
 Type numbers to tick or untick. Type `c` to **customize**: then every single book, archive and program has its own box, the biggest first, so you can leave out what you will not use. `c 18` opens only part 18.
@@ -37,22 +39,27 @@ Or type one of these ready-made choices:
 | Choice | Download | What is in it |
 |---|---|---|
 | `pocket` | about 0.5 GB | 24 emergency pages, 63 manuals and books, the website with search |
-| `small` | about 7 GB | + medical encyclopedia, how-to and energy guides, map of your country, phone apps |
-| `medium` | about 35 GB | + repair guides, most-read Wikipedia articles, more medicine, questions and answers, Linux on USB |
-| `full` | about 87 GB | + all of English Wikipedia (text) |
+| `small` | 7 to 10 GB, depending on the map | + medical encyclopedia, how-to and energy guides, map of your country, phone apps |
+| `medium` | 34 to 40 GB | + repair guides, most-read Wikipedia articles, more medicine, questions and answers, Linux on USB |
+| `full` | 87 to 105 GB | + all of English Wikipedia (text) |
 
 The emergency pages, the books they name and the website always come along, about 260 MB.
 
-**Want more later, or stopped halfway?** Run it again and choose the same folder. It knows what you chose, keeps what you have, and only fetches what is new.
+**How long does it take?** The download, and then 5 to 20 minutes to make everything searchable. The line with the percent says how much is left.
 
-**A newer version of this project?** This renews the pages, the website and the tools of your library. It downloads no books or archives and deletes nothing:
+**Stop and go on:** Ctrl+C stops it at once. Run it again and choose the same folder: it knows what you ticked, keeps what you have, also half files, and only fetches the rest. Adding something later works the same way.
+
+**After that you do not need this folder any more.** The library has its own copy of the builder. To add or repair something, open a terminal in the library folder:
 
 ```
-git pull
+bash 5-software/builder/build.sh
+```
+
+**A newer version of this project?** Get it (`git pull`, or a new ZIP) and run this. It renews the pages, the website and the tools of your library, downloads no books or archives and deletes nothing. Your settings (`settings.json`) and notes (`MY-NOTES.md`) stay as they are:
+
+```
 ./build.sh --update --out /media/me/usb-disk/library
 ```
-
-Your own settings (`settings.json`) and notes (`MY-NOTES.md`, shown in START-HERE) stay as they are.
 
 **All of Wikipedia is too much?** It is more than half of `full`. Leave it out and tick "Wikipedia, introductions only" (14 GB): the first lines of every article, and whole articles with pictures for the most-read ones.
 
@@ -77,6 +84,8 @@ The numbers and sirens come from official sources, named on the page and checked
 
 ## Use it
 
+Everything is explained in `START-HERE.md` in the library. In short:
+
 In the library folder, run:
 
 ```
@@ -85,19 +94,19 @@ bash start.sh
 
 It asks once what this computer should do, and remembers it:
 
-1. **Everything here.** The website opens in the browser: emergency pages, manuals, search, and a page that prints everything. If you ticked an AI, it checks the computer and starts one that fits.
+1. **Everything here.** The website opens in the browser: emergency pages, manuals, search, and a page that prints everything. If the computer has an AI, it starts one that fits. It looks in the library, and also for KoboldCpp and model files that you already have in your home folder or on other disks. Type `n` for no AI.
 2. **The library for everyone at home.** The same, and phones and computers in your Wi-Fi can read too. It shows the address to type.
 3. **Lend its AI.** The website runs on another computer, for example a small home server, and this stronger PC answers its questions. You connect them once: the website shows a code and you type it here. No address to set and no port to open on this PC.
 
-- **No program at all:** open the folder `1-emergency`. The pages are plain text, the books are PDFs.
+**No program at all?** Open the folder `1-emergency`. The pages are plain text, the books are PDFs.
 
-**Private by default.** The builder only talks to the sites it downloads from. The website and the AI run on your own computer, and only that computer can open them. No ports are opened and nothing is sent anywhere, unless you choose 2 above. Then everyone in your home network can read it. For a server that is always on, see [website/README.md](website/README.md).
+**Private by default.** The builder only talks to the sites it downloads from. The website and the AI run on your own computer, and only that computer can open them. If you choose 2, everyone in your home network can read the library, also your notes. Nothing goes to the internet. For a server that is always on, see [website/README.md](website/README.md).
 
 ## About the AI
 
 It is optional. It searches the library first, answers from what it found, and names the page.
 
-**Small models get things wrong, also doses.** In our tests one gave the wrong amount of bleach for drinking water. Never act on an AI answer alone for medicine, water, wounds, gas, electricity or wild food.
+**An AI can be wrong and sound sure, also with doses.** In our tests a small one gave the wrong amount of bleach for drinking water. Never act on an AI answer alone for medicine, water, wounds, gas, electricity or wild food.
 
 | Choice | What you get |
 |---|---|

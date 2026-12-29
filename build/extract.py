@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'ai/tools/vendor'))
 from bs4 import BeautifulSoup
-from fetch import get, say
+from fetch import get, say, together
 
 COLLECTIONS = ('zimgit-water', 'zimgit-food-preparation', 'zimgit-knots', 'zimgit-medicine', 'zimgit-post-disaster', 'usda-2015')
 
@@ -42,7 +42,7 @@ def one(f):
 
 def documents(lib):
     todo = [f for d in ('2-survival', '4-global') for f in sorted((lib / d).rglob('*')) if f.suffix in ('.pdf', '.epub', '.html')]
-    with ThreadPoolExecutor(6) as ex: return [x for x in ex.map(one, todo) if x]
+    return [x for x in together(one, todo, 6) if x]
 
 
 def collections(lib, base):
@@ -67,6 +67,6 @@ def collections(lib, base):
         if len(text.split()) < 60: return f'{name}: "{d["ti"]}" has no text (a scan)'
         o = out / name / f"{d['_id'][-3:]}-{re.sub(r'[^a-z0-9]+', '-', d['ti'].lower()).strip('-')[:70]}.txt"; o.parent.mkdir(parents=True, exist_ok=True)
         o.write_text(f"Title: {d['ti']}\nAuthor: {d['aut']}\nAbout: {d['dsc']}\nOriginal: {re.sub(r'_20[0-9-]+$', '', z)} :: {path}\n{text}", encoding='utf-8')
-    with ThreadPoolExecutor(6) as ex: bad += [x for x in ex.map(pull, jobs) if x]
+    bad += [x for x in together(pull, jobs, 6) if x]
     if jobs: say(f'  {len(jobs)} guides from the collections')
     return bad

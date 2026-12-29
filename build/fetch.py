@@ -1,13 +1,23 @@
 """Downloads: resumable, checked, and polite. Standard library only."""
+from concurrent.futures import ThreadPoolExecutor
 import hashlib, re, threading, time, urllib.error, urllib.request
 from pathlib import Path
 
 AGENT = {'User-Agent': 'offline-survival-library-builder/1.0'}
 SAY = threading.Lock()
+GOT = [0]                       # bytes downloaded since the start, for the progress line
 
 
 def say(*a):
     with SAY: print(*a, flush=True)
+
+
+def together(work, things, workers):
+    """list(map(work, things)) with several threads. Ctrl+C ends it at once and does not wait for the running ones."""
+    ex = ThreadPoolExecutor(workers); jobs = [ex.submit(work, x) for x in things]
+    try: return [j.result() for j in jobs]
+    except KeyboardInterrupt: print('\nStopping...', flush=True); raise
+    finally: ex.shutdown(wait=False, cancel_futures=True)
 
 
 def size(n):
@@ -47,12 +57,10 @@ def download(url, target, tries=5):
             q = urllib.request.Request(url, headers=AGENT | ({'Range': f'bytes={have}-'} if have else {}))
             with urllib.request.urlopen(q, timeout=60) as r:
                 resumed = r.status == 206 and (r.headers.get('Content-Range') or '').startswith(f'bytes {have}-')
-                left = r.headers.get('Content-Length'); mark = time.monotonic()
+                left = r.headers.get('Content-Length')
                 with open(part, 'ab' if resumed else 'wb') as f:
-                    total = (have if resumed else 0) + int(left or 0)
                     while b := r.read(1 << 18):
-                        f.write(b); got += len(b)
-                        if total > 3e8 and time.monotonic() - mark > 30: mark = time.monotonic(); say(f'  ... {target.name}: {size(f.tell())} of {size(total)}')
+                        f.write(b); got += len(b); GOT[0] += len(b)
                 if left and got < int(left): raise OSError('the connection stopped early')
             return part
         except urllib.error.HTTPError as e:

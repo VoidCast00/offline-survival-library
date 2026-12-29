@@ -87,7 +87,7 @@ if (-not $FAKE) { foreach ($d in @($env:TEMP, $env:LOCALAPPDATA, $env:USERPROFIL
     $WORK = $t; try { $DISK = Div ((New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($t))).AvailableFreeSpace) 1048576 } catch { $DISK = 1000 }; if ($DISK -ge 1000) { break } } }
 
 # ---------- the AI program ----------
-$BIN = ''; $script:BINWHY = "There is no AI program (KoboldCpp) here for $OS on $ARCH."; if ($ARCH -eq 'x64') { $script:BINWHY += ' To add one, run the builder (build.sh) again with internet, choose this library and tick an AI.' }
+$BIN = ''; $script:BINWHY = "There is no AI program (KoboldCpp) here for $OS on $ARCH."; if ($ARCH -eq 'x64') { $script:BINWHY += ' To add one, open a terminal in the library folder while there is internet, run: bash 5-software/builder/build.sh   and tick an AI.' }
 $pat = switch ("$OS-$ARCH") { 'Linux-x64' { 'koboldcpp*linux*x64*' } 'Linux-arm64' { 'koboldcpp*linux*arm64*' } 'macOS-arm64' { 'koboldcpp*mac*arm64*' } default { if ($OS -eq 'Windows' -and $ARCH -ne 'x86') { 'koboldcpp*.exe' } } }
 if ($pat) { foreach ($d in @($AI, $HERE, (P2 $HERE 'runtime'))) { $f = Get-ChildItem -LiteralPath $d -Filter $pat -File | Where-Object { $_.Extension -notin '.txt', '.json' } | Select-Object -First 1; if ($f) { $BIN = $f.FullName; break } } }
 
@@ -265,7 +265,7 @@ if ($REUSE) { $PORT = $PORT0; $THINK = 'low'; $MODE = 'auto'; $SRC = 34000; $NSR
   if ($USERMODEL) { if ((Test-Path -LiteralPath $USERMODEL) -and (AddModel $USERMODEL)) { $USER1 = $script:ADDED } else { Say "Not a usable model file: $USERMODEL" } }
   SortModels; Choose
   while ($true) { Say
-    if ($BEST -lt 0) { if (-not $MODELS.Count) { $WHY = 'no AI model file (.gguf) was found. To add one, run the builder (build.sh) again with internet, choose this library and tick an AI.' } else { $WHY = "$(Gb $FREE) of free memory is too little for the smallest model."; if ((Div $RAM 2) -gt $FREE) { $WHY += ' Close other programs and start again.' } }
+    if ($BEST -lt 0) { if (-not $MODELS.Count) { $WHY = 'no AI model file (.gguf) was found. To add one, open a terminal in the library folder while there is internet, run: bash 5-software/builder/build.sh   and tick an AI.' } else { $WHY = "$(Gb $FREE) of free memory is too little for the smallest model."; if ((Div $RAM 2) -gt $FREE) { $WHY += ' Close other programs and start again.' } }
       if ($DRY -or $YES) { NoAi $WHY }; Say "No AI: $WHY"; Say 'p) type the path of a model   n) go on without AI'; if ((Ask '> ') -ne 'p') { NoAi $WHY } }
     else {
       if ($null -ne $USER1) { for ($i = 0; $i -lt $OPTS.Count; $i++) { if ($OPTS[$i].m.id -eq $USER1) { $BEST = $i; break } }; $USER1 = $null }

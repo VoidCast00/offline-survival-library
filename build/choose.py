@@ -18,8 +18,8 @@ def numbers(text, top):
     return out
 
 
-def duration(b):
-    m = b * 8 / 50e6 / 60
+def duration(b, speed=50e6):
+    m = b * 8 / max(speed, 1) / 60
     return 'about a minute' if m < 2 else f'about {round(m)} minutes' if m < 90 else f'about {m / 60:.0f} hours'
 
 

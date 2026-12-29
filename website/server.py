@@ -110,6 +110,7 @@ MINI, BEST_OF = 'wikipedia_en_all_mini', 'wikipedia_en_top_maxi'       # every a
 MAPS = 'maps_'                     # maps need the archive server's own page
 LISTS = ('zimgit-', 'usda-')       # only a list of PDFs made by a script; the texts are in collections-text
 LISTING = re.compile(r"^(Highest Voted|Newest|Recently Active|Unanswered) '|^(Category|Portal|Template):|\(disambiguation\)$")      # pages that only list other pages
+FOREIGN = re.compile(r'/[a-z]{2,3}(-[a-z]+)?$')            # "Rocket stove/th": the same page in another language
 STOP = set('a an and are as at be by can could do does for from has have how i if in into is it its me my of on or our should so some that the their then there they this to use using was we what when where which who why will with would you your get need make much many happens happened someone somebody'.split())
 INLINE = {'.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8',
           '.htm': 'text/html; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg'}
@@ -120,7 +121,7 @@ READABLE = ('.pdf', '.epub', '.html', '.htm', '.txt', '.md')
 CSP = "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 LOOPBACK = ('localhost', '127.0.0.1', '::1')
 SETTINGS = 'settings.json'
-MORE = 'To add it, run the builder (<code>build.sh</code>) again while there is internet. Choose this library and tick what you want. What you have stays.'
+MORE = 'To add something while there is internet: open a terminal in the library folder, run <code>bash 5-software/builder/build.sh</code> and tick what you want. What you have stays.'
 
 
 class NotFound(Exception):
@@ -181,7 +182,7 @@ class Library:
         self.db_path = self.root / '.index' / 'pages.db'
         self.files, self.dirs, self.warnings = {}, {}, {}
         self.country, self.numbers, self.servers, self.ais = '', [], [], []
-        self.parts, self.problems = [], []       # what the builder put in; what the owner should repair
+        self.parts, self.lacks, self.problems = [], [], []       # what the builder put in; what the owner should repair
         self.db_slots = threading.Semaphore(3)
         self.load()
 
@@ -201,9 +202,11 @@ class Library:
             self.numbers_from_text()
         self.settings(c)
         try:
-            self.parts = [(str(p['title']), bool(p['have'])) for p in json.loads((self.root / '.index' / 'parts.json').read_text(encoding='utf-8'))]
+            found = json.loads((self.root / '.index' / 'parts.json').read_text(encoding='utf-8'))
+            self.parts = [(str(p['title']), bool(p['have'])) for p in found]
+            self.lacks = [(str(p['title']), str(p.get('about', ''))) for p in found if p.get('search') and not p['have']]
         except (OSError, ValueError, KeyError, TypeError):
-            self.parts = []
+            self.parts, self.lacks = [], []
         todo, seen = [d for d in ('2-survival', '3-knowledge', '4-global', '5-software')], set()
         while todo:
             d = todo.pop()
@@ -368,7 +371,7 @@ class Library:
             raise NotFound
         ds, fs = set(), set()
         for x in real.iterdir():
-            if x.name.startswith('.') or x.name in ('INDEX.md', 'vendor', 'static', 'tests', '__pycache__') or not self.has(f'{d}/{x.name}'):
+            if x.name.startswith('.') or x.name in ('INDEX.md', 'vendor', 'static', 'tests', 'builder', '__pycache__') or not self.has(f'{d}/{x.name}'):
                 continue
             (ds if x.is_dir() else fs).add(f'{d}/{x.name}')
         fs = {f for f in fs if self.original(f) == f}
@@ -415,7 +418,7 @@ class Library:
     def search(self, text):
         """-> dict(emergency, documents, partial, error). Results: (rel, page, snippet html)."""
         w = words(text)
-        res = {'emergency': [], 'documents': [], 'partial': False, 'error': ''}
+        res = {'emergency': [], 'documents': [], 'partial': False, 'error': '', 'sure': 0}        # sure: emergency pages with all the words
         if not w:
             return res
         both = ' AND '.join(f'"{x}"' for x in w)
@@ -449,6 +452,7 @@ class Library:
                 path, page = db.execute('select path, page from pages where rowid=?', (rid,)).fetchone()
                 if self.has(path):
                     s = re.sub(r'\[[^\[\]]*(\]|$)', '', self.snippet(db, rid, expr))        # source numbers are noise here
+                    res['sure'] += expr is not either or len(w) == 1
                     res['emergency'].append((path, page, re.sub(r'^( ?\.\.\. )[^\[\]]{0,40}\]', r'\1', s)))
             count = {}
             for rid, (path, page, expr) in docs.items():
@@ -470,16 +474,27 @@ class Library:
             res['emergency'] = self.scan(w)
         return res
 
+    whole = (None, False)        # what was found out about the search index: (its size and time, is it undamaged)
+
     def index_works(self):
-        db = None
+        """Searches like a visitor, and reads the whole index once: damage in the middle shows only there."""
         try:
-            db = self.connect()
-            return bool(db.execute("select rowid from pages where pages match '\"water\" OR \"burn\"' limit 1").fetchone())
-        except (sqlite3.Error, OSError):
+            s = self.db_path.stat()
+        except OSError:
             return False
-        finally:
-            if db:
-                db.close()
+        if self.whole[0] != (s.st_size, s.st_mtime):
+            db = None
+            try:
+                db = self.connect()
+                db.set_progress_handler(None, 0)
+                self.whole = (s.st_size, s.st_mtime), db.execute('pragma quick_check(1)').fetchone()[0] == 'ok'
+            except (sqlite3.Error, OSError):
+                self.whole = (s.st_size, s.st_mtime), False
+            finally:
+                if db:
+                    db.close()
+        r = self.search('water burn') if self.whole[1] else {'error': 'damaged'}
+        return not r['error'] and bool(r['documents'] or r['emergency'])
 
     def fits(self, w, rels):
         """Does an emergency page have a word in its title, or all the words in its text?"""
@@ -548,6 +563,8 @@ class Kiwix:
         self.link, self.port = link.rstrip('/') if link else None, 8090
         self.base, self.books, self.checked = None, {}, 0.0
         self.icons, self.drawn = {}, {}          # archive -> address of its icon, and the pictures we already have
+        self.mixed = set()                       # archives in many languages: the server refuses to search their text
+        self.tried = {}                          # group -> (when, state) of the last real search made for the page "What works"
         self.lock, self.done = threading.Lock(), threading.Event()
         self.busy = False
         self.slots, self.quick, self.pages = threading.Semaphore(2), threading.Semaphore(4), threading.Semaphore(4)
@@ -570,7 +587,9 @@ class Kiwix:
                 pics[urllib.parse.unquote(a[1].decode('utf-8', 'replace'))] = b[1].decode()
         if b'<feed' not in data[:500]:
             raise ValueError
-        return {re.sub(r'_\d{4}-\d\d[a-z]?$', '', b): b for b in (urllib.parse.unquote(x.decode('utf-8', 'replace')) for x in found)}, pics
+        mixed = {urllib.parse.unquote(a[1].decode('utf-8', 'replace')) for e in data.split(b'<entry>')[1:]
+                 if b',' in (re.search(rb'<language>([^<]*)', e) or [b'', b''])[1] and (a := re.search(rb'href="/content/([^"/]+)"', e))}
+        return {re.sub(r'_\d{4}-\d\d[a-z]?$', '', b): b for b in (urllib.parse.unquote(x.decode('utf-8', 'replace')) for x in found)}, pics, mixed
 
     def icon(self, book):
         """The small picture (PNG) of an archive, or None."""
@@ -599,7 +618,7 @@ class Kiwix:
             if good or len(results) == len(set(self.known)):
                 with self.lock:
                     self.base = good
-                    self.books, self.icons = results.get(good) or ({}, {})
+                    self.books, self.icons, self.mixed = results.get(good) or ({}, {}, set())
                     self.checked = time.monotonic()
                 self.done.set()
         ts = [threading.Thread(target=one, args=(b,), daemon=True) for b in dict.fromkeys(self.known)]
@@ -624,6 +643,17 @@ class Kiwix:
         self.done.wait(wait)
         return self.base
 
+    def listens(self):
+        """Is a program there at all? A busy one takes the call, a stopped one does not."""
+        for base in dict.fromkeys(self.known):
+            u = urllib.parse.urlsplit(base)
+            try:
+                socket.create_connection((u.hostname, u.port or 80), 1.5).close()
+                return True
+            except OSError:
+                continue
+        return False
+
     def check(self):
         """Like up(), but asks the archive server now."""
         with self.lock:
@@ -633,10 +663,26 @@ class Kiwix:
         return self.up(5)
 
     def search(self, names, text, n=12):
-        """List of (title, path, snippet, book), or None when there was no answer in time."""
-        if not self.up() or not self.slots.acquire(timeout=4):
+        """List of (title, path, snippet, book), or None when there was no answer in time.
+        An archive in many languages can only be asked for its titles, and must not stop the others."""
+        if not self.up():
             return None
         books = [self.books[b] for b in names if b in self.books] or names     # full names: the server does not know every short one
+        odd = [b for b in books if b in self.mixed]
+        found = [] if len(odd) == len(books) else self.pages_with([b for b in books if b not in odd], text, n)
+        if found == 'refused':
+            odd, found = books, []
+        for b in odd[:6]:
+            t = self.titles(b, text, 4)
+            if t is None:
+                return found or None
+            found = (found or []) + [(name, f'/content/{b}/{urllib.parse.quote(path)}', '', '') for name, path in t]
+        return found
+
+    def pages_with(self, books, text, n):
+        """The search of the archive server: a list, None for no answer, 'refused' when it does not want to search these archives."""
+        if not self.slots.acquire(timeout=4):
+            return None
         query = urllib.parse.urlencode([('books.name', b) for b in books] + [('pattern', text), ('format', 'xml'), ('pageLength', n)])
 
         def work():
@@ -644,7 +690,7 @@ class Kiwix:
                 try:
                     data = self.get(f'{self.base}/search?{query}', KIWIX_SEARCH_WAIT)
                 except urllib.error.HTTPError as e:
-                    return [] if e.code == 404 else None
+                    return [] if e.code == 404 else 'refused' if e.code == 400 else None
                 out = []
                 for i in ET.fromstring(data).iter('item'):
                     def g(k):
@@ -656,6 +702,23 @@ class Kiwix:
             finally:
                 self.slots.release()
         return in_time(work, KIWIX_SEARCH_WAIT + 0.5)
+
+    def probe(self, groups, wait):
+        """Make one real search in every group: {key: 'ok' | 'slow' | 'bad'}. Waits at most `wait` seconds; a late answer counts the next time."""
+        def one(key, names):
+            start, big = time.monotonic(), [b for b in names if b.startswith(SLOW)]
+            rest, state = [b for b in names if b not in big], 'ok'
+            if any(self.titles(self.books.get(b, b), 'water', 2) is None for b in big) or rest and self.search(rest, 'water', 2) is None:
+                state = 'bad' if time.monotonic() - start < 3.5 else 'slow'          # an error comes at once
+            self.tried[key] = (time.monotonic(), state)
+        fresh = lambda k: k in self.tried and time.monotonic() - self.tried[k][0] < (300 if self.tried[k][1] == 'ok' else 5)
+        ts = [threading.Thread(target=one, args=g, daemon=True) for g in groups if not fresh(g[0])]
+        for x in ts:
+            x.start()
+        end = time.monotonic() + wait
+        for x in ts:
+            x.join(max(0, end - time.monotonic()))
+        return {k: self.tried[k][1] if fresh(k) else 'slow' for k, _ in groups}
 
     def titles(self, book, text, n=8):
         """Pages of one archive whose title starts with or contains the words: [(title, path)], or None when there was no answer in time.
@@ -752,7 +815,7 @@ class Site:
         s = re.sub(r'^/(?:[^/]+/)*?library/(?=[1-5]-)', '', s.strip().rstrip('/'))      # a full path on some computer
         if re.fullmatch(r'[\w-]+\.md', s) and self.lib.has(f'1-emergency/{s}') and s != 'INDEX.md':
             return f'/emergency/{s[:-3]}', self.lib.title(f'1-emergency/{s}')
-        if re.match(r'[1-5]-[a-z]+(/|$)', s) or s in ('AI-GUIDE.md', 'START-HERE.md'):
+        if re.match(r'[1-5]-[a-z]+(/|$)', s) or s in ('AI-GUIDE.md', 'START-HERE.md', 'FILES.md'):
             p = self.lib.has(s)
             if p:
                 return self.href(s, p.is_dir()), self.lib.title(s) if not p.is_dir() else 'Open this folder'
@@ -796,7 +859,8 @@ class Site:
             if not u:
                 return None
             return u, f'{self.lib.title(rel)}' + (f', page {page}' if page else '')
-        md = Markdown(None if plain else self.link_for, None if plain else cite, prefix)
+        name_only = lambda s: ('', hit[1]) if re.fullmatch(r'[\w-]+\.md', s) and (hit := self.link_for(s)) else None        # on paper there is nothing to tap
+        md = Markdown(name_only if plain else self.link_for, None if plain else cite, prefix)
         parts, title, main = [], '', True
         for head, body in split_sections(text):
             if head is None:
@@ -868,7 +932,7 @@ class Site:
             tiles = ''.join(f'<li><a href="/emergency/{q(n)}"><strong>{E(t)}</strong>{f"<span>{E(h)}</span>" if h else ""}</a></li>' for n, t, h in rows)
             out.append(f'<section class="group {css}"><h2>{E(head)}</h2><ul class="tiles" role="list">{tiles}</ul></section>')
         rest = [('/browse/2-survival', 'Manuals', 'Books on first aid, water, food, power, shelter, war and repair.'),
-                ('/archives', 'Archives', 'Wikipedia, medical and repair sites. Needs the archive server.'),
+                ('/archives', 'Archives', (k := self.archive_kinds())[0].upper() + k[1:] + '. Needs the archive server.'),
                 ('/browse/4-global', 'Maps and local advice', 'Offline maps, and official advice for your country.' if self.lib.has('4-global/maps') else 'Official advice for your country. This copy has no maps.'),
                 ('/browse/5-software', 'Software', 'Readers and tools that install without internet.'),
                 ('/ai', 'Ask the AI', 'How to start it, and when not to trust it.' if self.has_ai() or self.lib.ais or self.wire.key else 'How to add one, or connect a PC that has one.' if self.public else 'This copy has no AI. How to add one.'),
@@ -1078,15 +1142,17 @@ class Site:
         out = ['<h1>Search</h1>', self.search_form(text)]
         if not text:
             out.append('<p>Type two or three words, for example <a href="/search?q=boil+water">boil water</a> or <a href="/search?q=tourniquet">tourniquet</a>. Use English words.</p>'
-                       f'<p>It looks in the emergency pages and the manuals{", then in Wikipedia and the other archives" if self.there("/archives") else ""}.</p>')
+                       f'<p>It looks in the emergency pages and the manuals{", then in the archives: {self.archive_kinds()}" if self.there("/archives") else ""}.</p>')
             return self.frame('Search', '\n'.join(out), '/search')
         r = self.lib.search(text)
         if r['error']:
             out.append(f'<p class="note" role="status">{E(r["error"])}</p>')
         em, later, docs, li = '', False, {}, []
         if r['emergency']:
-            rows = ''.join(f'<li><h3><a href="{self.href(p)}">{E(self.lib.title(p))}</a></h3><p>{s}</p></li>' for p, _, s in r['emergency'])
-            em = f'<section class="hits em" id="em"><h2>Emergency pages</h2><ul role="list">{rows}</ul></section>'
+            rows = [f'<li><h3><a href="{self.href(p)}">{E(self.lib.title(p))}</a></h3><p>{s}</p></li>' for p, _, s in r['emergency']]
+            n = max(r['sure'], 3)                # pages with only one of the words are folded, never left out
+            fold = f'<details><summary>Show {len(rows) - n} more with only part of your words</summary><ul role="list">{"".join(rows[n:])}</ul></details>' if len(rows) > n else ''
+            em = f'<section class="hits em" id="em"><h2>Emergency pages</h2><ul role="list">{"".join(rows[:n])}</ul>{fold}</section>'
             w = words(text)
             # books go first only when they have every word, no emergency page has them all, and no title fits
             later = bool(r['documents']) and not r['partial'] and len(w) > 1 and not self.lib.fits(w, [p for p, _, _ in r['emergency']])
@@ -1113,6 +1179,10 @@ class Site:
             jump[0], jump[1] = jump[1], jump[0]
         if len(jump) > 1:
             out.append('<nav class="found" aria-label="Results on this page"><ul role="list">' + ''.join(f'<li><a href="#{i}">{t}</a></li>' for i, t in jump) + '</ul></nav>')
+        lacks = self.not_searched(text) if archives else ''
+        weak = not r['sure'] and r['partial'] and 'These may fit' in lacks        # nothing here fits well, but a missing part might: say so first
+        if weak:
+            out.append(lacks)
         if later:
             out.append('<p>The emergency pages have only part of your words. They are <a href="#em">further down</a>.</p>')
         else:
@@ -1126,7 +1196,27 @@ class Site:
         if not li and not em and not r['error']:
             out.append(f'<p class="note" role="status">Nothing found{" in the emergency pages and manuals" if archives else ""}. Try other or fewer words. Use English words.</p>')
         out.append(archives or f'<p class="next">This copy has no archives: no Wikipedia, no repair guides, no question sites. {MORE}</p>')
+        if not weak:
+            out.append(lacks)
         return self.frame(f'Search: {text}', '\n'.join(out), '/search')
+
+    def not_searched(self, text):
+        """The books and archives that this copy does not have. The ones that seem to fit the words are named first."""
+        if not self.lib.lacks:
+            return ''
+        stem = lambda x: re.escape(x[:-1] if len(x) > 4 and x.endswith('s') else x)
+        fit = [(t, a) for t, a in self.lib.lacks if any(re.search(r'(?i)\b' + stem(x), f'{t} {a}') for x in words(text))]
+        rest = [t for t, a in self.lib.lacks if (t, a) not in fit]
+        named = f'<p>These may fit your words: {"; ".join(f"<b>{E(t)}</b> ({E(a)})" if a else f"<b>{E(t)}</b>" for t, a in fit)}.</p>' if fit else ''
+        more = f'<details><summary>{"The others" if fit else "Show them"}</summary><p>{", ".join(map(E, rest))}</p></details>' if rest else ''
+        return f'<section class="lacks"><h2>Not in this copy</h2>{named or "<p>This copy leaves out some books and archives.</p>"}{more}<p>{MORE}</p></section>'
+
+    def archive_kinds(self):
+        """What the archives on this disk are about, in words, for the texts that name them."""
+        names = ' '.join(b for _, rows in self.shelf() for b, *_ in rows)
+        kinds = [t for t, k in (('Wikipedia', 'wikipedia_en_(?!medicine)'), ('medical sites', 'mdwiki|medlineplus|nhs|irp|wikipedia_en_medicine|zimgit-medicine'), ('repair guides', 'ifixit'),
+                                ('how-to and energy guides', 'appropedia|energypedia|lowtech|cd3wd|zimgit|usda'), ('questions and answers', 'stackexchange'), ('textbooks', 'wikibooks'), ('maps', MAPS)) if re.search(k, names)]
+        return ', '.join(kinds[:-1]) + ' and ' + kinds[-1] if len(kinds) > 1 else kinds[0] if kinds else 'big websites'
 
     def groups_here(self):
         """The groups of archives that the archive server has: [(key, name, [short names])]"""
@@ -1141,7 +1231,7 @@ class Site:
         if not groups:
             if self.kiwix.up():
                 return ''
-            body = '<p class="note" role="status"><b>The archive server does not answer</b>, so Wikipedia and the other archives were not searched. <a href="/status">See what works right now</a>.</p>'
+            body = '<p class="note" role="status"><b>The archive server does not answer</b>, so the archives were not searched. <a href="/status">See what works right now</a>.</p>'
         elif everything:
             body = ''.join(self.archive_part(k, text) for k, _, _ in groups)
         else:
@@ -1150,12 +1240,17 @@ class Site:
         return f'<section class="hits" id="archives"><h2>Archives</h2>{body}</section>'
 
     @staticmethod
-    def tidy(hits):
-        """Pages that only list other pages go last, and the same article from several archives stands there once."""
+    def tidy(hits, once=True):
+        """Pages in other languages and pages that only list other pages go last, and the same article from several archives stands there once."""
         best = {}
-        for r in sorted(hits, key=lambda r: bool(LISTING.search(r[0]))):
-            best.setdefault(r[0].lower(), r)
+        for r in sorted(hits, key=lambda r: 2 * bool(FOREIGN.search(r[0])) + bool(LISTING.search(r[0]))):
+            best.setdefault(r[0].lower() if once else r[1], r)
         return list(best.values())
+
+    def silent(self):
+        """Why the archive server gave no answer, and where to read what to do."""
+        return (('It is slow or busy. Wikipedia can take a minute the first time.' if self.kiwix.listens() else '<b>The archive server has stopped.</b> Waiting does not help.')
+                + ' <a href="/status">See what works</a>.')
 
     def archive_part(self, key, text):
         """The best few pages of one group of archives. The search page fetches this."""
@@ -1180,7 +1275,7 @@ class Site:
         if best:
             out += self.hit_list(best[:BEST])
         if lost:
-            out += f'<p class="note">{"Part of this group" if best else "This group"} gave no answer yet: the archive server is slow or busy. <a href="{more}">Try it again</a></p>'
+            out += f'<p class="note">{"Part of this group" if best else "This group"} gave no answer. {self.silent()} <a href="{more}">Try it again</a></p>'
         elif best:
             out += f'<p><a href="{more}">More from this group<span class="hide">: {name}</span></a></p>'
         else:
@@ -1214,7 +1309,7 @@ class Site:
 
     def hit_list(self, hits, show_book=True):
         return '<ul role="list">' + ''.join(
-            f'<li><h3><a href="/a/{q(urllib.parse.unquote(link[9:]))}">{E(t)}</a></h3>{f"""<p class="meta">{E(b)}</p>""" if show_book else ""}<p>{E(s)}</p></li>' for t, link, s, b in hits) + '</ul>'
+            f'<li><h3><a href="/a/{q(urllib.parse.unquote(link[9:]))}">{E(t)}</a></h3>{f"""<p class="meta">{E(b or self.book_title(link.split("/")[2]))}</p>""" if show_book else ""}<p>{E(s)}</p></li>' for t, link, s, b in hits) + '</ul>'
 
     def archives(self, text='', topic='medical', book='', full=False):
         text = text.strip()[:200]
@@ -1237,7 +1332,7 @@ class Site:
             out.append(f'<nav class="found" aria-label="Groups of archives"><ul role="list">{links}</ul></nav>' if links else '' if base else self.archive_help())
             names, here = next(([b for b in n if b in books] or n) for k, _, n in ARCHIVE_TOPICS if k == topic), {'topic': topic}
         else:
-            out = ['<h1>Archives</h1><p class="lead">Copies of Wikipedia, medical sites, repair guides and maps.</p>', '' if base else self.archive_help(), self.search_form()]
+            out = ['<h1>Archives</h1><p class="lead">Offline copies: ' + self.archive_kinds() + '.</p>', '' if base else self.archive_help(), self.search_form()]
             names, here = [], {}
         if text and base:
             res = []
@@ -1245,7 +1340,7 @@ class Site:
             if single:
                 t = self.kiwix.titles(single, text)
                 if t is None:
-                    res.append('<p class="note" role="status">The archive server is slow and gave no titles yet. Reload this page to try again.</p>')
+                    res.append(f'<p class="note" role="status">No titles yet. {self.silent()} Reload this page to try again.</p>')
                 if t:
                     res.append('<ul role="list" class="titles">' + ''.join(f'<li><a href="/a/{q(single)}/{q(path)}">{E(name)}</a></li>' for name, path in t) + '</ul>')
             if single and names[0].startswith(SLOW) and not full:
@@ -1256,9 +1351,9 @@ class Site:
                 hits = self.kiwix.search(names, ' '.join(words(text)) or text)
                 if hits is None:
                     direct = f'{self.pub}/search?' + urllib.parse.urlencode([('books.name', books.get(b, b)) for b in names] + [('pattern', text)])
-                    res.append(f'<p class="note" role="status">The archive server is slow or busy and gave no answer yet. Try again in a minute, or <a href="{E(direct)}">search on the archive server itself</a>.</p>')
+                    res.append(f'<p class="note" role="status">No answer yet. {self.silent()} Try again in a minute, or <a href="{E(direct)}">search on the archive server itself</a>.</p>')
                 elif hits:
-                    res.append(('<h3 class="sub">Pages with these words</h3>' if res else '') + self.hit_list(hits if 'book' in here else self.tidy(hits), 'book' not in here))
+                    res.append(('<h3 class="sub">Pages with these words</h3>' if res else '') + self.hit_list(self.tidy(hits, 'book' not in here), 'book' not in here))
                 elif not res:
                     res.append(f'<p class="note" role="status">Nothing found. Try other or fewer words{"" if "book" in here else ", or another group"}.</p>')
             out.append(f'<section class="hits" id="results"><h2>Results for {E(text)}</h2>{"".join(res)}</section>')
@@ -1472,7 +1567,7 @@ class Site:
         pages = len(self.lib.emergencies())
         rows.append(('on', 'Emergency pages', f'{pages} pages. They need nothing else.', '') if pages else ('bad', 'Emergency pages', 'The folder <code>1-emergency</code> is empty.', f'<p>{MORE}</p>'))
         rows.append(('on', 'Manuals and their search', 'You can read and search them.', '') if self.lib.index_works() else
-                    ('bad', 'Manuals and their search', 'The search index is missing or damaged. The manuals can still be opened, and the emergency pages are still searched.', '<p>Run the builder (<code>build.sh</code>) again and choose this library. It makes a new index.</p>'))
+                    ('bad', 'Manuals and their search', 'The search index is missing or damaged. The manuals can still be opened, and the emergency pages are still searched.', '<p>Open a terminal in the library folder and run <code>bash 5-software/builder/build.sh --update</code>. It makes a new index and needs no internet.</p>'))
         rows += [self.archive_state(), ('', 'AI', '', '')]
         state, _, why, how = self.ai_state(fresh=True)
         rows[-1] = (state, 'AI', why, how + ('<p><a href="/ai">Ask the AI</a></p>' if state == 'on' else ''))
@@ -1489,38 +1584,52 @@ class Site:
 
     def archive_state(self):
         disk = [(b, f) for _, rows in self.shelf() for b, f, _, _ in rows if self.lib.has(f)]
-        title = 'Archives (Wikipedia and others)'
+        title = 'Archives'
         if not disk:
             return 'none', title, 'This copy has no archives.', f'<p>{MORE}</p>'
         if not self.kiwix.check():
-            start = ('<p>On the computer with this website: ' if self.public and not self.local else '<p>') + 'close the website with Ctrl+C, open a terminal in the library folder and run <code>bash start.sh</code>. It starts the archives too. If you run your own archive server (kiwix-serve), start that one again.</p>'
+            start = ('<p>On the computer with this website: c' if self.public and not self.local else '<p>C') + 'lose the website with Ctrl+C, open a terminal in the library folder and run <code>bash start.sh</code>. It starts the archives too. If you run your own archive server (kiwix-serve), start that one again.</p>'
             return 'off', title, f'{len(disk)} are on the disk, but the archive server does not answer. It is a second program that opens them.', start
         lost = [f for b, f in disk if b not in self.kiwix.books.values()]
         if lost:
-            return 'part', title, f'{len(disk) - len(lost)} of {len(disk)} can be opened. The archive server does not show these:', '<ul>' + ''.join(f'<li><code>{E(f)}</code></li>' for f in lost) + '</ul><p>Start the archive server again. If it stays like this, the file may be damaged: run the builder (<code>build.sh</code>) again, it checks the files.</p>'
-        return 'on', title, f'{len(disk)} can be opened and searched.' if len(disk) > 1 else 'It can be opened and searched.', ''
+            return 'part', title, f'{len(disk) - len(lost)} of {len(disk)} can be opened. The archive server does not show these:', '<ul>' + ''.join(f'<li><code>{E(f)}</code></li>' for f in lost) + '</ul><p>Start the archive server again. If it stays like this, the file may be damaged: delete that file and run <code>bash 5-software/builder/build.sh</code>. It downloads it again.</p>'
+        groups = self.groups_here()
+        names, state = {k: t for k, t, _ in groups}, self.kiwix.probe([(k, b) for k, _, b in groups], 6)
+        bad, slow = [names[k] for k in names if state[k] == 'bad'], [names[k] for k in names if state[k] == 'slow']
+        if bad:
+            return 'part', title, f'{len(disk)} can be opened, but the search does not work in: {", ".join(bad)}.', '<p>Start the archive server again. Until then, open one archive on the page <a href="/archives">Archives</a> and search there.</p>'
+        if slow:
+            return 'on', title, f'{len(disk)} can be opened. The search in {", ".join(slow)} has not answered yet. The first search after a start can take a minute.', '<p>Check again in a minute.</p>'
+        return 'on', title, f'{len(disk)} can be opened and searched. A test search just worked.' if len(disk) > 1 else 'It can be opened and searched. A test search just worked.', ''
 
     def help(self):
-        links = ''.join(f'<li><a href="/read/{f}">{t}</a></li>' for f, t in (('START-HERE.md', 'START HERE: the full guide and file list'), ('AI-GUIDE.md', 'Guide for the AI')) if self.lib.has(f))
+        links = ''.join(f'<li><a href="/read/{f}">{t}</a></li>' for f, t in (('START-HERE.md', 'START HERE: the guide for this disk'), ('FILES.md', 'Every file and what it is'), ('AI-GUIDE.md', 'Asking the AI')) if self.lib.has(f))
         bad = ''.join(f'<p class="note" role="alert"><b>Needs repair:</b> {E(x)}</p>' for x in self.lib.problems)
-        phone = '<p>You can open this library on other devices in your Wi-Fi. The address was shown when the website was started. If this page is already open on another device, use the same address there.</p>' if self.public else '''<p>Right now only this computer can open the library. To use it on a phone in the same Wi-Fi:</p><ol>
+        phone = f'''<p>Every phone and computer in your Wi-Fi can open this library. Type this address in its browser:</p><p><code>{E(self.seen_at())}</code></p>''' if self.public else '''<p>Right now only this computer can open the library. To use it on a phone in the same Wi-Fi:</p><ol>
 <li>Stop the website: press Ctrl+C in the window where it runs.</li>
 <li>Open a terminal in the library folder and run <code>bash start.sh --ask</code>. Choose <b>2, the library for everyone at home</b>.</li>
 <li>It shows an address. Type it in the browser of the phone.</li></ol>
-<p>Everyone in the same network can then read the library. Do not do this in a public Wi-Fi.</p>'''
+<p>Everyone in the same network can then read the library, also your notes in START HERE. Do not do this in a public Wi-Fi.</p>'''
         where = '' if self.public else f'<p>The library folder on this PC: <code>{E(str(self.lib.root))}</code></p>'
+        zoom = 'Spread two fingers on the screen, or make the text bigger in the menu of the browser.' if self.phone else 'Press Ctrl and + or Ctrl and -. On a Mac: Cmd.'
+        then = f', then the archives ({self.archive_kinds()})' if self.there('/archives') else ''
+        paper = len(self.lib.emergencies())
         return self.frame('Help', f'''<h1>Help</h1>{bad}
 <h2>Something does not work?</h2>
-<p><a href="/status">What works right now</a> shows what is on, what is off and what to do. It also lists what is in this copy.</p>
+<p><a href="/status">What works right now</a> tests everything, says what is off and what to do. It also lists what is in this copy.</p>
 <h2>Searching</h2>
-<p>There is one search for everything. Emergency pages come first, then the manuals, then Wikipedia and the other archives. Two or three English words work best.</p>
+<p>There is one search for everything. Emergency pages come first, then the manuals{then}. Two or three English words work best.</p>
 <h2>Reading</h2><ul>
-<li>Text too small or too big? Press Ctrl and + or Ctrl and -.</li>
-<li>The browser's Back button takes you back from a PDF.</li>
-<li>If a PDF does not open, choose "Read as text".</li>
-<li>Low battery? Lower the screen brightness first.</li></ul>
-<h2>Numbers like [1: p. 257]</h2>
-<p>They show where a sentence comes from: source 1, page 257 of the PDF. Select one to check it. A phone shows the text of that page, a PC shows the PDF.</p>
+<li><b>Text too small or too big?</b> {zoom}</li>
+<li><b>Colours and a dark screen:</b> the two round buttons at the top. A dark screen saves battery on many phones.</li>
+<li><b>Back:</b> the Back button of the browser takes you back from a PDF.</li>
+<li><b>A PDF does not open?</b> Choose "Read as text".</li></ul>
+<h2>What the marks mean</h2><ul>
+<li><b>Numbers like [1: p. 257]</b> show where a sentence comes from: source 1, page 257 of the PDF. Select one to check it. A phone shows the text of that page, a PC shows the PDF.</li>
+<li><b>A yellow box</b> above a book says what is wrong with it, for example that it is old. Read it first.</li>
+<li><b>Mixed quality</b> means: nobody has checked this text. Trust the emergency pages and the manuals more.</li></ul>
+<h2>On paper</h2>
+<p><a href="/print">Print the emergency pages</a>. It is one document with all {paper} pages, about 45 sheets of A4 if you print on one side. A single page has its own print button.</p>
 <h2 id="phone">On a phone</h2>{phone}
 <h2>More</h2><ul>{links}</ul>{where}''', '/help')
 
@@ -1827,8 +1936,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except (NotFound, OSError) as e:
             title = site.book_title(book)
             gone = isinstance(e, NotFound)
-            text = 'This page is not in the archive. Many archives leave out some pages to save space.' if gone else 'The archive server is slow or busy. Try again in a minute.'
-            return self.html(site.frame('Not in this archive' if gone else 'Please wait', f'{site.archive_crumbs(book, title)}<h1>{"Not in this archive" if gone else "Please wait"}</h1><p class="lead">{text}</p>{site.book_search(book)}', '/archives'), 404 if gone else 503)
+            text = 'This page is not in the archive. Many archives leave out some pages to save space.' if gone else site.silent()
+            return self.html(site.frame('Not in this archive' if gone else 'No answer', f'{site.archive_crumbs(book, title)}<h1>{"Not in this archive" if gone else "No answer"}</h1><p class="lead">{text}</p>{site.book_search(book)}', '/archives'), 404 if gone else 503)
         with r:
             kind = r.headers.get_content_type()
             if kind in ('text/html', 'application/xhtml+xml'):

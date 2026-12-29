@@ -29,6 +29,11 @@
       "short": "Police"
     },
     {
+      "number": "991",
+      "for": "Power failure",
+      "local": "pogotowie energetyczne"
+    },
+    {
       "number": "992",
       "for": "Gas leak",
       "local": "pogotowie gazowe"

@@ -79,7 +79,10 @@ class Markdown:
                 c = c[1:-1] if len(c) > 2 and c[0] == c[-1] == ' ' and c.strip() else c
                 hit = self.link_for(c)
                 code = f'<code>{E(c)}</code>'
-                out.append(f'<a href="{E(hit[0])}" title="{E(hit[1])}">{code}</a>' if hit else code)
+                if hit and re.fullmatch(r'[\w-]+\.md', c) and hit[1]:            # another page: its title says more than its file name
+                    out.append(f'<a href="{E(hit[0])}">{E(hit[1])}</a>' if hit[0] else f'<em>{E(hit[1])}</em>')
+                else:
+                    out.append(f'<a href="{E(hit[0])}" title="{E(hit[1])}">{code}</a>' if hit else code)
             elif m['bold'] is not None:
                 out.append(f'<strong>{self.inline(m["bold"])}</strong>')
             elif m['ital'] is not None:

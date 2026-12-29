@@ -74,7 +74,7 @@
         else {
           box.removeAttribute('data-from');
           box.querySelector('.note').className = 'note';
-          box.querySelector('.note').textContent = 'No answer. Reload the page to try again.';
+          box.querySelector('.note').innerHTML = 'No answer. Reload the page to try again, or <a href="/status">see what works</a>.';
         }
         next();
       }
