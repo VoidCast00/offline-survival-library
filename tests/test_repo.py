@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Checks that need no download: country files, page templates, lists, links, private data."""
-import re, subprocess, sys, tempfile, unittest
+import os, re, subprocess, sys, tempfile, unittest
+from unittest import mock
 from pathlib import Path
 sys.dont_write_bytecode = True
 R = Path(__file__).resolve().parent.parent; sys.path.insert(0, str(R / 'build'))
-import pages  # noqa: E402
+import build, choose, pages  # noqa: E402
 CODES = sorted(f.stem for f in (R / 'countries').glob('*.json')); C = {k: pages.load(R / 'countries', k) for k in CODES}
 rows = lambda n: [l.split('\t') for l in (R / 'lists' / n).read_text(encoding='utf-8').splitlines() if l and not l.startswith('#')]
 DOCS = {a[0] for a in rows('documents.tsv')}
@@ -51,8 +52,52 @@ class Repo(unittest.TestCase):
         self.assertEqual({a[0] for a in rows('descriptions.tsv')}, DOCS)
 
     def test_plans(self):
-        for args, want in ((['--country', 'SK', '--size', 'pocket'], '1-emergency'), ):
-            r = subprocess.run([sys.executable, str(R / 'build/build.py'), *args, '--dry-run', '--yes'], capture_output=True, text=True); self.assertEqual(r.returncode, 0, r.stderr); self.assertIn('4-global/slovakia/', r.stdout); self.assertNotIn('.gguf', r.stdout)
+        r = subprocess.run([sys.executable, str(R / 'build/build.py'), '--country', 'Slovakia', '--size', 'pocket', '--dry-run', '--yes'], capture_output=True, text=True); self.assertEqual(r.returncode, 0, r.stderr); self.assertIn('4-global/slovakia/', r.stdout); self.assertNotIn('.gguf', r.stdout); self.assertNotIn('.zim', r.stdout)
+
+    def cat(self, k, extra=()):
+        with mock.patch.object(build, 'map_size', lambda m: 20_000_000_000 if 'united-states' in m or 'usa' in m else 500_000_000): return build.catalogue(C[k], C, extra)
+
+    def test_every_file_belongs_to_a_part(self):
+        for k in CODES:
+            for j in self.cat(k): self.assertIn(j['part'], set(build.PARTS) | {'', 'readers', 'ai'}, j['path'])
+        used = {j['part'] for k in CODES for j in self.cat(k)}; self.assertEqual(set(build.PARTS) - used, set())
+
+    def test_only_the_own_country(self):
+        """A map or an official guide of another country must not come along."""
+        for k in CODES:
+            got = {j['path'] for j in build.plan(self.cat(k), build.preset('full'), 'none')}
+            self.assertEqual({Path(p).stem for p in got if '/maps/' in p}, set(C[k]['maps']), k)
+            self.assertEqual({p.split('/')[1] for p in got if p.startswith('4-global/') and '/maps/' not in p} - {pages.slug(C[k])}, set(), k)
+
+    def test_nothing_ticked_still_has_every_source(self):
+        have = {j['path'] for j in build.plan(self.cat('PL'), set(), 'none')}
+        for p in (R / 'content/emergency').glob('*.md'):
+            for f in re.findall(r'`(2-survival/[^`]+\.\w+)`', p.read_text(encoding='utf-8')): self.assertIn(f, have, p.name)
+
+    def test_helpers_come_with_what_needs_them(self):
+        f = lambda parts, ai='none': ' '.join(j['path'] for j in build.plan(self.cat('PL'), parts, ai))
+        self.assertNotIn('kiwix', f({'book-food'})); self.assertIn('kiwix-tools_linux', f({'repair'})); self.assertNotIn('koboldcpp', f({'repair'}))
+        self.assertIn('koboldcpp', f({'ai-small'}, 'standard')); self.assertIn('abliterated', f({'ai-small'}, 'uncensored')); self.assertNotIn('abliterated', f({'ai-small'}, 'standard')); self.assertNotIn('4B', f({'ai-small'}, 'standard'))
+
+    def tick(self, *typed, chosen=None, free=10**12):
+        with mock.patch('builtins.input', side_effect=typed), mock.patch('builtins.print') as out:
+            got = choose.tick(build.PARTS, self.cat('PL'), chosen or build.preset('pocket'), build.preset, build.ORDER, build.plan, [], free, 'always', 'x')
+        return got, '\n'.join(' '.join(map(str, c.args)) for c in out.call_args_list)
+
+    def test_the_list_to_tick(self):
+        ids = list(build.PARTS); n = ids.index('repair') + 1
+        self.assertEqual(self.tick('')[0], build.preset('pocket')); self.assertEqual(self.tick(str(n), '')[0], build.preset('pocket') | {'repair'}); self.assertEqual(self.tick(str(n), str(n), '')[0], build.preset('pocket'))
+        self.assertEqual(self.tick('medium', '')[0], build.preset('medium')); self.assertIsNone(self.tick('q')[0]); self.assertEqual(self.tick('1-3, 5', '')[0], build.preset('pocket') - set(ids[:3]) - {ids[4]})
+        got, text = self.tick('99', '0', 'abc', '3-1', ''); self.assertEqual((got, text.count('I did not understand')), (build.preset('pocket'), 4))
+        got, text = self.tick('full', '', 'pocket', '', free=5 * 10**9); self.assertEqual(got, build.preset('pocket')); self.assertIn('NOT ENOUGH SPACE', text); self.assertIn('does not fit', text)
+        self.assertIn('Total: 34', self.tick('medium', '')[1])
+
+    def test_choices_are_remembered(self):
+        with tempfile.TemporaryDirectory() as d:
+            lib = Path(d); self.assertEqual(build.recall(lib), {}); build.remember(lib, C['PL'], {'repair', 'ai-small'}, 'uncensored', ['CZ'])
+            self.assertEqual(build.recall(lib), {'country': 'PL', 'parts': ['ai-small', 'repair'], 'ai': 'uncensored', 'maps': ['CZ']})
+            r = subprocess.run([sys.executable, str(R / 'build/build.py'), '--country', 'CZ', '--size', 'pocket', '--out', d, '--yes'], capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0); self.assertIn('is for Poland', r.stdout); self.assertIn('Nothing was changed', r.stderr); self.assertEqual(os.listdir(d), ['.build'])
 
     def test_nothing_private(self):
         """No home folders, e-mail addresses, private network addresses or machine names."""

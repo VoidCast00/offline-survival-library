@@ -30,6 +30,8 @@ COLLECTED = '3-knowledge/collections-text/water/005-water.txt'
 DEAD = 'http://127.0.0.1:9'          # nothing listens there
 COUNTRY = json.loads((LIB / '.index/country.json').read_text(encoding='utf-8'))
 NUMS = [n for n, _ in COUNTRY['numbers']]
+sys.path.insert(0, str(SERVER.parent))
+import server  # noqa: E402
 PAGES = sorted(p.stem for p in (LIB / '1-emergency').glob('*.md') if p.name != 'INDEX.md')
 
 
@@ -249,7 +251,10 @@ class Main(unittest.TestCase):
                 for u in re.findall(r'href="([^"]+)"', span):
                     m = re.fullmatch(r'/(?:file|read)/([^#?]+)(?:(?:#|\?)page=(\d+))?', u)
                     got.append((urllib.parse.unquote(m[1]), int(m[2]) if m[2] else None))
-            self.assertEqual(got, want, n)
+            gone = {rel for rel, _ in want if not (LIB / rel).is_file()}      # a file that could not be downloaded has no link
+            for rel in gone:
+                self.assertIn(f'`{rel}`', (LIB / 'BUILD-REPORT.md').read_text(encoding='utf-8'), 'missing, but not in the report')
+            self.assertEqual(got, [x for x in want if x[0] not in gone], n)
             for rel, p in got:
                 total += 1
                 self.assertTrue((LIB / rel).is_file(), rel)
@@ -382,6 +387,12 @@ class Main(unittest.TestCase):
         self.assertLess(page.index('Emergency pages</h2>'), page.index('Manuals and documents</h2>'))
         self.assertIn('/emergency/no-clean-water', page)
         self.assertRegex(page, r'/file/[^"]+\.pdf#page=\d+')
+        page = self.s.get('/search?q=paracetamol+dose')[2]                   # the medicine book first, not pages about water
+        self.assertLess(page.index('Manuals and documents</h2>'), page.index('Emergency pages</h2>'))
+        self.assertRegex(page.split('Manuals and documents</h2>')[1][:1500], r'^.*?<h3><a href="[^"]*msf-essential-drugs')
+        for q in ('someone+bleeding+heavily', 'bleeding', 'how+much+bleach', 'make+water+safe+to+drink', 'phone+broken+screen', 'burn', 'baby+not+breathing', 'frozen+feet'):
+            page = self.s.get('/search?q=' + q)[2]
+            self.assertLess(page.index('Emergency pages</h2>'), page.index('Manuals and documents</h2>') if 'Manuals and documents</h2>' in page else 10**9, q)
         for q in ('"', "'", '""" OR', 'a AND', 'NEAR(', 'title:x', '*', '-', '^burn', 'burn*', '(((', '\\', '%', 'x' * 900, 'žltá voda', '日本語', '\x00', '\x02\x03', '<script>alert(1)</script>',
                   "'; drop table pages; --", 'OR AND NOT', 'the', '{}[]', '112', ' ', 'water ' * 30, '\ud83d\ude00'.encode('utf-16', 'surrogatepass').decode('utf-16')):
             u = '/search?q=' + urllib.parse.quote(q)
@@ -773,6 +784,100 @@ class AskAI(unittest.TestCase):
         self.assertIn('stopped answering', self.wait(self.ask()))
         self.broken = False
         self.assertIn('class="answer', self.wait(self.ask()))
+
+
+class Owner(unittest.TestCase):
+    """Settings, what is missing, and sharing: a small library made by hand, as the builder would write it."""
+    NUMS = '{"code": "XX", "name": "Testland", "numbers": [["111", "Ambulance"], ["222", "Fire"]]}'
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.lib = Path(self.tmp.name) / 'lib'
+        for d in ('1-emergency', '.index', '2-survival', '4-global', '5-software/ai/tools'):
+            (self.lib / d).mkdir(parents=True)
+        (self.lib / '1-emergency/burns.md').write_text('# Burns\n\n## Do this first\n\n1. Cool the burn.\n')
+        (self.lib / 'START-HERE.md').write_text('# START HERE\n\nEmergency numbers in Testland: **111** (ambulance), **222** (fire).\n')
+        (self.lib / 'INDEX.md').write_text('# Index\n')
+        (self.lib / '5-software/ai/tools/ask.py').write_text('')
+        (self.lib / '.index/country.json').write_text(self.NUMS)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def pages(self, *urls, args=()):
+        x = Site(*args, library=self.lib)
+        try:
+            return [x.get(u)[2] for u in urls], x.first
+        finally:
+            x.stop()
+
+    def test_numbers_survive_a_broken_file(self):
+        for text in (self.NUMS + '\n"ai": ["http://192.168.1.10:5001"]\n', '', '{}', '[]'):
+            (self.lib / '.index/country.json').write_text(text)
+            (home, helps), _ = self.pages('/', '/help')
+            for n in ('111', '222'):
+                self.assertIn(f'<b>{n}</b>', home, text)
+            self.assertIn('country.json is missing or damaged', helps)
+        (self.lib / 'START-HERE.md').unlink()
+        (home,), _ = self.pages('/')
+        self.assertIn('href="/emergency/numbers-and-sirens"><b>Emergency numbers', home)      # never an empty bar
+
+    def test_settings_mistakes_are_named(self):
+        good = 'http://192.168.1.10:5001'
+        for text, bad in (('{"ai": ["%s"]}' % good, ''), ('{"ai": "%s/"}' % good, ''), ('"ai": ["%s"]' % good, 'cannot be read'), ('{"ai": ["%s"}' % good, 'cannot be read'),
+                          ('[1]', 'cannot be read'), ('{"ai": ["192.168.1.10"]}', 'is not an address'), ('{"ai": 5}', 'is not an address')):
+            (self.lib / 'settings.json').write_text(text)
+            (home, ai, helps, raw, doc), _ = self.pages('/', '/ai', '/help', '/file/settings.json', '/doc/settings.json')
+            self.assertIn('<b>111</b>', home, text)
+            for p in (ai, helps):
+                self.assertEqual('Needs repair' in p, bool(bad), text)
+                self.assertIn(bad, p)
+            for p in (raw, doc):
+                self.assertNotIn('5001', p)
+
+    def test_says_what_is_missing(self):
+        (self.lib / '.index/parts.json').write_text('[{"title": "Emergency pages", "have": true}, {"title": "Repair guides", "have": false}]')
+        (ai, maps, find, helps), _ = self.pages('/ai', '/browse/4-global', '/search?q=phone+repair', '/help')
+        self.assertIn('This copy has no AI', ai)
+        self.assertNotIn('start-ai.sh', ai)
+        self.assertIn('This copy has no maps', maps)
+        self.assertIn('no repair guides', find)
+        self.assertRegex(helps, r'Not in this copy</h3><ul><li>Repair guides</li>')
+        for p in (ai, maps, find, helps):
+            self.assertIn('build.sh', p)
+
+    def test_share(self):
+        x = Site('--share', '--open', library=self.lib) if server.home_addresses() else self.skipTest('no home network')
+        try:
+            end = time.monotonic() + 5
+            while 'Ctrl+C' not in x.first and time.monotonic() < end:
+                x.first += x.p.stdout.readline()
+            near = re.findall(r'^ +http://([\d.]+):(\d+)$', x.first, re.M)
+            self.assertTrue(near, x.first)
+            for a, port in near:
+                self.assertEqual(int(port), x.port)
+                self.assertEqual(x.get('/', host=f'{a}:{port}')[0], 200)
+            self.assertNotIn('0.0.0.0', x.first)
+            self.assertEqual(x.get('/', host='evil.example')[0], 421)
+        finally:
+            x.stop()
+
+
+class Words(unittest.TestCase):
+    def test_tables_keep_every_character(self):
+        table = ' Age        Weight      100 mg      500 mg\n\n 1 year     10 kg       1 tab       -\n\n 9 years    30 kg       -           1 tab <b>\n'
+        text = 'Paracetamol & more\n' + table + '\nDuration\n  As needed'
+        got = server.columns(text)
+        self.assertEqual(html_unescape(re.sub(r'</?span[^>]*>', '', got)), text)
+        self.assertEqual(got.count('class="grid"'), 1)
+        self.assertRegex(got, r'(?s)Age.*500 mg.*9 years.*&lt;b&gt;</span>')
+        self.assertNotIn('grid', server.columns('One line.\nTwo   words only.\nThree.'))
+
+    def test_previews_have_no_table_marks(self):
+        got = server.Library.mark('Bleach table\n| Clear water | 6% bleach |\n|---|---|\n| 1 litre | 2 drops |')
+        self.assertNotIn('|', got)
+        self.assertNotIn('---', got)
+        self.assertIn('2 drops', got)
 
 
 class SmallCopy(unittest.TestCase):

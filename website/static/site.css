@@ -194,6 +194,7 @@ h1.small a:hover{text-decoration:underline}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem 1.6rem;margin:1rem 0 .3rem}
 .jump input{font:1rem var(--sans);width:5.5rem;min-height:2.7rem;padding:.4rem;border:2px solid var(--rule);border-radius:3px;background:var(--field);color:var(--ink)}
 .page{background:var(--paper);border:1px solid var(--line);padding:1rem;margin:.6rem 0;font:.86rem/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
+.page .grid{display:block;white-space:pre;overflow-x:auto;overflow-wrap:normal}
 .page.prose{font:1.05rem/1.6 var(--sans);white-space:pre-line}
 .turn{display:flex;justify-content:space-between;gap:1rem;margin-top:1rem}
 .turn a{border:2px solid var(--rule);border-radius:3px;padding:.7rem 1rem;font-weight:700;color:var(--ink);text-decoration:none}

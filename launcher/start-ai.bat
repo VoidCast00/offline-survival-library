@@ -87,7 +87,7 @@ if (-not $FAKE) { foreach ($d in @($env:TEMP, $env:LOCALAPPDATA, $env:USERPROFIL
     $WORK = $t; try { $DISK = Div ((New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($t))).AvailableFreeSpace) 1048576 } catch { $DISK = 1000 }; if ($DISK -ge 1000) { break } } }
 
 # ---------- the AI program ----------
-$BIN = ''; $script:BINWHY = "There is no AI program (KoboldCpp) here for $OS on $ARCH."
+$BIN = ''; $script:BINWHY = "There is no AI program (KoboldCpp) here for $OS on $ARCH."; if ($ARCH -eq 'x64') { $script:BINWHY += ' To add one, run the builder (build.sh) again with internet, choose this library and tick an AI.' }
 $pat = switch ("$OS-$ARCH") { 'Linux-x64' { 'koboldcpp*linux*x64*' } 'Linux-arm64' { 'koboldcpp*linux*arm64*' } 'macOS-arm64' { 'koboldcpp*mac*arm64*' } default { if ($OS -eq 'Windows' -and $ARCH -ne 'x86') { 'koboldcpp*.exe' } } }
 if ($pat) { foreach ($d in @($AI, $HERE, (P2 $HERE 'runtime'))) { $f = Get-ChildItem -LiteralPath $d -Filter $pat -File | Where-Object { $_.Extension -notin '.txt', '.json' } | Select-Object -First 1; if ($f) { $BIN = $f.FullName; break } } }
 
@@ -237,7 +237,7 @@ function Website { if (-not $WEB) { Say 'The library website is not on this disk
 function Chat { if (-not $PY -or -not $ASK) { Say 'The terminal chat needs Python 3 and ask.py. Opening the web page of the AI instead.'; Say 'That page does not look things up in the library by itself: paste text into it.'; OpenIt $env:KOBOLD_URL; return }
   # its own window, so that Ctrl+C there stops an answer and not this program
   Say 'The chat opens in a new window. Close that window when you are done.'; try { Start-Process -FilePath $PY -ArgumentList "$(Q $ASK) --think $THINK --mode $MODE" -ErrorAction Stop } catch { & $PY $ASK --think $THINK --mode $MODE } }
-function NoAi($why) { Say; Say "No AI: $why"; Say 'The library works without it: the emergency pages, manuals and archives are all here.'
+function NoAi($why) { Say; Say "No AI: $why"; Say 'The library works without it: the emergency pages, the books and their search are here.'
   if ($DRY) { exit 0 }; if (-not $PY) { FindPython }; SetupEnv; StartKiwix
   while ($true) { Say; Say '1) Emergency pages  2) Library website  3) Search the documents  5) Quit'
     switch (Ask '> ') { { $_ -in '1', '' } { Pages } '2' { Website } '3' { if ($PY -and $ASK) { $s = (Ask 'Search for: ') -replace '"'; if ($s) { & $PY $ASK --no-ai -- $s | ForEach-Object { Say $_ } } } else { Say 'Searching needs Python 3.' } } { $_ -in '5', 'q' } { Finish 0 } } } }
@@ -265,7 +265,7 @@ if ($REUSE) { $PORT = $PORT0; $THINK = 'low'; $MODE = 'auto'; $SRC = 34000; $NSR
   if ($USERMODEL) { if ((Test-Path -LiteralPath $USERMODEL) -and (AddModel $USERMODEL)) { $USER1 = $script:ADDED } else { Say "Not a usable model file: $USERMODEL" } }
   SortModels; Choose
   while ($true) { Say
-    if ($BEST -lt 0) { if (-not $MODELS.Count) { $WHY = 'no AI model file (.gguf) was found.' } else { $WHY = "$(Gb $FREE) of free memory is too little for the smallest model."; if ((Div $RAM 2) -gt $FREE) { $WHY += ' Close other programs and start again.' } }
+    if ($BEST -lt 0) { if (-not $MODELS.Count) { $WHY = 'no AI model file (.gguf) was found. To add one, run the builder (build.sh) again with internet, choose this library and tick an AI.' } else { $WHY = "$(Gb $FREE) of free memory is too little for the smallest model."; if ((Div $RAM 2) -gt $FREE) { $WHY += ' Close other programs and start again.' } }
       if ($DRY -or $YES) { NoAi $WHY }; Say "No AI: $WHY"; Say 'p) type the path of a model   n) go on without AI'; if ((Ask '> ') -ne 'p') { NoAi $WHY } }
     else {
       if ($null -ne $USER1) { for ($i = 0; $i -lt $OPTS.Count; $i++) { if ($OPTS[$i].m.id -eq $USER1) { $BEST = $i; break } }; $USER1 = $null }

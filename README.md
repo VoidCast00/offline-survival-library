@@ -16,22 +16,43 @@ cd offline-survival-library
 ./build.sh
 ```
 
-It asks for the country, the size and whether you want an AI. Or say it all at once:
+It asks for your country and the folder. Then it shows **a list to tick, with the size of every part and the total**. Nothing is downloaded before you say yes:
 
 ```
-./build.sh --country PL --size small --ai none --out /media/me/usb-disk/library
+More books (the most important ones always come along)
+   1  [x]    26 MB  Dentist and women's health: teeth, abscess, health of women
+   ...
+Making and repairing
+  14  [x]   1.4 GB  Survival and how-to collections: low-cost technology, knots, water, ...
+  16  [ ]   4.3 GB  Repair guides: iFixit: phones, computers, household, step by step ...
+
+Total: 6.8 GB
+To download: 6.8 GB, about 18 minutes at 50 Mbit/s. Free on this disk: 134 GB.
 ```
 
-Stopped halfway? Run it again. It continues, and it can also make a small library bigger. `--dry-run` only shows the list. `--help` shows everything.
+Type numbers to tick or untick, or type one of these ready-made choices:
 
-| Size | Download | What is in it |
+| Choice | Download | What is in it |
 |---|---|---|
 | `pocket` | about 0.5 GB | 24 emergency pages, 63 manuals and books, the website with search |
-| `small` | about 7 GB | + medical wiki, practical guides, map of your country, reading programs |
-| `medium` | about 35 GB | + repair guides, most-read Wikipedia articles, medical archives, questions and answers, bootable Linux |
-| `full` | about 90 GB | + all of English Wikipedia (text) |
+| `small` | about 7 GB | + medical encyclopedia, how-to and energy guides, map of your country, phone apps |
+| `medium` | about 35 GB | + repair guides, most-read Wikipedia articles, more medicine, questions and answers, Linux on USB |
+| `full` | about 87 GB | + all of English Wikipedia (text) |
 
-Maps differ: Slovakia is 0.5 GB, Germany 3.9 GB, the USA 16.6 GB (left out below `full`, unless you add `--big-map`). The AI adds 1.6 GB to `small` and 4.3 GB to `medium` and `full`. Use `--also-maps neighbours` for the countries around you.
+The emergency pages, the books they name and the website always come along, about 260 MB.
+
+**Want more later, or stopped halfway?** Run it again and choose the same folder. It knows what you chose, keeps what you have, and only fetches what is new.
+
+Maps differ: Slovakia is 0.5 GB, Germany 3.9 GB, the USA 16.6 GB. A map above 5 GB is not ticked by itself, except in `full`. An AI adds 1.6 GB (small) or 4.3 GB (small and medium) and can be ticked with any choice.
+
+Without questions:
+
+```
+./build.sh --list --country PL
+./build.sh --country PL --size small --add repair --skip phone --out /media/me/usb-disk/library --yes
+```
+
+`--dry-run` only shows the files. `--help` shows everything.
 
 ## Countries
 
@@ -44,10 +65,11 @@ The numbers and sirens come from official sources, named on the page and checked
 ## Use it
 
 - **Website:** `sh 5-software/website/start-website.sh` in the library. It has the emergency pages, the manuals, search, and a page that prints everything.
-- **AI:** `bash start-ai.sh` in the library. It checks the computer and picks what fits.
+- **On a phone:** the same command with ` --share` at the end. It shows the address to type on a phone in the same Wi-Fi.
+- **AI, if you ticked one:** `bash start-ai.sh` in the library. It checks the computer and picks what fits.
 - **No program at all:** open the folder `1-emergency`. The pages are plain text, the books are PDFs.
 
-**Private by default.** The builder only talks to the sites it downloads from. The website and the AI run on your own computer, and only that computer can open them. No ports are opened and nothing is sent anywhere. To share the website in your home network, see [website/README.md](website/README.md).
+**Private by default.** The builder only talks to the sites it downloads from. The website and the AI run on your own computer, and only that computer can open them. No ports are opened and nothing is sent anywhere, unless you share it in your home network with `--share`. For a home server, or an AI on another PC, see [website/README.md](website/README.md).
 
 ## About the AI
 
@@ -58,7 +80,7 @@ It is optional. It searches the library first, answers from what it found, and n
 | Choice | What you get |
 |---|---|
 | `none` | No AI. A good choice. |
-| `standard` | Qwen3.5 2B, and 4B from `medium` up. It may refuse some questions. |
+| `standard` | Qwen3.5 2B (small) and 4B (medium). They may refuse some questions. |
 | `uncensored` | The same models with refusals removed by third parties. They never refuse **and never warn**. They are not more accurate. For adults who know what that means. |
 
 ## What is and is not checked

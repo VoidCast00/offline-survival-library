@@ -9,11 +9,12 @@ Emergency numbers in {{country}}: {{numbers_line}}.
 
 ## Open it on a computer
 
-**Linux:** open a terminal in this folder and type `bash start-ai.sh`. It checks the computer, starts an AI if there is one that fits, and offers the website. Without AI it goes on to the pages.
-**Only the website:** `sh 5-software/website/start-website.sh`. It opens in the browser.
-**Windows:** `start-ai.bat`, or `5-software\website\start-website.bat`. Neither was ever tested on real Windows. Windows cannot read a disk in a Linux format (ext4). Use exFAT for a disk that all computers can read.
-**Mac:** open Terminal, type `bash `, drag `start-ai.sh` into the window, press Enter. Not tested on a real Mac.
-**No program works?** Open `1-emergency` by hand. PDFs open in any browser.
+- **Start with the website.** Linux: open a terminal in this folder and type `sh 5-software/website/start-website.sh`. It opens in the browser.
+- **On a phone too:** add ` --share` to that command. It shows the address to type on a phone in the same Wi-Fi.
+- **With an AI,** if you ticked one: `bash start-ai.sh`. It checks the computer and starts an AI that fits.
+- **Windows:** `start-ai.bat`, or `5-software\website\start-website.bat`. Neither was ever tested on real Windows. Windows cannot read a disk in a Linux format (ext4). Use exFAT for a disk that all computers can read.
+- **Mac:** open Terminal, type `bash `, drag `start-ai.sh` into the window, press Enter. Not tested on a real Mac.
+- **No program works?** Open `1-emergency` by hand. PDFs open in any browser.
 
 ## Blackout
 
@@ -36,7 +37,7 @@ Emergency numbers in {{country}}: {{numbers_line}}.
 - **Print the pages in `1-emergency`.** The website has a page for that. Paper needs no power.
 - Phone maps need their regions downloaded while there is still internet.
 - Check the files every few months. On Linux: `sha256sum --quiet -c CHECKSUMS.sha256` in this folder. No output means all is well.
-- `BUILD-REPORT.md` says what is missing from this copy.
+- `BUILD-REPORT.md` says what is missing from this copy. To add something, run the builder again, choose this folder and tick more.
 
 ## Every file
 

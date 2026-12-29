@@ -16,6 +16,7 @@ import signal
 import socket
 import socketserver
 import sqlite3
+import subprocess
 import sys
 import threading
 import time
@@ -82,7 +83,7 @@ GROUPS = [
 ]
 SECTIONS = {
     '2-survival': ('Manuals', 'Books and manuals by topic.'),
-    '4-global': ('Maps and local advice', 'Offline maps, and official advice for your country.'),
+    '4-global': ('Maps and local advice', 'Official advice for your country, and offline maps if this copy has them.'),
     '5-software': ('Software', 'Programs that install without internet.'),
     '3-knowledge/collections-text': ('Extra collections', 'Text of 154 smaller guides. Quality is mixed. Use the manuals first.'),
 }
@@ -101,7 +102,7 @@ NAMES = {'wikipedia_en_all': 'Wikipedia', 'wikipedia_en_top': 'Wikipedia: most r
 SLOW = ('wikipedia_en_all',)       # searching every word takes long: look for titles first
 MAPS = 'maps_'                     # maps need the archive server's own page
 LISTS = ('zimgit-', 'usda-')       # only a list of PDFs made by a script; the texts are in collections-text
-STOP = set('a an and are as at be by can could do does for from has have how i if in into is it its me my of on or our should so some that the their then there they this to use using was we what when where which who why will with would you your get need'.split())
+STOP = set('a an and are as at be by can could do does for from has have how i if in into is it its me my of on or our should so some that the their then there they this to use using was we what when where which who why will with would you your get need make much many happens happened someone somebody'.split())
 INLINE = {'.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8',
           '.htm': 'text/html; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg'}
 SAVE = {'.epub': 'application/epub+zip', '.apk': 'application/vnd.android.package-archive', '.zip': 'application/zip', '.gz': 'application/gzip'}
@@ -110,6 +111,8 @@ KIND = {'.pdf': 'PDF', '.epub': 'EPUB book', '.html': 'Saved web page', '.htm': 
 READABLE = ('.pdf', '.epub', '.html', '.htm', '.txt', '.md')
 CSP = "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 LOOPBACK = ('localhost', '127.0.0.1', '::1')
+SETTINGS = 'settings.json'
+MORE = 'To add it, run the builder (<code>build.sh</code>) again while there is internet. Choose this library and tick what you want. What you have stays.'
 
 
 class NotFound(Exception):
@@ -133,6 +136,26 @@ def words(text):
     return list(dict.fromkeys(good or w))[:10]
 
 
+def columns(text):
+    """Book text as HTML. Tables keep their columns on a small screen and can be moved sideways. No character changes."""
+    lines, row = text.split('\n'), re.compile(r'\S {3,}\S.* {3,}\S')
+    at = [i for i, x in enumerate(lines) if row.search(x)]
+    blocks = []
+    for i in at:
+        if blocks and i - blocks[-1][1] <= 4:
+            blocks[-1][1] = i
+            blocks[-1][2] += 1
+        else:
+            blocks.append([i, i, 1])
+    out, pos = [], 0
+    for a, b, n in blocks:
+        if n >= 3:
+            out += [E(x) + '\n' for x in lines[pos:a]]
+            out.append('<span class="grid" tabindex="0">' + E('\n'.join(lines[a:b + 1])) + '</span>\n')
+            pos = b + 1
+    return ''.join(out) + E('\n'.join(lines[pos:]))
+
+
 def split_title(desc, path):
     """The index line is 'Title (publisher, year). What it answers.' -> (title, rest)."""
     m = re.match(r'(.{4,260}?\([^()]*\))\. (?=\S)', desc)
@@ -150,6 +173,7 @@ class Library:
         self.db_path = self.root / '.index' / 'pages.db'
         self.files, self.dirs, self.warnings = {}, {}, {}
         self.country, self.numbers, self.servers, self.ais = '', [], [], []
+        self.parts, self.problems = [], []       # what the builder put in; what the owner should repair
         self.db_slots = threading.Semaphore(3)
         self.load()
 
@@ -159,13 +183,19 @@ class Library:
             self.warnings = {str(k): str(v) for k, v in w.items()}
         except (OSError, ValueError, AttributeError):
             self.warnings = {}
+        c = {}
         try:                                     # written by the builder: the numbers at the top of the emergency pages
             c = json.loads((self.root / '.index' / 'country.json').read_text(encoding='utf-8'))
             self.country, self.numbers = str(c['name']), [(str(n), str(t)) for n, t in c['numbers']][:4]
-            self.servers = [x for x in c.get('kiwix', []) if re.fullmatch(r'https?://[A-Za-z0-9._:-]+', x)]     # optional: archive servers to try
-            self.ais = [x for x in c.get('ai', []) if re.fullmatch(r'https?://[A-Za-z0-9._:-]+', x)]              # optional: computers where the AI may run
         except (OSError, ValueError, KeyError, TypeError):
-            pass
+            c = {}
+        if not self.numbers:                     # the file is broken or gone: the same numbers stand in START-HERE.md
+            self.numbers_from_text()
+        self.settings(c)
+        try:
+            self.parts = [(str(p['title']), bool(p['have'])) for p in json.loads((self.root / '.index' / 'parts.json').read_text(encoding='utf-8'))]
+        except (OSError, ValueError, KeyError, TypeError):
+            self.parts = []
         todo, seen = [d for d in ('2-survival', '3-knowledge', '4-global', '5-software')], set()
         while todo:
             d = todo.pop()
@@ -189,6 +219,37 @@ class Library:
                 else:
                     self.files[m[1]] = m[3]
 
+    def numbers_from_text(self):
+        try:
+            m = re.search(r'^Emergency numbers in (.+?): (.+)$', (self.root / 'START-HERE.md').read_text(encoding='utf-8'), re.M)
+        except (OSError, ValueError):
+            m = None
+        if m:
+            self.country = m[1]
+            self.numbers = [(n, t[:1].upper() + t[1:]) for n, t in re.findall(r'\*\*([\d ]+)\*\* \(([^()]+)\)', m[2])][:4]
+        if (self.root / '1-emergency').is_dir():
+            self.problems.append('The file .index/country.json is missing or damaged. Run the builder again to repair it.')
+
+    def settings(self, old):
+        """The owner's own choices, in settings.json in the top folder. `old`: country.json, where they were kept before."""
+        try:
+            c = json.loads((self.root / SETTINGS).read_text(encoding='utf-8-sig'))
+            if not isinstance(c, dict):
+                raise ValueError
+        except FileNotFoundError:
+            c = {}
+        except (OSError, ValueError):
+            c = {}
+            self.problems.append(f'The file {SETTINGS} cannot be read, so its settings are not used. Look for a missing comma, quote or bracket. It should look like this: {{"ai": ["http://192.168.1.10:5001"]}}')
+        for key, into in (('kiwix', self.servers), ('ai', self.ais)):
+            v = c.get(key, old.get(key, []))
+            for x in [v] if isinstance(v, str) else v if isinstance(v, list) else [str(v)]:
+                x = str(x).strip().rstrip('/')
+                if re.fullmatch(r'https?://[A-Za-z0-9._\[\]:-]+', x):
+                    into.append(x)
+                else:
+                    self.problems.append(f'In {SETTINGS}, "{x[:80]}" is not an address. It should look like this: http://192.168.1.10:5001')
+
     # ---- safe paths
     def find(self, rel):
         """The one way from a web address to a file. Raises NotFound for anything outside or hidden."""
@@ -203,7 +264,7 @@ class Library:
             inside = real.relative_to(self.root)
         except (OSError, ValueError, RuntimeError):
             raise NotFound from None
-        if any(p.startswith('.') for p in inside.parts):
+        if any(p.startswith('.') for p in inside.parts) or inside.as_posix().lower() == SETTINGS:
             raise NotFound
         return real
 
@@ -370,8 +431,10 @@ class Library:
                     res['partial'] = expr is either and len(w) > 1
                     rows = []
                     for rid, s in db.execute('select rowid, bm25(pages,0,0,4.0,1.0) s from pages where pages match ? and rowid > ? order by s limit 150', (expr, limit)).fetchall():
-                        path, page, boost = db.execute('select path, page, boost from pages where rowid=?', (rid,)).fetchone()
-                        rows.append((s * float(boost or 1), rid, path, page))
+                        path, page, boost, start = db.execute('select path, page, boost, substr(body,1,120) from pages where rowid=?', (rid,)).fetchone()
+                        first = next((x for x in start.lower().split('\n') if x.strip()), '')
+                        about = 1.3 if any(re.search(r'\b' + re.escape(x), first) for x in w if not x.isdigit()) else 1      # the page starts with the word: it is about it
+                        rows.append((s * float(boost or 1) * about, rid, path, page))
                     for _, rid, path, page in sorted(rows):
                         docs.setdefault(rid, (path, page, expr))
             for rid, expr in list(em.items())[:8]:
@@ -399,6 +462,18 @@ class Library:
             res['emergency'] = self.scan(w)
         return res
 
+    def fits(self, w, rels):
+        """Does an emergency page have a word in its title, or all the words in its text?"""
+        stem = lambda x: re.escape(x[:-1] if len(x) > 4 and x.endswith('s') else x)
+        for rel in rels:
+            title = self.title(rel).lower()
+            if any(re.search(r'\b' + stem(x), title) for x in w):
+                return True
+            low = self.emergency_text(rel[12:-3]).lower()
+            if all(re.search(r'\b' + stem(x), low) for x in w):
+                return True
+        return False
+
     @staticmethod
     def snippet(db, rid, expr):
         s = db.execute("select snippet(pages,3,char(2),char(3),' ... ',28) from pages where pages match ? and rowid=?", (expr, rid)).fetchone()
@@ -407,6 +482,7 @@ class Library:
     @staticmethod
     def mark(s):
         s = re.sub(r'\*\*|`|^#+ |(?<=\n)#+ |\\(?=\*)', '', s)
+        s = re.sub(r' *\|[ |]*', ' \u00b7 ', re.sub(r'\|?(?: *:?-{3,}:? *\|)+(?: *:?-{3,}:?)?', ' ', s)).strip(' \u00b7\n') if '|' in s else s       # tables
         s = E(re.sub(r'\s+', ' ', re.sub(r'[\x00\x01\x04-\x08\x0b-\x1f]', ' ', s)).strip())
         return s.replace('\x02', '<mark>').replace('\x03', '</mark>')
 
@@ -583,6 +659,7 @@ class Site:
             return f'<li{" class=\"arch\"" if u == "/archives" else ""}><a href="{u}"{here}>{t}</a></li>'
         nums = ''.join(f'<li><a href="tel:{re.sub("[^0-9]", "", n)}"><b>{E(n)}</b> <span>{E(t)}</span></a></li>' for n, t in self.lib.numbers)
         where = f' in {E(self.lib.country)}' if self.lib.country else ''
+        nums = nums or '<li><a href="/emergency/numbers-and-sirens"><b>Emergency numbers</b> <span>Open the list</span></a></li>'
         sos = f'<aside class="sos" aria-label="Emergency numbers{where}"><ul role="list">{nums}</ul></aside>\n' if strong else ''
         nav = ''.join(item(u, t) for u, t in NAV if self.there(u))
         name = 'Library' if title == 'Library' else f'{E(title)} - Library'
@@ -738,9 +815,9 @@ class Site:
             out.append(f'<section class="group {css}"><h2>{E(head)}</h2><ul class="tiles" role="list">{tiles}</ul></section>')
         rest = [('/browse/2-survival', 'Manuals', 'Books on first aid, water, food, power, shelter, war and repair.'),
                 ('/archives', 'Archives', 'Wikipedia, medical and repair sites. Needs the archive server.'),
-                ('/browse/4-global', 'Maps and local advice', 'Offline maps, and official advice for your country.'),
+                ('/browse/4-global', 'Maps and local advice', 'Offline maps, and official advice for your country.' if self.lib.has('4-global/maps') else 'Official advice for your country. This copy has no maps.'),
                 ('/browse/5-software', 'Software', 'Readers and tools that install without internet.'),
-                ('/ai', 'Ask the AI', 'How to start it, and when not to trust it.'),
+                ('/ai', 'Ask the AI', 'How to start it, and when not to trust it.' if self.has_ai() or self.lib.ais else 'This copy has no AI. How to add one.'),
                 ('/print', 'Print the emergency pages', 'Paper needs no power. Do this before you need it.')]
         li = ''.join(f'<li><a href="{u}">{t}</a><span>{d}</span></li>' for u, t, d in rest if self.there(u))
         out.append(f'<section class="rest"><h2>The rest of the library</h2><ul role="list">{li}</ul></section>')
@@ -819,6 +896,8 @@ class Site:
             out.append(self.search_form())
         if d.startswith('3-knowledge/collections-text'):
             out.append('<p class="caution"><b>Mixed quality.</b> Nobody has checked these guides. Use the manuals first.</p>')
+        if d == '4-global' and not self.lib.has('4-global/maps'):
+            out.append(f'<p class="note"><b>This copy has no maps.</b> {MORE}</p>')
         if d == '4-global' and self.lib.has('4-global/maps'):
             out.append(f'<p>Maps are ZIM archives. Open them through <a href="/archives#maps">the archive server</a>, or with {self.reader()}.</p>')
         if d == '5-software':
@@ -914,13 +993,13 @@ class Site:
         if rel.endswith('.txt'):
             pdf = self.in_archive(p)
         if text.strip():
-            show = f'<pre class="page{prose}" tabindex="0">{E(text)}</pre>'
+            show = f'<pre class="page{prose}" tabindex="0">{E(text) if prose else columns(text)}</pre>'
         else:
             show = '<p class="note">This page has no text. It may be a picture or an empty page.</p>'
         body = f'''{self.crumbs(rel)}<h1 class="small"><a href="/doc/{q(rel)}">{E(title)}</a></h1>
 {self.caution_box(rel)}
 <div class="bar">{jump}{f"<p>{pdf}</p>" if pdf else ""}</div>
-<p class="meta">Plain text, page {page}. Pictures are missing and tables can look wrong.{" Check numbers in the PDF." if rel.endswith(".pdf") else ""}</p>
+<p class="meta">Plain text, page {page}. Pictures are missing and tables can look wrong. Wide tables can be moved sideways.{" Check numbers in the PDF." if rel.endswith(".pdf") else ""}</p>
 {show}
 {turn.format("Turn the page") if prev or nxt else ""}'''
         return self.frame(f'{title}, page {page}', body, '', wide=True)
@@ -946,9 +1025,14 @@ class Site:
         r = self.lib.search(text)
         if r['error']:
             out.append(f'<p class="note" role="status">{E(r["error"])}</p>')
+        em, later = '', False
         if r['emergency']:
             li = ''.join(f'<li><h3><a href="{self.href(p)}">{E(self.lib.title(p))}</a></h3><p>{s}</p></li>' for p, _, s in r['emergency'])
-            out.append(f'<section class="hits em"><h2>Emergency pages</h2><ul role="list">{li}</ul></section>')
+            em = f'<section class="hits em" id="em"><h2>Emergency pages</h2><ul role="list">{li}</ul></section>'
+            w = words(text)
+            # books go first only when they have every word, no emergency page has them all, and no title fits
+            later = bool(r['documents']) and not r['partial'] and len(w) > 1 and not self.lib.fits(w, [p for p, _, _ in r['emergency']])
+            out.append('<p>The emergency pages have only part of your words. They are <a href="#em">further down</a>.</p>' if later else em)
         docs = {}
         for rel, page, s in r['documents']:
             docs.setdefault(rel, []).append((page, s))
@@ -968,11 +1052,15 @@ class Site:
                     li.append(f'<li><h3><a href="{self.href(rel)}">{E(self.lib.title(rel))}</a></h3>{self.lib.tag(rel)}<ul role="list">{"".join(rows)}</ul></li>')
             some = '<p>Few pages have all your words. Some of these have only part of them.</p>' if r['partial'] else ''
             out.append(f'<section class="hits"><h2>Manuals and documents</h2>{some}<ul role="list">{"".join(li)}</ul></section>')
+        if later:
+            out.append(em)
         if not docs and not r['emergency'] and not r['error']:
             out.append('<p class="note" role="status">Nothing found. Try other or fewer words. Use English words.</p>')
         qs = urllib.parse.urlencode({'q': text})
         if self.there('/archives'):
             out.append(f'<p class="next">Not here? <a href="/archives?{E(qs)}&amp;topic=medical#results">Search the medical archives</a>, or <a href="/archives?{E(qs)}&amp;topic=practical#results">the practical archives</a>.</p>')
+        else:
+            out.append(f'<p class="next">This copy has no archives: no Wikipedia, no repair guides, no question sites. {MORE}</p>')
         return self.frame(f'Search: {text}', '\n'.join(out), '/search')
 
     # ---- archives
@@ -1110,6 +1198,11 @@ class Site:
     AI_CAUTION = '''<div class="caution"><p><b>The AI can be confidently wrong.</b> In an emergency use <a href="/">the emergency pages</a>.</p>
 <p>Never act on an AI answer alone for medicine, doses, bleach, water, wild plants, mushrooms, wounds, gas, electricity or canning.</p></div>'''
 
+    def has_ai(self):
+        """An AI program and a model on this disk."""
+        d = self.lib.root / '5-software/ai'
+        return any(d.glob('koboldcpp*')) and any(d.glob('models/*.gguf'))
+
     def ask_form(self, text='', before='', label='Your question'):
         return f'''<form class="ask" action="/ai" method="post"><label for="question">{label}</label>
 <textarea id="question" name="question" rows="3" maxlength="{askai.MAX_QUESTION}" required>{E(text)}</textarea>
@@ -1129,13 +1222,17 @@ class Site:
         if missing:
             steps += f'<p class="note">Not on this copy of the library: {" and ".join(f"<code>{f}</code>" for f in missing)}.</p>'
         note = f'<p class="note" role="alert"><b>{E(problem)}</b></p>' if problem else ''
+        note += ''.join(f'<p class="note" role="alert"><b>Needs repair:</b> {E(x)}</p>' for x in self.lib.problems)
+        if not self.has_ai() and not self.lib.ais and not self.public:
+            steps = f'<p><b>This copy has no AI.</b> {MORE}</p>'
         if on and ready:
             state = f'''<p class="meta">The AI is on. It looks in the library first and shows its sources. An answer takes a few minutes. You can leave this page and come back.</p>{note}{self.ask_form(text)}
 <p class="meta">One question is answered at a time. Questions are not saved on the disk. They are forgotten after an hour.</p>'''
         else:
-            why = 'Asking needs the folder <code>5-software/ai/tools</code>, which is not in this copy of the library.' if not ready else 'It runs on a PC, not on this website. That PC must be on, with the AI started.'
+            none = not self.has_ai() and not self.lib.ais and not self.public
+            why = 'This copy of the library has none.' if none else 'Asking needs the folder <code>5-software/ai/tools</code>, which is not in this copy of the library.' if not ready else 'It runs on a PC, not on this website. That PC must be on, with the AI started.'
             state = f'''{note}<div class="note" role="status"><p><b>{"The AI is off." if ready else "Asking is not possible here."}</b> {why}</p></div>
-<h2>Search without the AI</h2>{self.search_form(text)}<h2>How to start the AI</h2>{steps}'''
+<h2>Search without the AI</h2>{self.search_form(text)}<h2>{"How to add an AI" if none and ready else "How to start the AI"}</h2>{steps}'''
         guide = '<p><a href="/read/AI-GUIDE.md">More about the AI</a></p>' if self.lib.has('AI-GUIDE.md') else ''
         return self.frame('Ask the AI', f'<h1>Ask the AI</h1>{state}{self.AI_CAUTION}{guide}', '/ai')
 
@@ -1186,8 +1283,17 @@ class Site:
 
     def help(self):
         links = ''.join(f'<li><a href="/read/{f}">{t}</a></li>' for f, t in (('START-HERE.md', 'START HERE: the full guide and file list'), ('AI-GUIDE.md', 'Guide for the AI')) if self.lib.has(f))
+        have, miss = [t for t, h in self.lib.parts if h], [t for t, h in self.lib.parts if not h]
+        ul = lambda rows: '<ul>' + ''.join(f'<li>{E(x)}</li>' for x in rows) + '</ul>'
+        copy = (f'<h2 id="copy">What is in this copy</h2>{ul(have)}' + (f'<h3>Not in this copy</h3>{ul(miss)}<p>{MORE}</p>' if miss else '')) if self.lib.parts else ''
+        bad = ''.join(f'<p class="note" role="alert"><b>Needs repair:</b> {E(x)}</p>' for x in self.lib.problems)
+        phone = '<p>You can open this library on other devices in your Wi-Fi. The address was shown when the website was started. If this page is already open on another device, use the same address there.</p>' if self.public else '''<p>Right now only this computer can open the library. To use it on a phone in the same Wi-Fi:</p><ol>
+<li>Stop the website: press Ctrl+C in the window where it runs.</li>
+<li>Open a terminal in the library folder and run <code>sh 5-software/website/start-website.sh --share</code>.</li>
+<li>It shows an address. Type it in the browser of the phone.</li></ol>
+<p>Everyone in the same network can then read the library. Do not do this in a public Wi-Fi.</p>'''
         where = '' if self.public else f'<p>The library folder on this PC: <code>{E(str(self.lib.root))}</code></p>'
-        return self.frame('Help', f'''<h1>Help</h1>
+        return self.frame('Help', f'''<h1>Help</h1>{bad}
 <h2>Reading</h2><ul>
 <li>Text too small or too big? Press Ctrl and + or Ctrl and -.</li>
 <li>The browser's Back button takes you back from a PDF.</li>
@@ -1195,6 +1301,8 @@ class Site:
 <li>Low battery? Lower the screen brightness first.</li></ul>
 <h2>Numbers like [1: p. 257]</h2>
 <p>They show where a sentence comes from: source 1, page 257 of the PDF. Select one to check it. A phone shows the text of that page, a PC shows the PDF.</p>
+<h2 id="phone">On a phone</h2>{phone}
+{copy}
 <h2>More</h2><ul>{links}</ul>{where}''', '/help')
 
     def error(self, code, title, text):
@@ -1553,15 +1661,37 @@ def address(s):
     return s
 
 
+def home_addresses():
+    """Addresses of this computer in the home network, the most likely one first."""
+    found = []
+    for to in ('192.168.1.10', '10.0.0.1', '172.16.0.1', '192.0.2.1'):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:      # sends nothing, only asks which way it would go
+            try:
+                s.connect((to, 9))
+                found.append(s.getsockname()[0])
+            except OSError:
+                pass
+    try:
+        text = subprocess.run(['ip', '-4', '-o', 'addr', 'show', 'up', 'scope', 'global'], capture_output=True, text=True, timeout=5).stdout
+        cards = [(m[1], m[2]) for m in re.finditer(r'^\d+: (\S+)\s+inet ([\d.]+)', text, re.M)]
+        real = [a for n, a in cards if not re.match(r'(docker|br-|veth|virbr|vmnet|vboxnet|tun|tap|wg|tailscale|proton|ppp|nordlynx|zt)', n)]
+        found = [a for a in found if a in real] + real if cards else found
+    except (OSError, subprocess.SubprocessError):
+        pass
+    home = re.compile(r'(10|192\.168|172\.(1[6-9]|2\d|3[01]))\.')
+    return list(dict.fromkeys(a for a in found if home.match(a)))
+
+
 def options(argv=None):
     a = argparse.ArgumentParser(description='Website for reading the offline library. It never changes the library.')
     a.add_argument('--library', type=Path, default=HERE.parent.parent, help='the library folder (default: two levels above this program)')
     a.add_argument('--port', type=int, default=8092, help='default 8092; the next free one is used if it is taken')
     a.add_argument('--host', default='127.0.0.1', help='address to listen on (default 127.0.0.1: only this computer)')
+    a.add_argument('--share', action='store_true', help='let phones and computers in your network read the library, and show the address to type')
     a.add_argument('--allow-host', action='append', default=[], metavar='NAME', help='host name or address that visitors may use; repeat for more')
     a.add_argument('--kiwix', type=address, metavar='URL', help='archive server used for searches, for example http://127.0.0.1:8090')
     a.add_argument('--kiwix-link', type=address, metavar='URL', help='archive server address put in links (default with --host: the name the visitor used, port 8090)')
-    a.add_argument('--ai-url', type=address, metavar='URL', help='where KoboldCpp runs (default: this computer, then the "ai" list in .index/country.json)')
+    a.add_argument('--ai-url', type=address, metavar='URL', help='where KoboldCpp runs (default: this computer, then the "ai" list in settings.json)')
     a.add_argument('--max-requests', type=int, default=32, help='requests answered at the same time (default 32)')
     a.add_argument('--quiet', action='store_true', help='no line per request')
     a.add_argument('--open', action='store_true', help='open the site in the browser (not with a public --host)')
@@ -1577,6 +1707,13 @@ def main(argv=None):
     if not root or not (root / '1-emergency').is_dir():
         print(f'No library found at: {o.library}\nStart it like this: python3 server.py --library PATH_TO_LIBRARY', file=sys.stderr)
         return 2
+    near = home_addresses() if o.share else []
+    if o.share:
+        if not near:
+            print('No home network was found. Connect this computer to the Wi-Fi and start again.', file=sys.stderr)
+            return 1
+        o.host = '0.0.0.0' if o.host in LOOPBACK else o.host
+        o.allow_host += near
     host = o.host.strip('[]')
     public = not (host in LOOPBACK or re.fullmatch(r'127(\.\d{1,3}){3}', host))
     Handler.hosts = frozenset(LOOPBACK) | {h.strip().strip('[]').rstrip('.').lower() for h in o.allow_host} | (set() if public else {host})
@@ -1601,17 +1738,24 @@ def main(argv=None):
     url = f'http://{show}:{server.server_port}/'
     if o.port and server.server_port != o.port:
         print(f'Port {o.port} is taken. Using {server.server_port}.')
-    print(f'The library is at {url}', flush=True)
-    if public and not o.allow_host:
+    here = f'http://127.0.0.1:{server.server_port}/' if o.share else url
+    print(f'The library is at {here}', flush=True)
+    for x in lib.problems:
+        print('NEEDS REPAIR: ' + x, file=sys.stderr, flush=True)
+    if near:
+        print('\nOn a phone or another computer in the same Wi-Fi, type this in the browser:\n' + ''.join(f'    http://{x}:{server.server_port}\n' for x in near) +
+              ('If the first one does not open, try the next.\n' if len(near) > 1 else '') +
+              f'Nothing opens? The firewall of this computer may block port {server.server_port}.\nEveryone in this network can now read the library. Press Ctrl+C to stop.', flush=True)
+    elif public and not o.allow_host:
         print('WARNING: other devices can reach this address, but no --allow-host was given.\n'
               'WARNING: visitors will be refused. Add for example: --allow-host myserver.local', file=sys.stderr, flush=True)
     elif public:
         print('Other devices may use: ' + ', '.join(sorted(Handler.hosts - set(LOOPBACK))), flush=True)
     else:
         print('Only this computer can open it. Press Ctrl+C to stop.', flush=True)
-    if o.open and not public:
+    if o.open and (o.share or not public):
         import webbrowser
-        threading.Timer(0.5, webbrowser.open, (url,)).start()
+        threading.Timer(0.5, webbrowser.open, (here,)).start()
     elif o.open:
         print('--open is ignored on a server.', file=sys.stderr, flush=True)
 

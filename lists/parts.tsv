@@ -1,0 +1,31 @@
+# id	in these sizes and bigger (- = only when ticked)	group	title	what it is
+book-medical	pocket	More books (the most important ones always come along)	Dentist and women's health	teeth, abscess, health of women
+book-water	pocket	More books (the most important ones always come along)	More on water	biosand filter, disinfecting with sunlight
+book-food	pocket	More books (the most important ones always come along)	Animals and trapping	chickens, rabbits, an old trapping book
+book-power	pocket	More books (the most important ones always come along)	More on power	lead-acid batteries, house wiring
+book-shelter	pocket	More books (the most important ones always come along)	Outdoors, map and ropes	survival manual, map reading, knots, huts
+book-repair	pocket	More books (the most important ones always come along)	Carpentry, saws, field hygiene	working with hand tools
+book-communication	pocket	More books (the most important ones always come along)	Radio and signals	ham radio bands, antennas, signs by hand
+book-war	pocket	More books (the most important ones always come along)	Family papers and money	which documents and cash to keep ready
+book-self-defence	pocket	More books (the most important ones always come along)	Sharpening tools and knives	a book from 1913
+med-wiki	small	Medicine	Medical encyclopedia	MDWiki, edited by doctors, and 12 first aid books
+med-patients	medium	Medicine	Patient information	MedlinePlus (US) and NHS medicines (UK)
+med-wikipedia	medium	Medicine	Medical Wikipedia	medical articles with pictures
+med-more	medium	Medicine	Military medicine and Q&A	US field medicine manuals, questions and answers
+howto	small	Making and repairing	Survival and how-to collections	low-cost technology, knots, water, outdoor cooking, canning
+energy	small	Making and repairing	Energy	Low-tech Magazine and Energypedia: solar, stoves, off-grid
+repair	medium	Making and repairing	Repair guides	iFixit: phones, computers, household, step by step with photos
+farming	medium	Making and repairing	Village development library	CD3WD: farming, building, water, health
+qa-home	medium	Making and repairing	Q&A: home, wood and cars	questions and answers by people who do it
+qa-garden	medium	Making and repairing	Q&A: garden and kitchen	gardening, cooking, sustainable living
+qa-outdoors	medium	Making and repairing	Q&A: outdoors and radio	hiking, camping, ham radio
+wiki-top	medium	General knowledge	Wikipedia, most-read articles	with pictures
+wiki-all	full	General knowledge	Wikipedia, all of it	every English article, without pictures
+textbooks	medium	General knowledge	Textbooks	Wikibooks: school and university subjects
+map	small	Maps and programs	Map of your country	works in the browser
+neighbours	-	Maps and programs	Maps of the countries around it	only countries that this project knows
+phone	small	Maps and programs	Apps for Android phones	reader for the archives, maps with routing
+windows	pocket	Maps and programs	Helpers for Windows	PDF reader and Python
+usb	medium	Maps and programs	Linux on a USB stick	starts a PC whose own system is broken
+ai-small	-	AI that answers from the library	Small AI	needs about 4 GB memory. Makes many mistakes
+ai-medium	-	AI that answers from the library	Medium AI	needs about 8 GB memory. Makes mistakes

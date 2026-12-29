@@ -98,7 +98,7 @@ find_bin(){ local pat f; case $OS-$ARCH in
     Linux-x64) pat='koboldcpp*linux*x64*';; Linux-arm64) pat='koboldcpp*linux*arm64*';; macOS-arm64) pat='koboldcpp*mac*arm64*';; Windows-*) pat='koboldcpp*.exe';; *) pat='';; esac
   if [ -n "$pat" ]; then for f in "$AI"/$pat "$HERE"/$pat "$HERE"/runtime/$pat; do case $f in *.txt|*.json) continue;; esac; [ -f "$f" ] && { BIN=$f; return 0; }; done; fi
   [ -z "$FAKE_RAM" ] && f=$(command -v koboldcpp) && { BIN=$f; return 0; }
-  BINWHY="There is no AI program (KoboldCpp) here for $OS on $ARCH."; return 1; }
+  BINWHY="There is no AI program (KoboldCpp) here for $OS on $ARCH."; case $ARCH in x64) BINWHY="$BINWHY To add one, run the builder (build.sh) again with internet, choose this library and tick an AI.";; esac; return 1; }
 find_bin
 
 # ---------- models ----------
@@ -250,7 +250,7 @@ chat(){ if [ -z "$PY" ] || [ -z "$ASK" ]; then say 'The terminal chat needs Pyth
   trap : INT; "$PY" "$ASK" --think "$THINK" --mode "$MODE"; trap 'finish 130' INT; }
 
 no_ai(){ # reason
-  say ''; say "No AI: $1"; say 'The library works without it: the emergency pages, manuals and archives are all here.'
+  say ''; say "No AI: $1"; say 'The library works without it: the emergency pages, the books and their search are here.'
   [ $DRY = 1 ] && exit 0
   [ -z "$PY" ] && find_python; setup_env; start_kiwix
   while :; do say ''; say '1) Emergency pages  2) Library website  3) Search the documents  5) Quit'; printf '> '; read -r k || finish 0
@@ -288,7 +288,7 @@ EOF
   [ -n "$USERMODEL" ] && { [ -f "$USERMODEL" ] && add_model "$USERMODEL" && USERIDX=$ADDED || say "Not a usable model file: $USERMODEL"; }
   sort_models; choose
   while :; do say ''
-    if [ $BEST -lt 0 ]; then if [ ${#M_PATH[@]} = 0 ]; then WHY='no AI model file (.gguf) was found.'; else WHY="$(gb "$FREE") of free memory is too little for the smallest model."; [ $((RAM/2)) -gt "$FREE" ] && WHY="$WHY Close other programs and start again."; fi
+    if [ $BEST -lt 0 ]; then if [ ${#M_PATH[@]} = 0 ]; then WHY='no AI model file (.gguf) was found. To add one, run the builder (build.sh) again with internet, choose this library and tick an AI.'; else WHY="$(gb "$FREE") of free memory is too little for the smallest model."; [ $((RAM/2)) -gt "$FREE" ] && WHY="$WHY Close other programs and start again."; fi
       { [ $DRY = 1 ] || [ $YES = 1 ]; } && no_ai "$WHY"; say "No AI: $WHY"; say 'p) type the path of a model   n) go on without AI'; printf '> '; read -r k || finish 0; [ "$k" = p ] || no_ai "$WHY"
     else
       [ -n "$USERIDX" ] && for i in "${!OPTS[@]}"; do [ "$(part "${OPTS[$i]}" 1)" = "$USERIDX" ] && { BEST=$i; break; }; done; USERIDX=''

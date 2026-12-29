@@ -4,7 +4,7 @@ You do not need the AI. The emergency pages, the search on the website and the b
 
 ## Start
 
-Linux or Mac: `bash start-ai.sh` in the library folder. Windows: `start-ai.bat`. It looks at the computer and picks a model that fits. If no AI model was included, you can still put a `.gguf` file into `5-software/ai/models`.
+Linux or Mac: `bash start-ai.sh` in the library folder. Windows: `start-ai.bat`. It looks at the computer and picks a model that fits. No AI in this copy? Run the builder again, choose this folder and tick an AI.
 
 Choose **1) Ask the AI**. It searches the library, answers, and shows its sources.
 
