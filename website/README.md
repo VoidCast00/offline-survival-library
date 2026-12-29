@@ -47,3 +47,9 @@ The builder copies these to `5-software/website/` in the library:
 - New pages in `1-emergency` appear by themselves. Their place on the front page is set in `GROUPS` near the top of `server.py`.
 - Restart the program after the indexes or cautions change. It reads them once at the start.
 - On a PC, page links open the PDF with `#page=N`. Most phones ignore that, so phones get the text of the page, with a link to the PDF.
+
+## Archives on a phone
+
+`reader.py` shows pages from the Kiwix archives (Wikipedia, iFixit, Q&A sites and others) in the style of this site, at `/a/ARCHIVE/PAGE`.
+It keeps text, pictures, tables, formulas and repair steps. It drops scripts, styles, menus, forms and links to the internet.
+Maps, and pages with something missing, can be opened in the archive server itself.

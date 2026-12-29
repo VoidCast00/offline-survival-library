@@ -479,6 +479,14 @@ class Archive(unittest.TestCase):
     FEED = b'<?xml version="1.0"?><feed><entry><link href="/content/mdwiki_en_all_maxi_2025-11" /></entry><entry><link href="/content/zimgit-water_en_2024-08" /></entry></feed>'
     HITS = b'<rss><channel><item><title>Burn &lt;b&gt;</title><link>/content/mdwiki_en_all_maxi_2025-11/Burn</link><description>&lt;b&gt;Burn&lt;/b&gt; text</description><book><title>MDWiki</title></book></item><item><title>Bad</title><link>javascript:alert(1)</link></item></channel></rss>'
     slow = 0
+    BAD = b'''<html><head><title>T</title><style>x{}</style></head><body onload="evil()"><h1>Burn &amp; <i>scald</i></h1><script>evil()</script>
+<p onclick="evil()" style="color:red" class="k">Cool it. <a href="javascript:evil()">js</a> <a href="Skin?x=1#Top">skin</a> <a href="https://example.org/">out</a> <a href="../../../../catalog">up</a>
+<a href="#Later">later</a> <a href="//example.org/x">other</a></p><iframe src="/"></iframe><svg><script>evil()</script></svg><img src="data:image/png;base64,AA"><img src="https://example.org/a.png"><img src="I/a%20b.png" onerror="evil()" alt="&quot;&gt;<script>">
+<form action="/x"><input name="q"></form><h2 id="Later">Later</h2><p>&lt;script&gt;alert(1)&lt;/script&gt;</p><span style="display: none" class="mwe-math-mathml-inline"><math><mi>x</mi><annotation>tex</annotation></math></span>
+<table class="infobox"><tr><th>Type</th><td>Injury</td></tr></table><table><tr><td>one</td></tr><tr><td><table><tr><td>a</td><td>b</td></tr></table></td></tr></table></body></html>'''
+    PAGES = {'Burn': ('text/html', BAD), 'Old': ('move', '/raw/mdwiki_en_all_maxi_2025-11/content/Burn'), 'Away': ('move', '/catalog/v2/entries'), 'p.png': ('image/png', b'PNG'),
+             'p.svg': ('image/svg+xml', b'<svg/>'), 'x.js': ('text/javascript', b'evil()'), 'a%2Bb': ('text/html', b'<p>plus'), 'deep': ('text/html', b'<div>' * 60000 + b'end'), 'empty': ('text/html', b''),
+             'jump': ('text/html', b'<meta http-equiv="refresh" content="0;url=Burn">'), 'jumpout': ('text/html', b'<meta http-equiv="refresh" content="0;url=https://example.org/">')}
 
     def setUp(self):
         test = self
@@ -488,8 +496,22 @@ class Archive(unittest.TestCase):
             def do_GET(self):
                 test.asked.append(self.path)
                 time.sleep(test.slow)
-                data = test.FEED if self.path.startswith('/catalog') else test.HITS
+                kind, data = 'text/xml', test.FEED if self.path.startswith('/catalog') else test.HITS
+                if self.path.startswith('/raw/'):
+                    page = test.PAGES.get(self.path.split('/content/', 1)[1])
+                    if not page:
+                        return self.send_error(404)
+                    kind, data = page
+                    if kind == 'move':
+                        self.send_response(302)
+                        self.send_header('Location', data)
+                        self.send_header('Content-Length', '0')
+                        self.end_headers()
+                        return None
+                if self.path.startswith('/suggest'):
+                    data = b'[{"value":"Burn","kind":"path","path":"Burn"},{"value":"x","kind":"pattern"}]'
                 self.send_response(200)
+                self.send_header('Content-Type', kind)
                 self.send_header('Content-Length', str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
@@ -509,26 +531,83 @@ class Archive(unittest.TestCase):
         x = Site(kiwix=self.url)
         try:
             page = x.get('/archives?q=burn&topic=medical')[2]
-            self.assertIn(f'href="{self.url}/content/mdwiki_en_all_maxi_2025-11/Burn"', page)
+            self.assertIn('href="/a/mdwiki_en_all_maxi_2025-11/Burn"', page)
             self.assertIn('Burn &lt;b&gt;', page)
             self.assertNotIn('javascript:', page)
             if (LIB / COLLECTED).exists():
-                self.assertIn(f'{self.url}/content/zimgit-water_en_2024-08/files/', x.get('/read/' + COLLECTED)[2])
+                self.assertIn('/a/zimgit-water_en_2024-08/files/', x.get('/read/' + COLLECTED)[2])
             self.assertTrue(any('books.name=mdwiki_en_all_maxi_2025-11&' in a for a in self.asked))
+        finally:
+            x.stop()
+
+    def test_reader(self):
+        x = Site(kiwix=self.url)
+        b = '/a/mdwiki_en_all_maxi_2025-11/'
+        try:
+            code, head, page = x.get(b + 'Burn')
+            self.assertEqual(code, 200)
+            art = page.split('<article')[1].split('</article>')[0]
+            for bad in ('evil', 'javascript:', 'onclick', 'onerror', 'style', '<script', '<svg', 'iframe', '<form', '<input', 'data:', 'example.org', 'annotation'):
+                self.assertNotIn(bad, art)
+            self.assertIn('<h1>Burn &amp; scald</h1>', page)
+            for good in (f'href="{b}Skin%3Fx=1#z-Top"', 'href="#z-Later"', 'id="z-Later"', f'src="{b}I/a%20b.png"', '&lt;script&gt;alert(1)', '<math><mi>x</mi></math>', 'Quick facts', '<td>a</td><td>b</td>'):
+                self.assertIn(good, art)
+            self.assertNotIn('<td>one', art)
+            self.assertIn('Burn', x.get(b + 'Old')[2])
+            self.assertIn('plus', x.get(b + 'a%2Bb')[2])
+            self.assertIn('end', x.get(b + 'deep')[2])
+            self.assertEqual(x.get(b + 'empty')[0], 200)
+            self.assertEqual(x.get('/a/mdwiki_en_all_maxi/Burn')[0], 200)
+            for u in (b + 'No', b + 'Away', '/a/nope/Burn', b + '../../catalog', b + '%2e%2e/x', b + 'I%00', '/a/', '/a//Burn', '/a/..%2fcatalog/x'):
+                self.assertEqual(x.get(u)[0], 404, u)
+            self.assertEqual(x.get(b + 'jumpout')[0], 200)
+        finally:
+            x.stop()
+
+    def test_repair_steps(self):
+        sys.path.insert(0, str(HERE.parent))
+        import reader
+        g = reader.Page('''<body><h1>Fix</h1><ol id="steps-container"><section><li class="step js-step" id="s1"><h2 class="step-title">Step 1</h2><img class="stepImage" src="a.standard"><img class="stepImage" src="a.standard">
+<ul class="step-lines"><li><div class="bullet bullet_red"></div><p>Red screw</p></li><li class="level-0 bullet-line-icon-caution"><div class="bullet bulletIcon bullet-line-icon-caution"></div><p>Hot</p></li></ul></li></section></ol>''', 'b', 'Guide/x').body
+        self.assertEqual(g.count('<img'), 1)
+        for good in ('<ol class="steps">', '<h3>Step 1</h3>', '>red</b>', 'Caution:</b>', 'Red screw', 'src="/a/b/Guide/a.standard"'):
+            self.assertIn(good, g)
+
+    def test_files_from_archives(self):
+        x = Site(kiwix=self.url)
+        b = '/a/mdwiki_en_all_maxi_2025-11/'
+        try:
+            low = lambda h: {k.lower(): v for k, v in dict(h).items()}
+            h = low(x.get(b + 'p.svg')[1])
+            self.assertIn('sandbox', h['content-security-policy'])
+            h = low(x.get(b + 'x.js')[1])
+            self.assertEqual(h['content-type'], 'application/octet-stream')
+            self.assertIn('attachment', h['content-disposition'])
+            self.assertEqual(low(x.get(b + 'p.png')[1])['content-type'], 'image/png')
+        finally:
+            x.stop()
+
+    def test_search_one_archive(self):
+        x = Site(kiwix=self.url)
+        try:
+            page = x.get('/archives?q=burn&book=mdwiki_en_all_maxi')[2]
+            self.assertIn('class="titles"', page)
+            self.assertIn('name="book"', page)
+            self.assertEqual(x.get('/archives?q=burn&book=nope')[0], 404)
         finally:
             x.stop()
 
     def test_links_use_the_visitors_name(self):
         x = Site('--host', '0.0.0.0', '--allow-host', 'library.test', kiwix=self.url)
         try:
-            page = x.get('/archives?q=burn', host='library.test:8092')[2]
+            page = x.get('/a/mdwiki_en_all_maxi_2025-11/Burn', host='library.test:8092')[2]
             self.assertIn('href="http://library.test:8090/content/mdwiki_en_all_maxi_2025-11/Burn"', page)
             self.assertNotIn(self.url, page)
         finally:
             x.stop()
         x = Site('--host', '0.0.0.0', '--allow-host', 'library.test', '--kiwix-link', 'http://wiki.test:1234', kiwix=self.url)
         try:
-            self.assertIn('href="http://wiki.test:1234/content/', x.get('/archives?q=burn', host='library.test')[2])
+            self.assertIn('href="http://wiki.test:1234/content/', x.get('/a/mdwiki_en_all_maxi_2025-11/Burn', host='library.test')[2])
         finally:
             x.stop()
 

@@ -29,6 +29,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:            # needed by the embeddable Python on Windows
     sys.path.insert(0, str(HERE))
 from fieldmd import E, Markdown, split_sections  # noqa: E402
+import reader  # noqa: E402
 
 CHUNK = 64 * 1024
 MAX_URL = 2000
@@ -36,6 +37,7 @@ HEADER_SECONDS = 10          # time to send a complete request
 STALL_SECONDS = 120          # a download may pause this long
 KIWIX_WAIT = 1.2             # a page waits at most this long to learn if the archive server is up
 KIWIX_SEARCH_WAIT = 10.0
+MAX_ARTICLE = 6_000_000      # bytes of HTML; bigger pages open in the archive server
 DB_SECONDS = 10.0
 
 # Emergency pages: groups in order, most life-threatening first. New pages that are not named here
@@ -85,8 +87,15 @@ ARCHIVE_TOPICS = [
     ('medical', 'Medical', ['mdwiki_en_all_maxi', 'wikipedia_en_medicine_maxi', 'medlineplus.gov_en_all', 'nhs.uk_en_medicines', 'irp.fas.org_en_military-medicine', 'medicalsciences.stackexchange.com_en_all']),
     ('practical', 'Practical and energy', ['appropedia_en_all_maxi', 'energypedia_en_all_maxi', 'solar.lowtechmagazine.com_mul_all', 'cd3wdproject.org_en_all', 'outdoors.stackexchange.com_en_all', 'sustainability.stackexchange.com_en_all', 'gardening.stackexchange.com_en_all', 'cooking.stackexchange.com_en_all']),
     ('repair', 'Repair', ['ifixit_en_all', 'diy.stackexchange.com_en_all', 'mechanics.stackexchange.com_en_all', 'woodworking.stackexchange.com_en_all', 'ham.stackexchange.com_en_all']),
-    ('wikipedia', 'Wikipedia (slow)', ['wikipedia_en_all_nopic', 'wikibooks_en_all_nopic']),
+    ('wikipedia', 'Wikipedia', ['wikipedia_en_all_nopic', 'wikibooks_en_all_nopic']),
 ]
+NAMES = {'wikipedia_en_all': 'Wikipedia', 'wikipedia_en_top': 'Wikipedia: most read', 'wikipedia_en_medicine': 'Wikipedia: medicine', 'mdwiki': 'MDWiki', 'medlineplus': 'MedlinePlus',
+         'nhs.uk': 'NHS medicines', 'irp.fas.org': 'Military medicine', 'ifixit': 'iFixit', 'energypedia': 'Energypedia', 'appropedia': 'Appropedia', 'cd3wd': 'CD3WD',
+         'solar.lowtech': 'Low-tech Magazine', 'wikibooks': 'Wikibooks', 'diy.': 'Q&A: home repair', 'gardening.': 'Q&A: gardening', 'mechanics.': 'Q&A: cars and engines', 'cooking.': 'Q&A: cooking',
+         'outdoors.': 'Q&A: outdoors', 'woodworking.': 'Q&A: woodworking', 'ham.': 'Q&A: ham radio', 'medicalsciences.': 'Q&A: medicine', 'sustainability.': 'Q&A: sustainable living'}
+SLOW = ('wikipedia_en_all',)       # searching every word takes long: look for titles first
+MAPS = 'maps_'                     # maps need the archive server's own page
+LISTS = ('zimgit-', 'usda-')       # only a list of PDFs made by a script; the texts are in collections-text
 STOP = set('a an and are as at be by can could do does for from has have how i if in into is it its me my of on or our should so some that the their then there they this to use using was we what when where which who why will with would you your get need'.split())
 INLINE = {'.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8',
           '.htm': 'text/html; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg'}
@@ -135,7 +144,7 @@ class Library:
         self.root = Path(root).resolve()
         self.db_path = self.root / '.index' / 'pages.db'
         self.files, self.dirs, self.warnings = {}, {}, {}
-        self.country, self.numbers = '', []
+        self.country, self.numbers, self.servers = '', [], []
         self.db_slots = threading.Semaphore(3)
         self.load()
 
@@ -148,6 +157,7 @@ class Library:
         try:                                     # written by the builder: the numbers at the top of every page
             c = json.loads((self.root / '.index' / 'country.json').read_text(encoding='utf-8'))
             self.country, self.numbers = str(c['name']), [(str(n), str(t)) for n, t in c['numbers']][:4]
+            self.servers = [x for x in c.get('kiwix', []) if re.fullmatch(r'https?://[A-Za-z0-9._:-]+', x)]     # optional: archive servers to try
         except (OSError, ValueError, KeyError, TypeError):
             pass
         todo, seen = [d for d in ('2-survival', '3-knowledge', '4-global', '5-software')], set()
@@ -430,14 +440,14 @@ def in_time(work, seconds):
 
 
 class Kiwix:
-    def __init__(self, address=None, link=None):
+    def __init__(self, address=None, link=None, more=()):
         env = os.environ.get('KIWIX_URL')
-        self.known = [address.rstrip('/')] if address else [x.rstrip('/') for x in (env, 'http://127.0.0.1:8090') if x]
+        self.known = [address.rstrip('/')] if address else [x.rstrip('/') for x in (env, 'http://127.0.0.1:8090', *more) if x]
         self.link = link.rstrip('/') if link else None
         self.base, self.books, self.checked = None, {}, 0.0
         self.lock, self.done = threading.Lock(), threading.Event()
         self.busy = False
-        self.slots = threading.Semaphore(2)
+        self.slots, self.quick, self.pages = threading.Semaphore(2), threading.Semaphore(4), threading.Semaphore(4)
 
     @staticmethod
     def get(url, timeout, limit=4_000_000):
@@ -509,11 +519,41 @@ class Kiwix:
                         x = i.find(k)
                         return ' '.join(''.join(x.itertext()).split()) if x is not None else ''
                     if g('link').startswith('/content/'):
-                        out.append((g('title'), g('link'), re.sub(r'<[^>]*>', '', html.unescape(g('description')))[:260], g('book/title')))
+                        out.append((g('title'), g('link'), re.sub(r'<[^>]*>', '', html.unescape(g('description')))[:260].rsplit(' ', 1)[0], g('book/title')))
                 return out
             finally:
                 self.slots.release()
         return in_time(work, KIWIX_SEARCH_WAIT + 0.5)
+
+    def titles(self, book, text, n=8):
+        """Pages of one archive whose title starts with or contains the words: [(title, path)]. Fast, also for Wikipedia."""
+        if not self.up() or not self.quick.acquire(blocking=False):
+            return []
+
+        def work():
+            try:
+                data = json.loads(self.get(f'{self.base}/suggest?' + urllib.parse.urlencode({'content': book, 'term': text, 'count': n}), 5))
+                return [(html.unescape(str(x['value'])), str(x['path'])) for x in data if x.get('kind') == 'path' and x.get('path')]
+            finally:
+                self.quick.release()
+        return in_time(work, 5.5) or []
+
+    def open(self, book, path):
+        """A page or file of an archive: (answer to read from, its real path). Follows redirects only inside the same archive."""
+        name = urllib.parse.quote(book, safe='')
+        inside = (f'{self.base}/raw/{name}/content/', f'{self.base}/content/{name}/')
+
+        class Stay(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+                return super().redirect_request(req, fp, code, msg, headers, newurl) if newurl.startswith(inside) else None
+        url = inside[0] + urllib.parse.quote(path, safe='/') if path else inside[1]
+        try:
+            r = urllib.request.build_opener(urllib.request.ProxyHandler({}), Stay).open(url, timeout=20)
+        except urllib.error.HTTPError as e:
+            e.close()
+            raise NotFound from None
+        end = next((r.url[len(i):] for i in inside if r.url.startswith(i)), path)
+        return r, urllib.parse.unquote(end.split('#')[0].split('?')[0])
 
 
 # ---------------------------------------------------------------- the pages
@@ -570,7 +610,7 @@ class Site:
 
     # ---- links inside library text
     def link_for(self, s):
-        s = s.strip().rstrip('/')
+        s = re.sub(r'^/(?:[^/]+/)*?library/(?=[1-5]-)', '', s.strip().rstrip('/'))      # a full path on some computer
         if re.fullmatch(r'[\w-]+\.md', s) and self.lib.has(f'1-emergency/{s}') and s != 'INDEX.md':
             return f'/emergency/{s[:-3]}', self.lib.title(f'1-emergency/{s}')
         if re.match(r'[1-5]-[a-z]+(/|$)', s) or s in ('AI-GUIDE.md', 'START-HERE.md'):
@@ -885,8 +925,7 @@ class Site:
             return ''
         book = self.kiwix.books.get(m[1]) if self.kiwix.up() else None
         if book and self.pub:
-            path = urllib.parse.quote(urllib.parse.unquote(m[2]))
-            return f'<a href="{E(self.pub)}/content/{q(book)}/{path}">Open the PDF with pictures</a> (archive server)'
+            return f'<a href="/a/{q(book)}/{q(urllib.parse.unquote(m[2]))}">Open the PDF with pictures</a>'
         return f'The PDF with pictures is inside the archive <code>{E(m[1])}</code>.'
 
     # ---- search
@@ -932,45 +971,125 @@ class Site:
     phone = False                # the visitor uses a phone; set per request
     pub = None                   # address of the archive server for the visitor's browser; set per request
 
-    def archives(self, text='', topic='medical'):
+    def shelf(self):
+        """All archives on the disk: [(folder, [(name in the archive server, file, title, about)])]"""
+        out = []
+        for d in ['3-knowledge/' + x for x in ('medical', 'practical', 'q-and-a', 'wikipedia', 'general')] + ['4-global/maps']:
+            if self.lib.has(d):
+                out.append((d, [(f.rsplit('/', 1)[-1][:-4], f, re.sub(r' \((?:[^()]*, )?(?:20\d\d[^()]*|undated)\)$', '', self.lib.title(f)), self.lib.about(f)) for f in self.lib.listing(d)[1] if f.endswith('.zim')]))
+        return out
+
+    def book_title(self, book):
+        return next((v for k, v in NAMES.items() if book.startswith(k)), None) or next((t for _, rows in self.shelf() for b, _, t, _ in rows if b == book), None) or re.sub(r'_en.*|_mul.*', '', book)
+
+    def book_of(self, name):
+        """The full name of an archive, from the full name or the name without the date."""
+        books = self.kiwix.books if self.kiwix.up() else {}
+        return name if name in books.values() else books.get(name)
+
+    def book_search(self, book, text='', label='Search in this archive'):
+        return self.search_form(text, '/archives', f'<input type="hidden" name="book" value="{E(book)}">', label)
+
+    def hit_list(self, hits, show_book=True):
+        return '<ul role="list">' + ''.join(
+            f'<li><h3><a href="/a/{q(urllib.parse.unquote(link[9:]))}">{E(t)}</a></h3>{f"""<p class="meta">{E(b)}</p>""" if show_book else ""}<p>{E(s)}</p></li>' for t, link, s, b in hits) + '</ul>'
+
+    def archives(self, text='', topic='medical', book='', full=False):
         text = text.strip()[:200]
         base = self.kiwix.up()
         books = dict(self.kiwix.books) if base else {}
         topic = topic if topic in [t[0] for t in ARCHIVE_TOPICS] else 'medical'
-        opts = ''.join(f'<label><input type="radio" name="topic" value="{k}"{" checked" if k == topic else ""}> {t}</label>' for k, t, _ in ARCHIVE_TOPICS)
-        out = ['<h1>Archives</h1><p class="lead">Copies of Wikipedia, medical sites, repair guides and maps. They open through the archive server.</p>']
-        if not base:
-            out.append(self.archive_help())
-        out.append(self.search_form(text, '/archives', f'<fieldset class="topics"><legend>Search in</legend>{opts}</fieldset>', 'Search the archives'))
+        if book and base:
+            book = self.book_of(book)
+            if not book:
+                raise NotFound
+        if book and base:
+            title = self.book_title(book)
+            out = [f'{self.archive_crumbs(book, title)}<h1>Search in {E(title)}</h1>', self.book_search(book, text, 'Search words')]
+            names, here = [re.sub(r'_\d{4}-\d\d[a-z]?$', '', book)], {'book': book}
+        else:
+            opts = ''.join(f'<label><input type="radio" name="topic" value="{k}"{" checked" if k == topic else ""}> {t}</label>' for k, t, _ in ARCHIVE_TOPICS)
+            out = ['<h1>Archives</h1><p class="lead">Copies of Wikipedia, medical sites, repair guides and maps.</p>']
+            if not base:
+                out.append(self.archive_help())
+            out.append(self.search_form(text, '/archives', f'<fieldset class="topics"><legend>Search in</legend>{opts}</fieldset>', 'Search the archives'))
+            names, here = next(n for k, _, n in ARCHIVE_TOPICS if k == topic), {'topic': topic}
         if text and base:
-            names = next(n for k, _, n in ARCHIVE_TOPICS if k == topic)
-            hits = self.kiwix.search(names, ' '.join(words(text)) or text)
-            have = [books[b] for b in names if b in books] or names
-            direct = f'{self.pub}/search?' + urllib.parse.urlencode([('books.name', b) for b in have] + [('pattern', text)])
-            if hits is None:
-                res = f'<p class="note" role="status">The archive server is slow or busy and gave no answer yet. Try again in a minute, or <a href="{E(direct)}">search on the archive server itself</a>.</p>'
-            elif not hits:
-                res = '<p class="note" role="status">Nothing found. Try other or fewer words, or another group.</p>'
+            res = []
+            single = books.get(names[0]) if names[0].startswith(SLOW) or here.get('book') else None
+            if single:
+                t = self.kiwix.titles(single, text)
+                if t:
+                    res.append('<ul role="list" class="titles">' + ''.join(f'<li><a href="/a/{q(single)}/{q(path)}">{E(name)}</a></li>' for name, path in t) + '</ul>')
+            if single and names[0].startswith(SLOW) and not full:
+                more = E(urllib.parse.urlencode({'q': text, **here, 'full': 1}))
+                res.append(('' if res else '<p class="note" role="status">No page has a title like this.</p>') +
+                           f'<p><a class="btn two" href="/archives?{more}#results">Search inside all pages</a></p><p class="meta">This can take 10 seconds or more.</p>')
             else:
-                res = '<ul role="list">' + ''.join(f'<li><h3><a href="{E(self.pub + link)}">{E(t)}</a></h3><p class="meta">{E(b)}</p><p>{E(s)}</p></li>' for t, link, s, b in hits) + '</ul>'
-            out.append(f'<section class="hits" id="results"><h2>Results for {E(text)}</h2>{res}</section>')
+                hits = self.kiwix.search(names, ' '.join(words(text)) or text)
+                if hits is None:
+                    direct = f'{self.pub}/search?' + urllib.parse.urlencode([('books.name', books.get(b, b)) for b in names] + [('pattern', text)])
+                    res.append(f'<p class="note" role="status">The archive server is slow or busy and gave no answer yet. Try again in a minute, or <a href="{E(direct)}">search on the archive server itself</a>.</p>')
+                elif hits:
+                    res.append(('<h3 class="sub">Pages with these words</h3>' if res else '') + self.hit_list(hits, 'book' not in here))
+                elif not res:
+                    res.append(f'<p class="note" role="status">Nothing found. Try other or fewer words{"" if "book" in here else ", or another group"}.</p>')
+            out.append(f'<section class="hits" id="results"><h2>Results for {E(text)}</h2>{"".join(res)}</section>')
         elif text:
             out.append('<p class="note" id="results" role="status">This search needs the archive server. The <a href="/search?' + E(urllib.parse.urlencode({'q': text})) + '">search of the manuals</a> works without it.</p>')
-        out.append('<h2>All archives</h2>')
-        dirs = [d for d in ('medical', 'practical', 'q-and-a', 'wikipedia', 'general') if self.lib.has(f'3-knowledge/{d}')]
-        dirs = ['3-knowledge/' + d for d in dirs] + (['4-global/maps'] if self.lib.has('4-global/maps') else [])
-        for d in dirs:
-            rows = []
-            for f in self.lib.listing(d)[1]:
-                stem = f.rsplit('/', 1)[-1].removesuffix('.zim')
+        if 'book' in here:
+            return self.frame(f'Search: {text}' if text else 'Search', '\n'.join(out), '/archives')
+        out.append('<h2 class="all">All archives</h2>')
+        for d, rows in self.shelf():
+            li = []
+            for b, f, title, about in rows:
+                name = self.book_title(b)
+                short = title.removeprefix(name + ': ')
+                title, about = name, about or ('' if title == name or name.startswith('Q&A') else short[:1].upper() + short[1:])
                 real = self.lib.has(f)
-                size = f' <span class="meta">{human(real.stat().st_size)}</span>' if real else ''
-                what = E(self.lib.title(f))
-                rows.append(f'<li><a href="{E(self.pub)}/viewer#{q(stem)}">{what}</a>{size}</li>' if stem in books.values() else f'<li>{what}{size}<br><code>{E(f)}</code></li>')
-            out.append(f'<section class="part"><h3 id="{d.rsplit("/", 1)[-1]}">{E(self.folder_name(d))}</h3><ul class="books">{"".join(rows)}</ul></section>')
+                size = human(real.stat().st_size) if real else ''
+                if b in books.values():
+                    li.append(f'<li><a href="/a/{q(b)}/"><strong>{E(title)}</strong><span>{E(about)}</span><span class="size">{size}</span></a></li>')
+                else:
+                    li.append(f'<li class="off"><strong>{E(title)}</strong><span>{E(about)}</span><span class="size">{size}, <code>{E(f)}</code></span></li>')
+            out.append(f'<section class="part"><h3 id="{d.rsplit("/", 1)[-1]}">{E(self.folder_name(d))}</h3><ul class="tiles shelf" role="list">{"".join(li)}</ul></section>')
         if self.lib.has('3-knowledge/collections-text'):
             out.append(f'<section class="part"><h3>Extra collections</h3><p>{SECTIONS["3-knowledge/collections-text"][1]} <a href="/browse/3-knowledge/collections-text">Browse them here</a>. They need no archive server.</p></section>')
-        return self.frame('Archives', '\n'.join(out), '/archives')
+        return self.frame('Archives', '\n'.join(out), '/archives', wide=True)
+
+    @staticmethod
+    def archive_crumbs(book, title, link=True):
+        last = f'<li><a href="/a/{q(book)}/">{E(title)}</a></li>' if link else ''
+        return f'<nav class="crumbs" aria-label="Where you are"><ol role="list"><li><a href="/archives">Archives</a></li>{last}</ol></nav>'
+
+    def special_book(self, book):
+        """Start page of the archives that are no collection of web pages."""
+        title = self.book_title(book)
+        about = next((a for _, rows in self.shelf() for b, _, _, a in rows if b == book), '')
+        if book.startswith(MAPS):
+            act = f'<p class="btns"><a class="btn" href="{E(self.pub)}/content/{q(book)}/">Open the map</a></p><p>The map opens on its own page. Use the Back button to return.</p>'
+        else:
+            texts = '3-knowledge/collections-text/' + re.sub(r'_en.*', '', book)
+            texts = next((x for x in (texts, texts.replace('zimgit-', ''), '3-knowledge/collections-text/' + re.sub(r'_\d{4}-\d\d[a-z]?$', '', book)) if self.lib.has(x)), None)
+            act = (f'<p class="btns"><a class="btn" href="/browse/{q(texts)}">Show the guides</a></p><p>Each guide opens as text, with a link to the PDF with pictures.</p>' if texts else
+                   f'<p class="btns"><a class="btn" href="{E(self.pub)}/content/{q(book)}/">Open the list</a></p>')
+        return self.frame(title, f'{self.archive_crumbs(book, title, False)}<h1>{E(title)}</h1><p class="lead">{E(about)}</p>{act}', '/archives')
+
+    def archive_article(self, book, path, raw):
+        """A page of an archive in the style of this site."""
+        with self.kiwix.pages:
+            page = reader.Page(raw, book, path)
+        name = self.book_title(book)
+        toc = ''
+        if len(page.toc) > 2:
+            toc = f'<details class="onpage"><summary>On this page</summary><ul role="list">{"".join(f"""<li><a href="#{E(i)}">{E(t)}</a></li>""" for i, t in page.toc[:80])}</ul></details>'
+        body = page.body if re.search(r'\w|<img', re.sub(r'<(?!img)[^>]*>', '', page.body)) else '<p class="note">This page has no text that can be shown here.</p>'
+        return self.frame(page.title, f'''{self.archive_crumbs(book, name)}
+{self.book_search(book)}
+<h1>{E(page.title)}</h1>
+{toc}
+<article class="art">{body}</article>
+<p class="meta end">From the archive {E(name)}. Something missing? <a href="{E(self.pub)}/content/{q(book)}/{q(path)}">Open the original page</a>.</p>''', '/archives')
 
     def archive_help(self):
         reader = '<a href="/browse/5-software/kiwix-readers">Kiwix reader</a>' if self.lib.has('5-software/kiwix-readers') else 'Kiwix reader'
@@ -1189,13 +1308,66 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.html(site.read(rest, int(page) if page else None))
         if head == 'file':
             return self.library_file(rest, 'save' in args)
+        if head == 'a':
+            return self.archive_page(site, rest)
         if head == 'static':
             return self.static(rest)
-        simple = {'/search': lambda: site.search(args.get('q', '')), '/archives': lambda: site.archives(args.get('q', ''), args.get('topic', '')),
+        simple = {'/search': lambda: site.search(args.get('q', '')), '/archives': lambda: site.archives(args.get('q', ''), args.get('topic', ''), args.get('book', ''), 'full' in args),
                   '/ai': site.ai_page, '/print': site.print_all, '/help': site.help}
         if path in simple:
             return self.html(simple[path]())
         raise NotFound
+
+    def archive_page(self, site, rest):
+        name, _, path = rest.partition('/')
+        k = site.kiwix
+        if not k.up():
+            return self.html(site.frame('Archives', '<h1>Archives</h1>' + site.archive_help(), '/archives'), 503)
+        book = site.book_of(name)
+        if not book or '..' in path.split('/') or '\0' in path:
+            raise NotFound
+        if not path and book.startswith((MAPS, *LISTS)):
+            return self.html(site.special_book(book))
+        try:
+            r, real = k.open(book, path)
+        except (NotFound, OSError) as e:
+            title = site.book_title(book)
+            gone = isinstance(e, NotFound)
+            text = 'This page is not in the archive. Many archives leave out some pages to save space.' if gone else 'The archive server is slow or busy. Try again in a minute.'
+            return self.html(site.frame('Not in this archive' if gone else 'Please wait', f'{site.archive_crumbs(book, title)}<h1>{"Not in this archive" if gone else "Please wait"}</h1><p class="lead">{text}</p>{site.book_search(book)}', '/archives'), 404 if gone else 503)
+        with r:
+            kind = r.headers.get_content_type()
+            if kind in ('text/html', 'application/xhtml+xml'):
+                data = r.read(MAX_ARTICLE + 1)
+                if len(data) > MAX_ARTICLE:
+                    data = data[:MAX_ARTICLE]
+                try:
+                    text = data.decode('utf-8')
+                except UnicodeDecodeError:
+                    text = data.decode('cp1252' if data.count(b'\xc3') < 5 else 'utf-8', 'replace')
+                move = re.search(r'''(?i)<meta[^>]+http-equiv=["']?refresh["']?[^>]+content=["']\s*[0-5]\s*;\s*url=([^"'>]+)''', text[:4000])
+                to = reader.address(html.unescape(move[1]), book, real) if move else None
+                if to and to != f'/a/{q(book)}/{q(real)}':
+                    return self.start(302, 'text/plain', 0, {'Location': to})
+                return self.html(site.archive_article(book, real, text))
+            return self.archive_file(r, kind, real)
+
+    def archive_file(self, r, kind, path):
+        """Pictures and PDFs are passed on as they are. Everything else is only saved, never shown."""
+        shown = kind in ('image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml', 'application/pdf')
+        size = r.headers.get('Content-Length', '')
+        if not size.isdigit():
+            raise NotFound
+        extra = {'Cache-Control': 'private, max-age=86400'}
+        if not shown:
+            extra['Content-Disposition'] = "attachment; filename*=UTF-8''" + urllib.parse.quote(path.rsplit('/', 1)[-1] or 'file', safe='')
+        csp = None if kind == 'application/pdf' else "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+        self.start(200, kind if shown else 'application/octet-stream', int(size), extra, csp)
+        if self.command == 'HEAD':
+            return
+        self.connection.settimeout(STALL_SECONDS)
+        while data := r.read(CHUNK):
+            self.wfile.write(data)
 
     def library_file(self, rel, save):
         p = self.site.lib.find(rel)
@@ -1309,7 +1481,8 @@ def main(argv=None):
     public = not (host in LOOPBACK or re.fullmatch(r'127(\.\d{1,3}){3}', host))
     Handler.hosts = frozenset(LOOPBACK) | {h.strip().strip('[]').rstrip('.').lower() for h in o.allow_host} | (set() if public else {host})
     Handler.quiet = o.quiet
-    Handler.site = Site(Library(root), Kiwix(o.kiwix, o.kiwix_link), public, o.ai_url)
+    lib = Library(root)
+    Handler.site = Site(lib, Kiwix(o.kiwix, o.kiwix_link, lib.servers), public, o.ai_url)
     server = None
     for port in list(range(o.port, min(o.port + 50, 65536))) + [0]:
         try:
