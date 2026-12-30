@@ -80,6 +80,7 @@ GROUPS = [
     ('No water, power or toilet', 'home', [
         ('no-clean-water', 'Boiling, bleach table'),
         ('blackout', 'Power cut, generators'),
+        ('radio-and-news', 'What is going on when phones are dead'),
         ('charge-laptop-no-power', 'Solar, car, homemade generators'),
         ('own-well', 'Protect it, get water without power'),
         ('food-without-fridge', 'What to keep, what to throw away'),

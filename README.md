@@ -27,7 +27,7 @@ cd offline-survival-library
 
 ## What you get
 
-- **25 emergency pages.** Bleeding, burns, no clean water, blackout, air raid. Short steps, each with its source and page number.
+- **26 emergency pages.** Bleeding, burns, no clean water, blackout, air raid. Short steps, each with its source and page number.
 - **Manuals and books** about medicine, water, food, power, shelter and repair.
 - **Wikipedia, repair guides and a map of your country**, if you want them.
 - **A website with search**, for your PC and for every phone in your Wi-Fi.
@@ -45,7 +45,7 @@ cd offline-survival-library
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/sizes-dark.svg">
-    <img src="docs/pictures/sizes-light.svg" width="100%" alt="Pocket, 0.5 GB: 25 emergency pages, 63 books and the website with search. Small, 6 to 10 GB: also a medical encyclopedia, a map, how-to guides and phone apps. Medium, 34 to 40 GB: also repair guides, the most-read Wikipedia articles, more medicine and Linux on USB. Full, 87 to 105 GB: also all of English Wikipedia, without pictures.">
+    <img src="docs/pictures/sizes-light.svg" width="100%" alt="Pocket, 0.5 GB: 26 emergency pages, 63 books and the website with search. Small, 6 to 10 GB: also a medical encyclopedia, a map, how-to guides and phone apps. Medium, 34 to 40 GB: also repair guides, the most-read Wikipedia articles, more medicine and Linux on USB. Full, 87 to 105 GB: also all of English Wikipedia, without pictures.">
   </picture>
 </p>
 

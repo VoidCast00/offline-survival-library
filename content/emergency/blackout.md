@@ -9,7 +9,7 @@ Life in danger and phones work: {{numbers_line}}.
 3. **Switch off or unplug appliances and electronics.** Power can return with a surge that damages them. [2: p. 1]
 4. **Keep the fridge and freezer closed.** The fridge stays cold about 4 hours, a full freezer about 48 hours. [2: p. 1] See `food-without-fridge.md`.
 5. **Fill clean containers with water** while the tap still runs. A power cut can stop the water and the toilet flush. [3: p. 15, 18]
-6. **Listen to a battery, solar or wind-up radio.** Save phone and power bank charge. [3: p. 16]
+6. **Listen to a battery, solar or wind-up radio.** Save phone and power bank charge. [3: p. 16] See `radio-and-news.md`.
 7. **Keep warm.** Gather in one room, hang blankets over the windows, put rugs on the floor and wear warm layers. [3: p. 16]
 8. **Check neighbours**, especially older people and young children. [1: p. 15]
 9. **Home without heat for more than a few hours, or no way to stay warm overnight?** Go to family, friends or a public shelter. [1: p. 17]
