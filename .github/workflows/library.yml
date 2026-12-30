@@ -11,12 +11,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: {python-version: '3.10'}
       - run: sudo apt-get update -q && sudo apt-get install -yq poppler-utils
-      - run: ./build.sh --country GB --size pocket --out "$RUNNER_TEMP/library" --yes
-      - run: cat "$RUNNER_TEMP/library/BUILD-REPORT.md"
+      - name: Build it (some sites refuse GitHub's computers, so a few missing files are fine)
+        run: |
+          ./build.sh --country GB --size pocket --out "$RUNNER_TEMP/library" --yes || [ $? = 2 ]
+          cat "$RUNNER_TEMP/library/BUILD-REPORT.md"
+          [ "$(sed -n '/^## Missing files/,/^## Notes/p' "$RUNNER_TEMP/library/BUILD-REPORT.md" | grep -c '^- `')" -le 5 ]
       - run: python -B website/tests/test_site.py "$RUNNER_TEMP/library"
       - run: python -B tests/test_fake_ai.py
         env: {LIBRARY_DIR: '${{ runner.temp }}/library'}

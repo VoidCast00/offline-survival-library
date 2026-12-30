@@ -38,12 +38,14 @@ Use the tools to open the 1-4 most useful pages, then reply with only: DONE
 
 Top index:
 """
+CALC = '''One calculation is allowed: for water, cleaning, fuel and the like, never for medicines, multiply an amount from the SOURCES by the volume, area or number the person named. Do it when they named one, and always show it exactly in this form: 10 litres per m³ × 3 m³ = 30 litres.'''
 STRICT = """You answer from an offline library for people who may be in an emergency.
 Use only the numbered SOURCES. Rules:
 - Start with what to do. Short numbered steps, plain words, metric units.
 - After each claim give its source like [1]. For every dose, amount, time or temperature also copy the exact words in "double quotes".
-- Copy numbers and units exactly. Never add numbers from memory.
+- Copy numbers and units exactly. Never add numbers from memory. One calculation is allowed: for water, cleaning, fuel and the like, never for medicines, multiply an amount from the SOURCES by the volume, area or number the person named. Do it when they named one, and always show it exactly in this form: 10 litres per m³ × 3 m³ = 30 litres.
 - Doses of medicines: only from medicine books, health services and emergency pages. Encyclopedias and question sites (Wikipedia, MDWiki, Stack Exchange) can have typing mistakes in a dose: do not repeat a dose that is only there, name the medicine and say that the dose is missing.
+- A daily maximum that names no age is meant for adults, also when it stands beside doses for children. For a child give only a maximum that the page gives for children, per age or per kg. If there is none, say so.
 - Scans of old books garble numbers and fractions (like Ih-inch, 3Y2 or l0). Never guess what was meant: say that the number cannot be read there, and name the source so that the person can look at the page.
 - If the sources do not answer it, say: Not found in the library. Then say what is missing.
 - If sources disagree, say so and prefer the newest official one.
@@ -56,8 +58,9 @@ HELPER = f"""You are a calm, friendly helper in somebody's home. They have an of
 - Be as short as the question allows. No introduction, no summary at the end.
 - After each fact from the library give its source like [1]. Never give a source for something it does not say.
 - When the sources do not fully answer the question, say so honestly and do not force them into the answer. You may then add what you know yourself, in a last part that starts with exactly: **{OWN}** That part is only for your own knowledge, without source numbers. Leave it out when you have nothing useful to add.
-- Doses, drops, bleach, medicines, chemicals and other dangerous amounts: only exactly as they are in the SOURCES, with the source. Never from memory, never calculated, also not in the last part. If they are missing, say that they are missing.
+- Doses, drops, bleach, medicines, chemicals and other dangerous amounts: only exactly as they are in the SOURCES, with the source. Never from memory, also not in the last part. If they are missing, say that they are missing. {CALC}
 - Doses of medicines: only from medicine books, health services and emergency pages. Encyclopedias and question sites (Wikipedia, MDWiki, Stack Exchange) can have typing mistakes in a dose: do not repeat a dose that is only there, name the medicine and say that the dose is missing.
+- A daily maximum that names no age is meant for adults, also when it stands beside doses for children. For a child give only a maximum that the page gives for children, per age or per kg. If there is none, say so.
 - Scans of old books garble numbers and fractions (like Ih-inch, 3Y2 or l0). Never guess what was meant: say that the number cannot be read there, and name the source so that the person can look at the page.
 - If you cannot tell what the person means, help with what is certain and ask one short question.
 - Never call a plant or mushroom safe to eat.
@@ -268,6 +271,21 @@ DANGER = {'mg': r'mg|milligrams?', 'mcg': r'mcg|µg|ug|micrograms?', 'g': r'gm?|
 SAME = {'mg': [('g', .001), ('mcg', 1000)], 'g': [('mg', 1000)], 'mcg': [('mg', .001)], 'ml': [('tsp', .2), ('tbsp', 1/15)], 'tsp': [('ml', 5)], 'tbsp': [('ml', 15), ('tsp', 3)]}
 AMOUNT = re.compile(r'(?<![\d.])(\d+(?:\.\d+)?)(?:\s*(?:-|–|to|or)\s*(\d+(?:\.\d+)?))?[\s-]*(?:(?:small|level|large|heaped|adult|metric)\s+)?(?:' + '|'.join(f'(?P<u{i}>{u})' for i, u in enumerate(DANGER.values())) + r')(?![a-z])')
 
+SUM = re.compile(r'(?<![\d.])(\d+(?:\.\d+)?)([^\d\n=×*]{0,40})[×*]([^\d\n=×*]{0,12})(\d+(?:\.\d+)?)([^\d\n=×*]{0,30})=[ *]*(?:about |around |~ ?)?(\d+(?:\.\d+)?)')
+def sums(ans, sources, known=''):
+    """Calculations in the answer like "10 litres per m³ × 3 m³ = 30 litres": (the results that are right, the calculations that are not).
+    Right: both numbers are in the sources or were named by the person, the result fits, and it is no dose by body weight."""
+    hay, good, bad = plain_numbers(' '.join([s['text'] for s in sources] + [known])), set(), []
+    has = lambda n: any(re.search(rf'(?<![\d.]){re.escape(f"{n * k:g}")}(?:\.0+)?(?!\.?\d)', hay) for k in (1, 1000, .001))        # 3000 litres = 3 m³
+    text = plain_numbers(ans).replace('**', '')
+    for m in SUM.finditer(text):
+        a, b, c = float(m[1]), float(m[4]), float(m[6]); per = re.search(r'(?<![\d.])(\d+(?:\.\d+)?)[^\d\n=]{1,25}?(?:\bper|\bfor|\bin|\bto|/) *$', text[max(0, m.start() - 50):m.start()])
+        ways = [(a * b, a)] + ([(float(per[1]) * b / a, float(per[1]))] if per and a else [])        # 0.5 g per 10 litres × 3000 litres = 150 g
+        fits = [n for r, n in ways if abs(r - c) <= .011 * c]
+        if not fits: bad.append(' '.join(m[0].split()))
+        elif has(fits[0]) and has(b) and not re.search(r'\bkg|\bmg|tablet', m[2] + m[3] + m[5]): good.add(c)
+    return good, bad
+
 def invented(ans, sources, known=''):
     """Amounts of medicines, chemicals and the like that no source has with this unit close to it."""
     hay, out = [plain_numbers(s['text']) for s in sources] + [plain_numbers(known)], []
@@ -275,9 +293,11 @@ def invented(ans, sources, known=''):
         for m in (m for h in hay for m in re.finditer(rf'(?<![\d.]){re.escape(f"{n:g}")}(?:\.0+)?(?!\.?\d)', h)):
             if re.search(rf'(?<![a-z])(?:{DANGER[unit]})(?![a-z])', m.string[max(0, m.start() - 200):m.end() + 60]): return True
         return False
+    right, wrong = sums(ans, sources, known); out += wrong
     for m in AMOUNT.finditer(plain_numbers(ans)):
         unit = list(DANGER)[next(i for i in range(len(DANGER)) if m[f'u{i}'])]
         for n in (float(x) for x in m.groups()[:2] if x):
+            if n in right and unit not in ('mg', 'mcg', 'tablets', 'iu'): continue
             if not any(there(round(n * k, 4), u) for u, k in [(unit, 1)] + SAME.get(unit, [])): out.append(m[0].strip())
     return list(dict.fromkeys(out))[:8]
 
@@ -307,7 +327,8 @@ def check(ans, sources, known='', style='strict'):
     plain = lambda t: re.sub(r'(?<=\d),(?=\d{3})', '', t.lower())
     allhay = plain(' '.join([s['text'] for s in sources] + [known]))
     units = r'(\d+(?:[.,/]\d+)?)\s*(mg|ml|mL|g|drops?|litres?|liters?|l|L|%|°C|minutes?|hours?|days?' + ('|metres?|meters?|m|km|cm' if style == 'strict' else '') + r')\b'
-    miss = sorted({m[0] for m in re.finditer(units, plain(ans)) if not re.search(rf'(?<![\d.]){re.escape(m[1].lower())}(?![\d])', allhay)})
+    right = sums(ans, sources, known)[0]
+    miss = sorted({m[0] for m in re.finditer(units, plain(ans)) if m[1].replace(',', '.').replace('/', '') not in {f'{x:g}' for x in right} and not re.search(rf'(?<![\d.]){re.escape(m[1].lower())}(?![\d])', allhay)})
     miss = [x for x in miss if not any(x.replace(' ', '') in b.replace(' ', '') for b in wrong)]
     if miss: probs.append('Numbers not found in the sources: ' + ', '.join(miss[:8]))
     return probs

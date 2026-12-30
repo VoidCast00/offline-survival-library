@@ -189,7 +189,20 @@ class Library:
         self.chats = True
         self.parts, self.lacks, self.problems = [], [], []       # what the builder put in; what the owner should repair
         self.db_slots = threading.Semaphore(3)
+        self.lately = {}                                         # small answers from the disk that hold for a moment
         self.load()
+
+    def recent(self, key, make):
+        """make(), or what it said in the last two seconds. One page asks the same things about the disk many times,
+        and with many visitors at once every single question to the disk has to wait for its turn."""
+        now, old = time.monotonic(), self.lately.get(key)
+        if old and now - old[0] < 2:
+            return old[1]
+        if len(self.lately) > 3000:
+            self.lately = {}
+        value = make()
+        self.lately[key] = now, value
+        return value
 
     def load(self):
         try:
@@ -286,10 +299,12 @@ class Library:
         return real
 
     def has(self, rel):
-        try:
-            return self.find(rel)
-        except NotFound:
-            return None
+        def look():
+            try:
+                return self.find(rel)
+            except NotFound:
+                return None
+        return self.recent(rel, look)
 
     # ---- emergency pages
     def emergency_text(self, name):
@@ -302,6 +317,9 @@ class Library:
 
     def emergencies(self):
         """{name: title} from what is on the disk now."""
+        return dict(self.recent('/titles', self.read_titles))
+
+    def read_titles(self):
         out = {}
         try:
             names = sorted(p.stem for p in (self.root / '1-emergency').iterdir() if p.suffix == '.md')
@@ -437,8 +455,7 @@ class Library:
         db = None
         try:
             db = self.connect()
-            top = [r for r in db.execute('select rowid, path from pages order by rowid limit 200') if r[1].startswith('1-emergency/')]
-            limit = max([r[0] for r in top], default=0)
+            limit = db.execute("select max(i) from (select rowid i, path from pages order by rowid limit 200) where path glob '1-emergency/*'").fetchone()[0] or 0
             em, docs = {}, {}
             for expr in (both, starts, either):
                 if len(em) < 4:
@@ -447,8 +464,10 @@ class Library:
                 if len(docs) < 5:
                     res['partial'] = expr is either and len(w) > 1
                     rows = []
-                    for rid, s in db.execute('select rowid, bm25(pages,0,0,4.0,1.0) s from pages where pages match ? and rowid > ? order by s limit 150', (expr, limit)).fetchall():
-                        path, page, boost, start = db.execute('select path, page, boost, substr(body,1,120) from pages where rowid=?', (rid,)).fetchone()
+                    # all rows in one answer: with many visitors every single row would have to wait for its turn
+                    for rid, s, path, page, boost, start in json.loads(db.execute(
+                            'select json_group_array(json_array(i, s, path, page, boost, substr(body,1,120))) from '
+                            '(select rowid i, bm25(pages,0,0,4.0,1.0) s from pages where pages match ? and rowid > ? order by s limit 150) join pages p on p.rowid = i', (expr, limit)).fetchone()[0]):
                         first = next((x for x in start.lower().split('\n') if x.strip()), '')
                         about = 1.3 if any(re.search(r'\b' + re.escape(x), first) for x in w if not x.isdigit()) else 1      # the page starts with the word: it is about it
                         rows.append((s * float(boost or 1) * about, rid, path, page))
@@ -1819,7 +1838,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     # ---- requests
     def host_name(self):
         """The host the visitor used, if it is one of ours. Stops DNS rebinding."""
-        got = self.headers.get_all('Host') or []
+        got = self.headers.get_all('Host') or [] if self.headers else []        # very old programs send no headers at all
         if len(got) != 1:
             return None
         m = re.fullmatch(r'(\[[0-9a-fA-F:.]+\]|[A-Za-z0-9._-]+)(?::[0-9]{1,5})?', got[0].strip())
@@ -2078,6 +2097,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         ext = p.suffix.lower()
         if ext in ('.html', '.htm'):        # saved web pages: no scripts, nothing from outside
             csp = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+            if not save and p.stat().st_size < MAX_ARTICLE:       # links to other pages of their old site lead nowhere here: only the words stay
+                data = re.sub(rb"""(?i)(<a\b[^>]*?)\shref\s*=\s*(?:"(?!#|https?:|mailto:|tel:)[^"]*"|'(?!#|https?:|mailto:|tel:)[^']*')""", rb'\1', p.read_bytes())
+                self.start(200, INLINE[ext], len(data), csp=csp)
+                return self.wfile.write(data) if self.command != 'HEAD' else None
         else:
             csp = None if ext == '.pdf' else CSP
         kind = INLINE.get(ext) or SAVE.get(ext) or 'application/octet-stream'

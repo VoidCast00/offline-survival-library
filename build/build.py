@@ -271,6 +271,8 @@ def update(lib, countries, url=''):
     say(f"Updating {lib} ({c['name']}). Books, archives and programs stay as they are.\n\n1. Emergency pages, website and tools"); n = pages.render(REPO / 'content', lib, c); copy_tools(lib, tidy=False); say(f"  {n} pages")
     say('\n2. Writing the indexes'); indexes(lib, c['code'], cat, [])
     say('\n3. Writing checksums'); say(f'  {checksums(lib)} files\n\nDone. If the website is running, stop it and start it again.')
+    now = recall(lib); new = [j['path'] for j in plan(cat, now['parts'], now['ai'], now['without']) if j['kind'] == 'doc' and not there(lib, j)]
+    if new: say(f"\n{len(new)} {'book of your choice is' if len(new) == 1 else 'books of your choice are'} not in this library yet: {', '.join(x.rsplit('/', 1)[1] for x in new[:6])}{' and more' if len(new) > 6 else ''}.\nTo get {'it' if len(new) == 1 else 'them'} while there is internet:  bash \"{lib}/5-software/builder/build.sh\"")
     if (lib / 'MY-NOTES.md').is_file(): say('Your notes from MY-NOTES.md are now in START-HERE.md. Everyone who can open the website can read them there: no passwords.')
     by_meaning(lib, url); return 0
 

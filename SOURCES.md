@@ -70,6 +70,7 @@ Nothing below is stored in this repository. The builder fetches each file from i
 - Nuclear Detonation Response Guidance: Planning for the First 72 Hours (FEMA, March 2023): https://remm.hhs.gov/fema_oet-72-hour-nuclear-detonation-response-guidance.pdf
 - Planning Guidance for Response to a Nuclear Detonation, 3rd edition (FEMA, May 2022): https://remm.hhs.gov/PlanningGuidanceNuclearDetonation_2023.pdf
 - Nuclear War Survival Skills, Cresson H. Kearny (Oregon Institute, 1987 edition, later reprint): https://archive.org/download/NuclearWarSurvivalSkills_201405/nwss.pdf
+- Iodine Thyroid Blocking: Guidelines for Radiological and Nuclear Emergencies (WHO, 2017): https://iris.who.int/server/api/core/bitstreams/d1d2c769-ab3a-4780-8634-c3373feab266/content
 - FM 5-103 Survivability (US Army, June 1985): https://archive.org/download/milmanual-fm-5-103-survivability/fm_5-103_survivability.pdf
 - Guidelines for drinking-water quality, 4th ed. with 1st-3rd addenda (WHO, 2026): https://iris.who.int/server/api/core/bitstreams/c60cc28e-defe-45ed-b157-71fdd43902bf/content
 - Technical Notes on Drinking-Water, Sanitation and Hygiene in Emergencies, notes 1-15 (WHO/WEDC, 2011): https://static.pseau.org/outils/ouvrages/wedc_who_technical_notes_water_sanitation_hygiene_in_emergencies.pdf

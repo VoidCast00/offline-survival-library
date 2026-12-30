@@ -21,8 +21,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: {python-version: '${{ matrix.python }}'}
       - if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -yq poppler-utils
@@ -39,7 +39,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: bash launcher/test-decisions.sh
       - run: bash launcher/test-flow.sh
         if: always()

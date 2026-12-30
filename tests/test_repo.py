@@ -189,6 +189,25 @@ except KeyboardInterrupt: print('stopped', flush=True); os._exit(130)'''
             r = subprocess.run([sys.executable, '-B', '-c', code, d], capture_output=True, text=True, timeout=20); self.assertLess(int(r.stdout.split()[0]), len(body)); self.assertEqual(Path(d, 'a.pdf').read_bytes(), body)
         s.shutdown(); s.server_close()
 
+    def test_a_strange_certificate_needs_the_right_checksum(self):
+        """Some old computers do not know the certificate of a site. The checksum then decides alone, and without one nothing is taken."""
+        if not shutil.which('openssl'): self.skipTest('no openssl')
+        import hashlib, ssl; from fetch import Failed, fetch
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d); data = b'%PDF the book'
+            subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=localhost', '-keyout', d / 'k', '-out', d / 'c'], check=True, capture_output=True)
+            class Site(http.server.BaseHTTPRequestHandler):
+                def log_message(self, *a): pass
+                def do_GET(self): self.send_response(200); self.send_header('Content-Length', str(len(data))); self.end_headers(); self.wfile.write(data)
+            s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Site); s.handle_error = lambda *a: None
+            c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain(d / 'c', d / 'k'); s.socket = c.wrap_socket(s.socket, server_side=True)
+            threading.Thread(target=s.serve_forever, daemon=True).start(); url = f'https://localhost:{s.server_port}/a.pdf'
+            self.assertEqual(fetch(url, d / 'a.pdf', hashlib.sha256(data).hexdigest(), tries=2), 'ok')
+            for sha in ('0' * 64, '', '-'):
+                with self.assertRaises(Failed): fetch(url, d / 'b.pdf', sha, strict=False, tries=1 if not sha.strip('-') else 2)
+                self.assertFalse((d / 'b.pdf').exists())
+            s.shutdown()
+
     def test_ai_tools_read_the_owners_settings(self):
         with tempfile.TemporaryDirectory() as d:
             Path(d, 'INDEX.md').write_text('# x'); Path(d, '1-emergency').mkdir(); code = 'import sys; sys.path[:0] = sys.argv[1:]; import libtools; print(libtools.own_servers())'; t = R / 'ai/tools'
@@ -218,7 +237,7 @@ except KeyboardInterrupt: print('stopped', flush=True); os._exit(130)'''
         """No home folders, e-mail addresses, private network addresses or machine names."""
         bad = re.compile(r'/home/(?!me\b)\w+|/mnt/\w+|[\w.+-]+@(?:gmail|outlook|proton|yahoo)[\w.]*|\b192\.168\.(?!1\.10\b)\d+\.\d+|\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.(?!0\.9\b)\d+\.\d+|\w+\.ts\.net', re.I)
         for p in R.rglob('*'):
-            if p.is_file() and '.git' not in p.relative_to(R).parts and 'vendor' not in p.parts and not any(x.startswith('library-') for x in p.relative_to(R).parts) and p != Path(__file__).resolve():
+            if p.is_file() and '.git' not in p.relative_to(R).parts and not {'vendor', '__pycache__'} & {*p.parts} and not any(x.startswith('library-') for x in p.relative_to(R).parts) and p != Path(__file__).resolve():
                 self.assertEqual(bad.findall(p.read_text(encoding='utf-8', errors='replace')), [], p)
 
     def test_an_update_leaves_no_old_libraries_behind(self):

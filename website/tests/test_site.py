@@ -2,6 +2,7 @@
 """Tests for the library website. Standard library only.  usage: python3 tests/test_site.py [LIBRARY]
 Starts its own servers on free local ports and stops them. Never contacts a real archive server or port 5001."""
 import atexit
+import concurrent.futures
 import http.client
 import json
 import http.server
@@ -374,6 +375,24 @@ class Main(unittest.TestCase):
         self.assertEqual(self.s.get('/' + 'x' * 5000)[0], 414)
         h = self.s.get('/file/2-survival/power/outage/ready-gov-power-outages.html', 'HEAD')[1]
         self.assertTrue(h['Content-Security-Policy'].startswith('sandbox; default-src'))
+        page = self.s.get('/file/2-survival/power/outage/ready-gov-power-outages.html')[2]
+        self.assertIn('</html>', page)
+        self.assertEqual([x for x in re.findall(r'<a\b[^>]*?\shref="([^"]*)', page) if not re.match('#|https?:|mailto:|tel:', x)], [], 'links that lead nowhere here')
+
+    def test_a_request_without_any_headers(self):
+        with socket.create_connection(('127.0.0.1', self.s.port), 10) as c:
+            c.sendall(b'GET /\r\n\r\n')
+            c.recv(100)
+        time.sleep(0.2)
+        self.assertNotIn('a request failed', ''.join(self.s.log))
+
+    def test_many_searches_at_once(self):
+        """All visitors together, on a busy computer too: a search must not ask the disk or the database hundreds of small questions."""
+        with concurrent.futures.ThreadPoolExecutor(20) as ex:
+            start = time.monotonic()
+            codes = list(ex.map(lambda n: self.s.get(f'/search?q=burn+water+{n}', timeout=60)[0], range(60)))
+        self.assertEqual(set(codes), {200})
+        self.assertLess(time.monotonic() - start, 30)
 
     def test_host_check(self):
         for h in ('evil.example', 'evil.example:80', '127.0.0.1.evil.example', '192.168.1.10', 'localhost@evil.example', 'localhost, evil', '', 'myserver.local', '[::2]', 'a' * 300):

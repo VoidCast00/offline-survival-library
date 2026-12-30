@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests start.sh and its three roles with a pretend KoboldCpp and a tiny library. Asks nothing in your network.
-HERE=$(cd "$(dirname "$0")" && pwd -P); T=$(mktemp -d) || exit 1; trap 'rm -rf "$T"' EXIT; L="$T/a library"; AI="$L/5-software/ai"; mkdir -p "$L/1-emergency" "$AI/models" "$T/tmp" "$T/web"
+HERE=$(cd "$(dirname "$0")" && pwd -P); T=$(mktemp -d) || exit 1; T=$(cd "$T" && pwd -P) || exit 1; trap 'rm -rf "$T"' EXIT; L="$T/a library"; AI="$L/5-software/ai"; mkdir -p "$L/1-emergency" "$AI/models" "$T/tmp" "$T/web"
 case $(uname -s)-$(uname -m) in Darwin-arm64) SYS=mac-arm64;; Darwin-*) SYS=mac-x64;; *-aarch64|*-arm64) SYS=linux-arm64;; *) SYS=linux-x64;; esac
 limit(){ perl -e 'alarm shift; exec @ARGV' "$@"; }        # macOS has no "timeout"
 export FAKE_FREE=12000 FAKE_CORES=8         # the same choice on every computer
@@ -19,7 +19,8 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(s): s.r({"result":"KoboldCpp","llm":True})
     def do_POST(s): s.rfile.read(int(s.headers['Content-Length'])); s.r({"results":[{"text":" wet"}]})
     def log_message(s,*a): pass
-http.server.HTTPServer((a[a.index('--host')+1],int(a[a.index('--port')+1])),H).serve_forever()
+import socketserver; socketserver.TCPServer.allow_reuse_address=True      # not HTTPServer: it asks for the name of the computer, which takes half a minute on some Macs
+socketserver.TCPServer((a[a.index('--host')+1],int(a[a.index('--port')+1])),H).serve_forever()
 P
 chmod +x "$AI/koboldcpp-9-$SYS"; ok=0 bad=0
 export STUBLOG="$T/log" LIBRARY_SEARCH="$AI/models" TMPDIR="$T/tmp" LIBRARY_NO_TERMINAL=1 LIBRARY_KIWIX=127.0.0.1:9 NOBROWSER=1 LIBRARY_STATE="$T/state" LIBRARY_AI_PORT=5061 PYTHONDONTWRITEBYTECODE=1

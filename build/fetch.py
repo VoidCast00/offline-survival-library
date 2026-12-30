@@ -1,6 +1,6 @@
 """Downloads: resumable, checked, and polite. Standard library only."""
 from concurrent.futures import ThreadPoolExecutor
-import hashlib, re, threading, time, urllib.error, urllib.request
+import hashlib, re, ssl, threading, time, urllib.error, urllib.request
 from pathlib import Path
 
 AGENT = {'User-Agent': 'offline-survival-library-builder/1.0'}
@@ -48,28 +48,31 @@ def looks_right(path):
 class Failed(Exception): pass
 
 
-def download(url, target, tries=5):
-    """Fetch url to target.part, going on where it stopped last time. Returns the .part path."""
-    target.parent.mkdir(parents=True, exist_ok=True); part = target.with_name(target.name + '.part'); why = ''
+def download(url, target, tries=5, known=False):
+    """Fetch url to target.part, going on where it stopped last time. Returns (the .part path, was the site's certificate right?).
+    known: we have the checksum of the file. Only then a certificate that this computer does not know is no reason to stop."""
+    target.parent.mkdir(parents=True, exist_ok=True); part = target.with_name(target.name + '.part'); why = ''; proven = True
     for n in range(tries):
         have = part.stat().st_size if part.exists() else 0; got = 0
         try:
             q = urllib.request.Request(url, headers=AGENT | ({'Range': f'bytes={have}-'} if have else {}))
-            with urllib.request.urlopen(q, timeout=60) as r:
+            with urllib.request.urlopen(q, timeout=60, context=None if proven else ssl._create_unverified_context()) as r:
                 resumed = r.status == 206 and (r.headers.get('Content-Range') or '').startswith(f'bytes {have}-')
                 left = r.headers.get('Content-Length')
                 with open(part, 'ab' if resumed else 'wb') as f:
                     while b := r.read(1 << 18):
                         f.write(b); got += len(b); GOT[0] += len(b)
                 if left and got < int(left): raise OSError('the connection stopped early')
-            return part
+            return part, proven
         except urllib.error.HTTPError as e:
             why = f'the site answered {e.code}'
             if e.code == 416 and have:           # nothing left to fetch, or a stale part
-                if n == 0: return part
+                if n == 0: return part, proven
                 part.unlink()
             elif e.code in (400, 401, 403, 404, 410, 451): break
-        except (OSError, ValueError) as e: why = str(getattr(e, 'reason', e))
+        except (OSError, ValueError) as e:
+            why = str(getattr(e, 'reason', e))
+            if known and proven and isinstance(getattr(e, 'reason', e), ssl.SSLCertVerificationError): proven = False; continue
         if got: continue                         # there was progress: go on at once
         time.sleep(min(2 ** n, 20))
     raise Failed(why or 'the connection kept stopping')
@@ -78,11 +81,11 @@ def download(url, target, tries=5):
 def fetch(url, target, sha='', strict=True, tries=5):
     """Download and check. Returns 'have', 'ok' or 'changed' (a document that the publisher has replaced)."""
     if target.is_file() and target.stat().st_size: return 'have'
-    part = download(url, target, tries)
+    known = bool(sha and sha != '-'); part, proven = download(url, target, tries, known)
     if not looks_right(part): part.unlink(); raise Failed('the site sent something else than the file')
     state = 'ok'
-    if sha and sha != '-' and sha256(part) != sha:
-        if strict: part.unlink(); raise Failed('the checksum is wrong, so the file was thrown away')
+    if known and sha256(part) != sha:
+        if strict or not proven: part.unlink(); raise Failed('the checksum is wrong, so the file was thrown away')
         state = 'changed'
     part.rename(target); return state
 

@@ -16,13 +16,30 @@
 
 **Why wait?** Fallout gives off more than half its energy in the first hour, then weakens fast. [1: p. 43]
 
+## Iodine tablets (potassium iodide, KI)
+
+They protect only the thyroid gland [5: p. 193-194] and are no antidote to radiation. [6: p. 25] Going inside matters more.
+
+- **When:** when officials say so. Best in the 24 hours before the cloud arrives or up to 2 hours after, still useful up to 8 hours after. More than 24 hours after, they can do more harm than good. [6: p. 24]
+- **How often:** once is usually enough. Again only if officials say so. Never a second dose for newborns, pregnant or breastfeeding women and people over 60. [6: p. 24-25]
+- **Who first:** children, teenagers, pregnant and breastfeeding women. People over 40 have little use from them. [6: p. 11]
+
+| Age | One dose of potassium iodide (KI) [6: p. 24] |
+|---|---|
+| Birth to 1 month | 16 mg |
+| 1 month to 3 years | 32 mg |
+| 3 to 12 years | 65 mg |
+| Over 12 years and adults | 130 mg |
+
+Tablets have different strengths. Read the mg of potassium iodide on the pack. For small children crush the tablet and mix it with juice, jam or milk. [6: p. 24] Older books give children more. Use this table.
+
 ## Do not
 
 - Do not go out to collect family. Everyone stays where they are; meet later. [3: p. 14]
 - Do not drive away on your own. [1: p. 81]
 - Do not eat or drink anything left uncovered outdoors. [3: p. 14]
 - Do not scratch or scrub skin until it breaks. [1: p. 117]
-- Do not rely on potassium iodide tablets. They protect only the thyroid. [5: p. 193-194] Never swallow iodine tincture or iodine water tablets instead. [2: p. 121]
+- Do not leave your shelter to look for iodine tablets. [1: p. 53] Never swallow iodine tincture or iodine water tablets instead. [2: p. 121]
 
 **FEMA and Kearny differ:** FEMA (2022) plans for 12 to 24 hours inside. Kearny (1987) planned for a massive attack: up to two weeks, longer in extreme fallout. [2: p. 19] Follow FEMA and the radio.
 
@@ -35,3 +52,4 @@
 3. `2-survival/war/civilian-guides/fema-are-you-ready.pdf`
 4. `2-survival/war/nuclear/fema-72-hour-nuclear-response.pdf`
 5. `2-survival/medical/general/ships-medicine-chest-2003.pdf`
+6. `2-survival/war/nuclear/who-iodine-thyroid-blocking-2017.pdf`

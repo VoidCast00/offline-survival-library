@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests the decisions of start-ai.sh with pretend computers. Needs no AI, no GPU and no root.
 # V=1 shows the output of failed tests, VV=1 of all. start-ai.bat is not tested here.
-HERE=$(cd "$(dirname "$0")" && pwd -P); T=$(mktemp -d) || exit 1; trap 'chmod -R u+w "$T"; rm -rf "$T"' EXIT
+HERE=$(cd "$(dirname "$0")" && pwd -P); T=$(mktemp -d) || exit 1; T=$(cd "$T" && pwd -P) || exit 1; trap 'chmod -R u+w "$T"; rm -rf "$T"' EXIT
 LIB="$T/my library disk"; AI="$LIB/5-software/ai"; mkdir -p "$LIB/1-emergency" "$LIB/3-knowledge" "$AI/models" "$T/empty" "$T/none"; echo '# Burns' > "$LIB/1-emergency/burns.md"
 cp "$HERE/start-ai.sh" "$AI/"; cp "$HERE/../ai/models.json" "$AI/"
 touch "$AI/koboldcpp-1.127.1-linux-x64-nocuda" "$AI/koboldcpp-1.127.1-windows-nocuda.exe" "$AI/koboldcpp-1.127.1-mac-arm64"

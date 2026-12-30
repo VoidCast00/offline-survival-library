@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests starting, falling back, port handling and stopping, with a pretend KoboldCpp. No real AI is loaded.
-HERE=$(cd "$(dirname "$0")" && pwd -P); T=$(mktemp -d) || exit 1; trap 'rm -rf "$T"' EXIT; L="$T/a library"; AI="$L/5-software/ai"; mkdir -p "$L/1-emergency" "$AI/models" "$T/tmp"
+HERE=$(cd "$(dirname "$0")" && pwd -P); T=$(mktemp -d) || exit 1; T=$(cd "$T" && pwd -P) || exit 1; trap 'rm -rf "$T"' EXIT; L="$T/a library"; AI="$L/5-software/ai"; mkdir -p "$L/1-emergency" "$AI/models" "$T/tmp"
 case $(uname -s)-$(uname -m) in Darwin-arm64) SYS=mac-arm64;; Darwin-*) SYS=mac-x64;; *-aarch64|*-arm64) SYS=linux-arm64;; *) SYS=linux-x64;; esac
 limit(){ perl -e 'alarm shift; exec @ARGV' "$@"; }        # macOS has no "timeout"
 export FAKE_FREE=12000 FAKE_CORES=8         # the same choice on every computer
@@ -19,7 +19,8 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(s): s.r({"result":"KoboldCpp","llm":True})
     def do_POST(s): s.rfile.read(int(s.headers['Content-Length'])); s.r({"results":[{"text":" wet"}]})
     def log_message(s,*a): pass
-http.server.HTTPServer((a[a.index('--host')+1],int(a[a.index('--port')+1])),H).serve_forever()
+import socketserver; socketserver.TCPServer.allow_reuse_address=True      # not HTTPServer: it asks for the name of the computer, which takes half a minute on some Macs
+socketserver.TCPServer((a[a.index('--host')+1],int(a[a.index('--port')+1])),H).serve_forever()
 P
 chmod +x "$AI/koboldcpp-9-$SYS"; ok=0 bad=0; export STUBLOG="$T/log" LIBRARY_SEARCH="$AI/models" TMPDIR="$T/tmp" LIBRARY_NO_TERMINAL=1 LIBRARY_KIWIX=127.0.0.1:9
 c(){ if eval "$2"; then ok=$((ok+1)); echo "ok    $1"; else bad=$((bad+1)); echo "FAIL  $1"; echo "$out" | tail -25; cat "$T/log"; fi; }
@@ -33,7 +34,7 @@ run LIBRARY_AI_PORT=5021 < <(echo 5); c 'the extra model for the search by meani
 run LIBRARY_AI_PORT=5021 STUBFAIL=--embeddingsmodel < <(echo 5); c 'the extra model does not work: the AI starts without it' '[[ $out == *failed.*ready.* ]] && none'; rm "$e"
 run LIBRARY_AI_PORT=5021 STUBFAIL=4B < <(echo 5); c 'falls back to the smaller model' '[[ $out == *failed.*"Trying a safer setup"*"Qwen3.5 2B"*ready.* ]] && none'
 run LIBRARY_AI_PORT=5021 STUBFAIL=--model < <(printf '1\n1\n\n5\n'); c 'everything fails: no AI, pages still work' '[[ $out == *"No AI: no setup worked"*"Cool the burn"* ]] && none'
-python3 -m http.server 5021 --bind 127.0.0.1 -d "$T/tmp" >/dev/null 2>&1 & w=$!; sleep 1; run LIBRARY_AI_PORT=5021 < <(echo 5); c 'port taken by another program: uses the next, leaves it alone' '[[ $out == *"used by another program"*:5022* ]] && kill -0 $w'; kill $w; wait $w 2>/dev/null
+python3 -c 'import http.server,socketserver; socketserver.TCPServer.allow_reuse_address=True; socketserver.TCPServer(("127.0.0.1",5021),http.server.SimpleHTTPRequestHandler).serve_forever()' >/dev/null 2>&1 & w=$!; sleep 1; run LIBRARY_AI_PORT=5021 < <(echo 5); c 'port taken by another program: uses the next, leaves it alone' '[[ $out == *"used by another program"*:5022* ]] && kill -0 $w'; kill $w; wait $w 2>/dev/null
 STUBLOG=/dev/null "$AI/koboldcpp-9-$SYS" --host 127.0.0.1 --port 5021 & w=$!; sleep 1; run LIBRARY_AI_PORT=5021 < <(echo 5); c 'AI already running: reuses it, does not stop it' '[[ $out == *"already running"*:5021* ]] && [ ! -s "$T/log" ] && kill -0 $w'; kill $w; wait $w 2>/dev/null
 python3 -c 'import socket,time; s=socket.create_server(("127.0.0.1",5021)); time.sleep(40)' & w=$!; sleep 1; s=$SECONDS; run LIBRARY_AI_PORT=5021 < <(echo 5); c 'silent program on the port does not hang us' '[[ $out == *:5022* ]] && [ $((SECONDS-s)) -lt 30 ]'; kill $w; wait $w 2>/dev/null
 chmod -x "$AI/koboldcpp-9-$SYS"; chmod -R a-w "$L"; run LIBRARY_AI_PORT=5021 < <(echo 5); c 'read-only disk, program not executable: copied to temp' '[[ $out == *Copying*ready.* ]] && none'; chmod -R u+w "$L"
