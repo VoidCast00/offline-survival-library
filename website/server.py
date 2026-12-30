@@ -38,6 +38,11 @@ import home  # noqa: E402
 import icons  # noqa: E402
 import link  # noqa: E402
 import reader  # noqa: E402
+sys.path.append(str(HERE.parent / 'ai/tools'))
+try:
+    import urgent  # noqa: E402
+except ImportError:                      # somebody took the AI tools away: the search still works, only with less help
+    urgent = None
 
 CHUNK = 64 * 1024
 MAX_URL = 2000
@@ -442,7 +447,21 @@ class Library:
         return db
 
     def search(self, text):
-        """-> dict(emergency, documents, partial, error). Results: (rel, page, snippet html)."""
+        """-> dict(emergency, documents, partial, error, urgent). Results: (rel, page, snippet html). The page for a danger in the words comes first,
+        even if it uses other words: "diarrhea", "landmine", "overdose"."""
+        res, now = self.look_up(text), [p for p in (urgent.pages(text) if urgent else []) if self.has(p)][:2]
+        old = {r[0]: r for r in res['emergency']}
+        res['emergency'] = [old.get(p) or (p, 1, self.first_step(p)) for p in now] + [r for r in res['emergency'] if r[0] not in now]
+        res['sure'] += sum(p not in old for p in now)
+        res['urgent'] = bool(now)
+        return res
+
+    def first_step(self, rel):
+        m = re.search(r'^1\. +(.+)', self.emergency_text(rel[12:-3]), re.M)
+        return E(re.sub(r'\[\d+: p\.[^\]]*\]|[*`]', '', m[1]).strip()) if m else ''
+
+    def look_up(self, text):
+        """The search for the words themselves."""
         w = words(text)
         res = {'emergency': [], 'documents': [], 'partial': False, 'error': '', 'sure': 0}        # sure: emergency pages with all the words
         if not w:
@@ -1191,7 +1210,7 @@ class Site:
             em = f'<section class="hits em" id="em"><h2>Emergency pages</h2><ul role="list">{"".join(rows[:n])}</ul>{fold}</section>'
             w = words(text)
             # books go first only when they have every word, no emergency page has them all, and no title fits
-            later = bool(r['documents']) and not r['partial'] and len(w) > 1 and not self.lib.fits(w, [p for p, _, _ in r['emergency']])
+            later = bool(r['documents']) and not r['urgent'] and not r['partial'] and len(w) > 1 and not self.lib.fits(w, [p for p, _, _ in r['emergency']])
         for rel, page, s in r['documents']:
             docs.setdefault(rel, []).append((page, s))
         for rel, hits in docs.items():
@@ -1620,7 +1639,7 @@ class Site:
     def near(self, job):
         """The one or two emergency pages that fit a question. The AI needs a minute or more, these are there at once."""
         if job.near is None:
-            job.near = [p for p in self.desk.load().L.urgent_pages(job.question) if self.lib.has(p)][:2]
+            job.near = [p for p in (urgent.pages(job.question) if urgent else []) if self.lib.has(p)][:2]
         return job.near
 
     def ai_part(self, m, job=None, last=False):

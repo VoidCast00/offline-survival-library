@@ -381,7 +381,7 @@ class Main(unittest.TestCase):
 
     def test_urgent_questions_name_their_page(self):
         """While the AI thinks, the fitting emergency page is offered, and the AI always reads it. Every page in the list exists, and harmless questions get none."""
-        code = ('import sys, json; sys.path[:0] = [sys.argv[1], sys.argv[1] + "/vendor"]; import libtools as L; '
+        code = ('import sys, json; sys.path[:0] = [sys.argv[1], sys.argv[1] + "/vendor"]; import urgent as L; '
                 'print(json.dumps([[n for n, _ in L.URGENT], [[n for n, w in L.URGENT if w.search(q)][:2] for q in sys.argv[2:]]]))')
         ask = {'BABY NOT BREATHING': 'unconscious-not-breathing', 'friend is choking he cant talk': 'unconscious-not-breathing', 'how too stop bleding on arm': 'severe-bleeding',
                'she swallowed a button battery': 'poisoning', 'he took 20 paracetamol tablets 2 hours ago': 'poisoning', 'the co alarm is beeping': 'carbon-monoxide-and-heating',
@@ -396,6 +396,15 @@ class Main(unittest.TestCase):
             self.assertTrue((LIB / f'1-emergency/{n}.md').is_file(), n)
         for (q, want), got in zip(ask.items(), found):
             self.assertEqual(got[:1], [want] if want else [], q)
+
+    def test_search_knows_other_words_for_a_danger(self):
+        """51 of 130 frightened searches did not show the right page: it uses another word, or the spelling of another country."""
+        for q, page in {'diarrhea': 'dehydration-and-diarrhoea', 'overdose': 'poisoning', 'landmine': 'mines-and-unexploded', 'sunburn': 'burns', 'unconcious': 'unconscious-not-breathing',
+                        'fell off ladder': 'broken-bones', 'being followed': 'danger-from-people', 'boiling water on skin': 'burns', 'boil water': 'no-clean-water'}.items():
+            html_ = self.s.get('/search?q=' + q.replace(' ', '+'))[2]
+            self.assertEqual(re.findall(r'<h3><a href="/emergency/([\w-]+)', html_)[:1], [page], q)
+            self.assertNotIn('Nothing found', html_)
+        self.assertNotIn('id="em"', self.s.get('/search?q=zzqqxx')[2])
 
     def test_a_request_without_any_headers(self):
         with socket.create_connection(('127.0.0.1', self.s.port), 10) as c:
