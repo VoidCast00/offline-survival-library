@@ -224,8 +224,10 @@ class Main(unittest.TestCase):
         css = (HERE.parent / 'static/site.css').read_text(encoding='utf-8')
         colours = lambda head: dict(re.findall(r'--(\w+):(#[0-9a-f]{3,6})\b', css.split(head)[1].split('}')[0]))
         green = {0: colours('\n:root{'), 1: colours(':root[data-theme=dark]{')}
-        blue = {0: green[0] | colours(':root[data-colors=blue]{'), 1: green[1] | colours(':root[data-colors=blue][data-theme=dark]{')}
-        for name, dark, c in [(n, d, x[d]) for n, x in (('green', green), ('blue', blue)) for d in (0, 1)]:        # readable colours: at least 4.5 to 1
+        sets = {'green': green}; names = re.findall(r"\['(\w+)', '[A-Z][\w ]+'\]", (HERE.parent / 'static/site.js').read_text(encoding='utf-8')); self.assertGreaterEqual(len(names), 4); self.assertEqual(names[0], 'green')
+        for n in names[1:]: sets[n] = {0: green[0] | colours(f':root[data-colors={n}]{{'), 1: green[1] | colours(f':root[data-colors={n}][data-theme=dark]{{')}
+        for n in names: self.assertIn(f'.dots.{n} i:nth-child(4)', css)
+        for name, dark, c in [(n, d, x[d]) for n, x in sets.items() for d in (0, 1)]:        # readable colours: at least 4.5 to 1
 
             def light(h):
                 h = h[1:] if len(h) == 7 else ''.join(x * 2 for x in h[1:])

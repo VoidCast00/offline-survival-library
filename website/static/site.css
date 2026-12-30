@@ -18,18 +18,33 @@
   --link:#7fd090; --head:#c4ecca; --num:#5bba6f; --onnum:#04240f; --hit:#1f6a35; --tint:#17402a; --edge:#3fa34d; --mark:#5bba6f;
   --warn:#352d17; --warnline:#b58f3d; --red:#f5a8a5; --redbg:#2b1a18; --solid:#97222b; --onred:#fff; --shade:none; color-scheme:dark;
 }}
-/* the second set of colours: 123458 4e8d9c 85c79a edf7bd. What is not named here stays as above. */
+/* More sets of colours, chosen in the menu. What is not named here stays as above. site.js always sets data-theme with them. */
+/* blue: 123458 4e8d9c 85c79a edf7bd */
 @media screen{:root[data-colors=blue]{
   --bg:#fff; --paper:#f5f9df; --field:#fff; --ink:#14243c; --soft:#48607a; --rule:#bdd6c8; --line:#d8e6cf;
   --link:#1f6173; --head:#123458; --num:#123458; --onnum:#fff; --hit:#cfe9a9; --tint:#e3f0c3; --edge:#4e8d9c; --mark:#4e8d9c; --shade:0 2px 12px rgba(18,52,88,.09);
 }}
-@media screen and (prefers-color-scheme:dark){:root[data-colors=blue]:not([data-theme=light]){
-  --bg:#0a1a2c; --paper:#10294a; --field:#0c2039; --ink:#e8f0dc; --soft:#a9c3cb; --rule:#2d5674; --line:#21466a;
-  --link:#85c79a; --head:#edf7bd; --num:#85c79a; --onnum:#0a1a2c; --hit:#2f6b5c; --tint:#1a4566; --edge:#4e8d9c; --mark:#85c79a; --shade:none;
-}}
 @media screen{:root[data-colors=blue][data-theme=dark]{
   --bg:#0a1a2c; --paper:#10294a; --field:#0c2039; --ink:#e8f0dc; --soft:#a9c3cb; --rule:#2d5674; --line:#21466a;
   --link:#85c79a; --head:#edf7bd; --num:#85c79a; --onnum:#0a1a2c; --hit:#2f6b5c; --tint:#1a4566; --edge:#4e8d9c; --mark:#85c79a; --shade:none;
+}}
+/* teal and orange: 157a7a 0b4352 0f1c38 fa932c */
+@media screen{:root[data-colors=teal]{
+  --bg:#fff; --paper:#eff7f6; --field:#fff; --ink:#0f1c38; --soft:#465a70; --rule:#bdd8d7; --line:#d6e6e5;
+  --link:#126b6b; --head:#0b4352; --num:#157a7a; --onnum:#fff; --hit:#ffd9ae; --tint:#ddefee; --edge:#157a7a; --mark:#fa932c; --shade:0 2px 12px rgba(15,28,56,.09);
+}}
+@media screen{:root[data-colors=teal][data-theme=dark]{
+  --bg:#0f1c38; --paper:#0d2a42; --field:#12243f; --ink:#e6eef2; --soft:#a9c0ce; --rule:#2a5468; --line:#1d4156;
+  --link:#6fd0cb; --head:#ffd2a1; --num:#fa932c; --onnum:#0f1c38; --hit:#80480f; --tint:#0b4352; --edge:#157a7a; --mark:#fa932c; --shade:none;
+}}
+/* black and lime: 0a0c09 1b1f1a 2d3f0e 8cb31d */
+@media screen{:root[data-colors=lime]{
+  --bg:#fff; --paper:#f5f8ec; --field:#fff; --ink:#1b1f1a; --soft:#4d5747; --rule:#d0dab9; --line:#dfe6cf;
+  --link:#47640a; --head:#2d3f0e; --num:#2d3f0e; --onnum:#fff; --hit:#d3e88f; --tint:#e8f2c9; --edge:#8cb31d; --mark:#8cb31d; --shade:0 2px 12px rgba(27,31,26,.09);
+}}
+@media screen{:root[data-colors=lime][data-theme=dark]{
+  --bg:#0a0c09; --paper:#1b1f1a; --field:#131611; --ink:#e6ebe0; --soft:#a9b3a0; --rule:#3a4533; --line:#2a3125;
+  --link:#a9d137; --head:#d9ee9f; --num:#8cb31d; --onnum:#0a0c09; --hit:#4a6610; --tint:#2d3f0e; --edge:#8cb31d; --mark:#8cb31d; --shade:none;
 }}
 
 /* ---- letters and small things */
@@ -91,11 +106,17 @@ p>.btn,p>button{margin:.4rem 0}
 .menu [open] summary::before{content:"";position:fixed;inset:0 0 0 var(--panel);background:rgba(0,0,0,.45)}
 .panel{position:fixed;left:0;top:0;bottom:0;z-index:2;display:flex;flex-direction:column;width:var(--panel);padding:3.6rem .7rem .8rem;overflow:auto;background:var(--paper);border-right:1px solid var(--line)}
 .panel ul,.rail ul{margin:0}
-.themes{display:flex;gap:.5rem;margin-top:auto;padding:.8rem .4rem 0}
+.themes{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:auto;padding:.8rem .4rem 0}
 .theme{width:2.6rem;height:2.6rem;padding:0;background:transparent;border-color:var(--rule);color:var(--soft)}
-.dots{display:grid;grid-template-columns:1fr 1fr;width:1.2rem;height:1.2rem;border-radius:50%;overflow:hidden}
-.dots i:nth-child(1){background:#5bba6f}.dots i:nth-child(2){background:#3fa34d}.dots i:nth-child(3){background:#137547}.dots i:nth-child(4){background:#054a29}
-[data-colors=blue] .dots i:nth-child(1){background:#edf7bd}[data-colors=blue] .dots i:nth-child(2){background:#85c79a}[data-colors=blue] .dots i:nth-child(3){background:#4e8d9c}[data-colors=blue] .dots i:nth-child(4){background:#123458}
+.dots{display:grid;grid-template-columns:1fr 1fr;flex:none;width:1.2rem;height:1.2rem;border-radius:50%;overflow:hidden;box-shadow:0 0 0 1px var(--rule)}
+.dots.green i:nth-child(1){background:#5bba6f}.dots.green i:nth-child(2){background:#3fa34d}.dots.green i:nth-child(3){background:#137547}.dots.green i:nth-child(4){background:#054a29}
+.dots.blue i:nth-child(1){background:#edf7bd}.dots.blue i:nth-child(2){background:#85c79a}.dots.blue i:nth-child(3){background:#4e8d9c}.dots.blue i:nth-child(4){background:#123458}
+.dots.teal i:nth-child(1){background:#fa932c}.dots.teal i:nth-child(2){background:#157a7a}.dots.teal i:nth-child(3){background:#0b4352}.dots.teal i:nth-child(4){background:#0f1c38}
+.dots.lime i:nth-child(1){background:#8cb31d}.dots.lime i:nth-child(2){background:#2d3f0e}.dots.lime i:nth-child(3){background:#1b1f1a}.dots.lime i:nth-child(4){background:#0a0c09}
+.colors{flex:0 0 100%;display:grid;gap:.15rem}
+.colors button{justify-content:flex-start;gap:.7rem;min-height:2.4rem;padding:.35rem .7rem;border-color:transparent;border-radius:.75rem;background:transparent;color:var(--ink);font-weight:400}
+.colors button:hover{background:var(--tint);box-shadow:none}
+.colors button[aria-pressed=true]{background:var(--tint);color:var(--head);font-weight:650}
 .rail{display:none}
 .chats h3{margin:1rem .7rem .2rem;color:var(--soft);font-size:.8rem}
 .chats p{margin:.6rem .7rem}

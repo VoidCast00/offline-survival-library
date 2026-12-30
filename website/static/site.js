@@ -3,16 +3,23 @@
   var root = document.documentElement, key = 'library-theme', colors = 'library-colors', saved = null,
     moon = 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z', sun = 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4';
   try { saved = localStorage.getItem(key); } catch (e) {}
-  if (saved === 'dark' || saved === 'light') root.setAttribute('data-theme', saved);
-  try { if (localStorage.getItem(colors) === 'blue') root.setAttribute('data-colors', 'blue'); } catch (e) {}
+  var sets = [['green', 'Green'], ['blue', 'Blue'], ['teal', 'Teal and orange'], ['lime', 'Black and lime']],
+    night = window.matchMedia && matchMedia('(prefers-color-scheme: dark)');
+  function follow() { root.setAttribute('data-theme', saved === 'dark' || saved === 'light' ? saved : night && night.matches ? 'dark' : 'light'); }
+  follow();                                                // light or dark like the device, until somebody chooses
+  if (night && night.addEventListener) night.addEventListener('change', function () { follow(); redraw(); });
+  try { color(localStorage.getItem(colors)); } catch (e) { color(''); }
   root.className += ' js';
-  function blue() { return root.getAttribute('data-colors') === 'blue'; }
-  function dark() {
-    var t = root.getAttribute('data-theme');
-    return t ? t === 'dark' : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  function color(c) {                                      // only names that exist
+    for (var k = 0; k < sets.length; k++) if (sets[k][0] === c) { root.setAttribute('data-colors', c); return; }
+    root.setAttribute('data-colors', 'green');
   }
+  function now() { return root.getAttribute('data-colors'); }
+  function dark() { return root.getAttribute('data-theme') === 'dark'; }
+  var show = [];
+  function redraw() { for (var k = 0; k < show.length; k++) show[k](); }
   document.addEventListener('DOMContentLoaded', function () {
-    var menu = document.querySelector('.menu details'), show = [], i, list;
+    var menu = document.querySelector('.menu details'), i, list;
     function draw(d) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; }
     function round(box, click, label) {
       var b = document.createElement('button');
@@ -21,20 +28,36 @@
       show.push(function () { var x = label(); b.innerHTML = x[0]; b.title = x[1]; b.setAttribute('aria-label', x[1]); });
       b.onclick = function () { click(); redraw(); };
       box.appendChild(b);
+      return b;
     }
-    function redraw() { for (var k = 0; k < show.length; k++) show[k](); }
+    function dots(c) { return '<span class="dots ' + c + '" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'; }
     function keep(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
     function themes(into) {                                // two round buttons at the end of the menu
       var box = document.createElement('div');
       box.className = 'themes';
-      round(box, function () {
-        var c = blue() ? 'green' : 'blue';
-        root.setAttribute('data-colors', c);
-        keep(colors, c);
-      }, function () { return ['<span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>', blue() ? 'Change to green colours' : 'Change to blue colours']; });
+      var pick = document.createElement('div'), open;      // the list of colours: stays open, so that you can try them
+      pick.className = 'colors';
+      pick.setAttribute('role', 'group');
+      pick.setAttribute('aria-label', 'Colours');
+      pick.hidden = true;
+      sets.forEach(function (x) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.innerHTML = dots(x[0]) + x[1];
+        b.onclick = function () { color(x[0]); keep(colors, x[0]); redraw(); };
+        show.push(function () { b.setAttribute('aria-pressed', now() === x[0]); });
+        pick.appendChild(b);
+      });
+      box.appendChild(pick);
+      open = round(box, function () { pick.hidden = !pick.hidden; }, function () { return [dots(now()), 'Colours']; });
+      show.push(function () { open.setAttribute('aria-expanded', !pick.hidden); });
+      box.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !pick.hidden) { e.stopPropagation(); pick.hidden = true; redraw(); open.focus(); }
+      });
       round(box, function () {
         var t = dark() ? 'light' : 'dark';
-        root.setAttribute('data-theme', t);
+        saved = t;
+        follow();
         keep(key, t);
       }, function () { return dark() ? [draw(sun), 'Light screen'] : [draw(moon), 'Dark screen']; });
       into.appendChild(box);

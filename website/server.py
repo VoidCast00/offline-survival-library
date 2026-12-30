@@ -1695,7 +1695,7 @@ class Site:
 <p>There is one search for everything. Emergency pages come first, then the manuals{then}. Two or three English words work best.</p>
 {ask}<h2>Reading</h2><ul>
 <li><b>Text too small or too big?</b> {zoom}</li>
-<li><b>Colours and a dark screen:</b> the two round buttons in the menu. A dark screen saves battery on many phones.</li>
+<li><b>Colours and a dark screen:</b> the two round buttons in the menu. The first one opens a list of colours. A dark screen saves battery on many phones.</li>
 <li><b>Back:</b> the Back button of the browser takes you back from a PDF.</li>
 <li><b>A PDF does not open?</b> Choose "Read as text".</li></ul>
 <h2>What the marks mean</h2><ul>
