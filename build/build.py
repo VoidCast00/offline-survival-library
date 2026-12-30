@@ -16,7 +16,7 @@ from fetch import GOT, Failed, fetch, fetch_zim, say, sha256, size, together  # 
 SIZES = {'pocket': 'emergency pages, books and the website', 'small': '+ medical encyclopedia, how-to and energy guides, map, phone apps',
          'medium': '+ repair guides, most-read Wikipedia articles, more medicine, questions and answers, Linux on USB', 'full': '+ all of English Wikipedia (text)'}
 ORDER = list(SIZES); BIG_MAP = 5_000_000_000; ALWAYS = 'Emergency pages, the books they name, official advice, website'
-AI = {'none': 'no AI', 'standard': 'the makers\' normal model. It may refuse some questions', 'uncensored': 'a model with its refusals removed. It never refuses and never warns you'}
+AI = ('none', 'standard', 'uncensored')
 
 
 def table(name): return [l.split('\t') for l in (REPO / 'lists' / name).read_text(encoding='utf-8').splitlines() if l.strip() and not l.startswith('#')]
@@ -279,7 +279,7 @@ def main():
     a.add_argument('--add', type=codes, default=[], metavar='PART,PART', help='parts to add, names from --list'); a.add_argument('--skip', type=codes, default=[], metavar='PART,PART', help='parts to leave out, or single files with the names from --list --files')
     a.add_argument('--files', action='store_true', help='with --list: show every single file too')
     a.add_argument('--list', action='store_true', help='show all parts with their size, and stop')
-    a.add_argument('--ai', choices=AI, help='AI to include: the small one, from medium up also the medium one'); a.add_argument('--also-maps', default='', metavar='CC,CC', help='maps of more countries, or "neighbours"')
+    a.add_argument('--ai', choices=AI, help="AI to include: the small one, from medium up also the medium one. Without this, a ticked AI is uncensored; standard is the makers' own"); a.add_argument('--also-maps', default='', metavar='CC,CC', help='maps of more countries, or "neighbours"')
     a.add_argument('--big-map', action='store_true', help='include the map even if it is bigger than 5 GB'); a.add_argument('--out', type=Path, help='folder for the library (default ./library-CC)')
     a.add_argument('--change-country', action='store_true', help='allow changing the country of a library that is already there')
     a.add_argument('--update', action='store_true', help='with --out: renew the pages, website and tools of a library from this version of the builder. Downloads nothing')
@@ -302,7 +302,7 @@ def main():
     if bad: sys.exit(f'countries/{o.country}.json has a problem:\n  ' + '\n  '.join(bad))
     if o.list:
         cat = catalogue(c, countries); print(f"Parts for {c['name']}. The sizes are downloads.\n\n{size(sum(j['bytes'] for j in cat if j['part'] == '')):>8}  {'(always)':19} {ALWAYS}")
-        for k, p in PARTS.items(): print(f"{size(choose.weigh(cat, k)):>8}  {k:19} {p['title']}: {p['about']}" + ('' if p['size'] == '-' else f" [{p['size']}]")); [print(f"{'':8}    {size(j['bytes']):>8}  {key(j)}  ({j['name']})") for j in cat if o.files and j['part'] == k and j.get('ai', 'all') in ('all', 'standard')]
+        for k, p in PARTS.items(): print(f"{size(choose.weigh(cat, k)):>8}  {k:19} {p['title']}: {p['about']}" + ('' if p['size'] == '-' else f" [{p['size']}]")); [print(f"{'':8}    {size(j['bytes']):>8}  {key(j)}  ({j['name']})") for j in cat if o.files and j['part'] == k and j.get('ai', 'all') in ('all', choose.DEFAULT_AI)]
         return 0
     if not shutil.which('pdftotext') or not (shutil.which('pdfunite') or shutil.which('qpdf')):
         sys.exit('The program "pdftotext" is needed (package poppler).\n  Debian, Ubuntu, Mint: sudo apt install poppler-utils\n  Fedora: sudo dnf install poppler-utils\n  Arch: sudo pacman -S poppler\n  Mac: brew install poppler')
@@ -332,7 +332,7 @@ def main():
     if o.size: chosen = preset(o.size)
     elif old.get('parts'): chosen = set(old['parts'])
     else: chosen = preset('small' if asking else 'pocket')
-    ai = o.ai or old.get('ai') or 'none'
+    ai = o.ai or old.get('ai') or 'none'; kind = choose.DEFAULT_AI if ai == 'none' else ai      # an older library keeps its kind
     if o.ai == 'none': chosen -= {'ai-small', 'ai-medium', 'ai-meaning'}
     elif o.ai: chosen |= {'ai-meaning', 'ai-small'} | ({'ai-medium'} if o.size in ('medium', 'full') else set())
     big = choose.weigh(cat, 'map') > BIG_MAP and 'map' not in old.get('parts', []) and not o.big_map
@@ -343,11 +343,10 @@ def main():
     if asking and not o.size and not o.add and not o.skip:
         for n in notes: print('Note:', n)
         kept = [j for j in cat if there(lib, j)]
-        got = choose.tick(PARTS, cat, chosen, skip, preset, ORDER, plan, key, must, kept, free, ALWAYS, lib); notes = []
+        got = choose.tick(PARTS, cat, chosen, skip, preset, ORDER, plan, key, must, kept, free, ALWAYS, lib, kind); notes = []
         if got is None: print('Nothing was downloaded.'); return 0
         chosen, skip = got
-    if not chosen & {'ai-small', 'ai-medium'}: ai = 'none'
-    elif ai == 'none': ai = ask('Which kind of AI? Small models make mistakes, also with doses.', [(k, f'{k:11}{v}') for k, v in AI.items() if k != 'none'], 'standard') if asking else 'standard'
+    ai = kind if chosen & {'ai-small', 'ai-medium'} else 'none'
     if c.get('maps_note') and 'map' in chosen: notes.append(c['maps_note'].replace('`', ''))
     jobs = plan(cat, chosen, ai, skip); total = sum(j['bytes'] for j in jobs); left = sum(still(lib, j) for j in jobs)
     print(f"\n{c['name']}, {len(chosen)} parts, AI: {ai}\n{len(jobs)} files, {size(total)}. Still to download: about {size(left)}.\nFolder: {lib} ({size(free)} free)")

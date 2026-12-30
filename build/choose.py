@@ -3,7 +3,10 @@ import re, shutil, textwrap
 from fetch import size
 
 
-def weigh(cat, part): return sum(j['bytes'] for j in cat if j['part'] == part and j.get('ai', 'all') in ('all', 'standard'))
+DEFAULT_AI = 'uncensored'      # the model that comes when an AI is ticked. build.sh --ai standard takes the makers' own
+
+
+def weigh(cat, part, ai=DEFAULT_AI): return sum(j['bytes'] for j in cat if j['part'] == part and j.get('ai', 'all') in ('all', ai))
 
 
 def numbers(text, top):
@@ -25,9 +28,9 @@ def duration(b, speed=50e6):
 
 class Choice:
     """What is ticked: whole parts, minus single files in `skip`."""
-    def __init__(self, parts, cat, chosen, skip, key, must):
-        self.parts, self.cat, self.key = parts, cat, key; self.skip = set(skip)
-        self.files = {k: [j for j in cat if j['part'] == k and j.get('ai', 'all') in ('all', 'standard') and not must(j)] for k in [*parts, 'readers', 'ai']}
+    def __init__(self, parts, cat, chosen, skip, key, must, ai):
+        self.parts, self.cat, self.key, self.ai = parts, cat, key, ai; self.skip = set(skip)
+        self.files = {k: [j for j in cat if j['part'] == k and j.get('ai', 'all') in ('all', ai) and not must(j)] for k in [*parts, 'readers', 'ai']}
         self.ids = [k for k in parts if self.files[k]]; self.chosen = {k for k in chosen if k in self.ids}; self.tidy()
 
     def on(self, k, j): return (k in self.chosen or k in ('readers', 'ai')) and self.key(j) not in self.skip
@@ -61,7 +64,7 @@ def width(): return min(shutil.get_terminal_size((100, 40)).columns, 120)
 
 def total(c, plan, kept, free):
     """Print the sums. Returns True if it fits on the disk."""
-    jobs = plan(c.cat, c.chosen, 'standard', c.skip); have = {j['path'] for j in kept}; left = sum(j['bytes'] for j in jobs if j['path'] not in have); more = sum(j['bytes'] for j in jobs if j['part'] in ('readers', 'ai', 'extra'))
+    jobs = plan(c.cat, c.chosen, c.ai, c.skip); have = {j['path'] for j in kept}; left = sum(j['bytes'] for j in jobs if j['path'] not in have); more = sum(j['bytes'] for j in jobs if j['part'] in ('readers', 'ai', 'extra'))
     print(f"\nTotal: {size(sum(j['bytes'] for j in jobs))}" + (f" (with {size(more)} of programs{' and extra maps' if any(j['part'] == 'extra' for j in jobs) else ''} that the ticked parts need)" if more else ''))
     if left: print(f"To download: {size(left)}, {duration(left)} at 50 Mbit/s.", end=' ')
     else: print('Everything ticked is already here.', end=' ')
@@ -86,7 +89,7 @@ def single(c, only, plan, kept, free):
     """The second list: every file of the given parts, the biggest first. Returns when the user goes back."""
     first = only or [k for k in c.ids if k in c.chosen]        # stays the same, so that everything can be ticked again
     while True:
-        jobs = plan(c.cat, c.chosen, 'standard', c.skip); parts = [*first, *(k for k in ('readers', 'ai') if any(j['part'] == k for j in jobs) and not only)]; rows = []
+        jobs = plan(c.cat, c.chosen, c.ai, c.skip); parts = [*first, *(k for k in ('readers', 'ai') if any(j['part'] == k for j in jobs) and not only)]; rows = []
         print('\nTICK SINGLE FILES. The biggest are at the top of each part.')
         for k in parts:
             print('\n' + (c.parts[k]['title'] if k in c.parts else {'readers': 'Programs that open the archives. Needed only for the computers you have', 'ai': 'AI programs. Needed only for the computers you have'}[k]))
@@ -102,9 +105,9 @@ def single(c, only, plan, kept, free):
         for n in dict.fromkeys(got): c.flip_file(*rows[n - 1])
 
 
-def tick(parts, cat, chosen, skip, preset, presets, plan, key, must, kept, free, always, lib):
+def tick(parts, cat, chosen, skip, preset, presets, plan, key, must, kept, free, always, lib, ai=DEFAULT_AI):
     """Ask until the choice is fine. Returns (part names, files left out), or None for "stop"."""
-    c = Choice(parts, cat, chosen, skip, key, must)
+    c = Choice(parts, cat, chosen, skip, key, must, ai)
     if kept: print(f'\nThere is already a library in {lib}. Unticking something does not delete it.')
     show(c, always); room = total(c, plan, kept, free)
     while True:
@@ -120,7 +123,7 @@ def tick(parts, cat, chosen, skip, preset, presets, plan, key, must, kept, free,
             if got is None: print(f'I did not understand "{k[:40]}". Type for example: c 18'); continue
             if not m[1] and not c.chosen: print('Nothing is ticked yet. Tick a part first, or open one, for example: c 18'); continue
             single(c, [c.ids[n - 1] for n in got], plan, kept, free)
-        elif k in presets: c = Choice(parts, cat, preset(k) | (c.chosen & {'ai-small', 'ai-medium'}), (), key, must)
+        elif k in presets: c = Choice(parts, cat, preset(k) | (c.chosen & {'ai-small', 'ai-medium'}), (), key, must, ai)
         else:
             got = numbers(k, len(c.ids))
             if got is None: print(f'I did not understand "{k[:40]}". Type numbers from 1 to {len(c.ids)}.'); continue

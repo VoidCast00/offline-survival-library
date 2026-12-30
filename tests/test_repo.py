@@ -105,6 +105,16 @@ class Repo(unittest.TestCase):
         self.assertEqual(self.tick('', chosen=pocket | {'qa-home'}, skip={diy}, full=True)[0][1], {diy}); self.assertIn('I did not understand', self.tick('c 99', '')[1])
         got, text = self.tick('c', '', '', full=True); self.assertIn('TICK SINGLE FILES', text); self.assertEqual(got, (pocket, set()))
 
+    def test_the_ai_is_uncensored_unless_asked_otherwise(self):
+        def files(*more):
+            with tempfile.TemporaryDirectory() as d:
+                r = subprocess.run([sys.executable, '-B', str(R / 'build/build.py'), '--country', 'CZ', '--size', 'pocket', '--out', d + '/x', '--yes', '--dry-run', *more], capture_output=True, text=True, timeout=90); self.assertEqual(r.returncode, 0, r.stderr); return r.stdout
+        own, normal, none = files('--add', 'ai-small'), files('--ai', 'standard'), files()
+        self.assertIn('abliterated', own); self.assertIn('AI: uncensored', own); self.assertNotIn('Qwen3.5-2B-Q4', own)
+        self.assertIn('Qwen3.5-2B-Q4', normal); self.assertNotIn('abliterated', normal); self.assertNotIn('.gguf', none)
+        ai = [k for k in build.PARTS if any(j['part'] == k for j in self.cat('PL'))].index('ai-small') + 1
+        self.assertIn('no refusals', self.tick(f'c {ai}', '', '', chosen=build.preset('pocket') | {'ai-small'})[1])
+
     def test_programs_that_are_needed_cannot_be_left_out(self):
         cat = self.cat('PL'); every = {build.key(j) for j in cat}; got = [j['path'] for j in build.plan(cat, {'repair', 'ai-small'}, 'standard', every - {'ifixit_en_all', 'Qwen3.5-2B-Q4_K_M.gguf'})]
         for x in ('kiwix-tools_', 'koboldcpp', 'ifixit', '2B', *build.named()): self.assertTrue([p for p in got if x in p], x)
