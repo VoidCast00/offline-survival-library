@@ -19,7 +19,7 @@ If the CO alarm sounds or people have these signs:
 
 1. **No flame, no smoking, and do not touch any switch or plug, also not to turn something off.** A spark can light the gas.\* [6: p. 31]
 2. **Open a window if one is near, and leave at once.** Take everyone with you. [6: p. 31]
-3. **Use the phone and a torch only outside.**\* Call {{gas}}.
+3. **No torch and no phone inside, also not on the way out.** Switch them on outside.\* Then call {{gas}}.
 4. Do not go back, and do not turn the gas on again yourself. Only professionals do that. [6: p. 31]
 
 ## Heating safely
@@ -32,6 +32,7 @@ If the CO alarm sounds or people have these signs:
 ## Do not
 
 - **Never burn charcoal in a home, tent, vehicle or garage.** [1: p. 2]
+- **Never light an open fire in a room without a chimney**, also not a small one with the window open.\*
 - **Never run a generator in a home, garage or crawlspace.** Open doors, windows or fans do not make it safe. [1: p. 2]
 - Never use a generator, camp stove or charcoal grill closer than 6 m (20 feet) to windows. [6: p. 15]
 - Never heat a room with a gas cooker, oven or dryer. [1: p. 2]

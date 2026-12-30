@@ -47,7 +47,7 @@ Burns around the mouth, breath that smells of chemicals, vomiting, sleepiness, c
 
 ## Prevent it
 
-Lock away cleaning products and medicines, also bright washing tablets. [1: p. 347] Never keep petrol or cleaners in drink bottles. [4: p. 150]
+Lock away cleaning products and medicines, also bright washing tablets. [1: p. 347] Never keep petrol or cleaners in drink bottles. [4: p. 150] **Never mix bleach with vinegar, toilet cleaner or another cleaner:** it makes poison gas. [6: p. 127]
 
 ## Source files
 
@@ -58,3 +58,4 @@ Lock away cleaning products and medicines, also bright washing tablets. [1: p. 3
 3. `2-survival/medical/medicines/msf-essential-drugs.pdf`
 4. `2-survival/medical/general/where-there-is-no-doctor-2025.pdf`
 5. `2-survival/shelter/wilderness/fm-3-05.70-survival-2002.pdf`
+6. `2-survival/repair/sanitation/msf-public-health-engineering-2010.pdf`
