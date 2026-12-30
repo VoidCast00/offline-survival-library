@@ -14,7 +14,7 @@ def slug(c): return re.sub(r'[^a-z]+', '-', c['name'].lower()).strip('-')
 
 def values(c):
     top = [n for n in c['numbers'] if n.get('short')]
-    return {'country': c['name'], 'country_folder': slug(c), 'ambulance': c['call']['ambulance'], 'fire': c['call']['fire'], 'police': c['call']['police'], 'gas': c['call']['gas'],
+    return {'country': c['name'], 'country_folder': slug(c), 'ambulance': c['call']['ambulance'], 'fire': c['call']['fire'], 'police': c['call']['police'], 'gas': c['call']['gas'], 'poison': c['call']['poison'], 'crisis': c['call']['crisis'],
             'numbers_line': ', '.join(f"**{n['number']}** ({n['short'].lower()})" for n in top)}
 
 
@@ -52,7 +52,7 @@ def problems(c):
     bad = [f'"{k}" is missing' for k in ('code', 'name', 'adjective', 'language', 'numbers', 'numbers_from', 'call', 'sirens', 'sirens_from', 'siren_note', 'steps', 'steps_from', 'words', 'sources', 'maps', 'neighbours', 'documents') if k not in c]
     if bad: return bad
     known = {n['number'] for n in c['numbers']}
-    for k in ('ambulance', 'fire', 'police', 'gas'):
+    for k in ('ambulance', 'fire', 'police', 'gas', 'poison', 'crisis'):
         if k not in c['call']: bad.append(f'call.{k} is missing'); continue
         for x in re.findall(r'\d[\d -]*\d', c['call'][k]):
             if x not in known: bad.append(f'call.{k} uses {x}, which is not in the list of numbers')

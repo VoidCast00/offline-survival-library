@@ -164,7 +164,7 @@ def connect(url='', code=''):
 class Lender:
     def __init__(self, url, key, ai):
         self.url, self.key, self.ai = url, key, ai.rstrip('/')
-        self.checked, self.ready, self.jobs = 0.0, False, threading.Semaphore(4)
+        self.checked, self.ready, self.jobs, self.speed = 0.0, False, threading.Semaphore(4), 0
         self.busy = set()                      # numbers of the requests we work on; the website asks lost ones again
 
     def ai_ready(self):
@@ -181,7 +181,7 @@ class Lender:
         """Bring a piece of an answer. False: nobody waits for it any more."""
         for n in range(3):
             try:
-                return call(self.url, f'/link/part/{number}?status={status}&done={int(done)}', data, self.key, 'application/octet-stream').get('go', False)
+                return call(self.url, f'/link/part/{number}?status={status}&done={int(done)}&speed={self.speed}', data, self.key, 'application/octet-stream').get('go', False)
             except OSError:
                 time.sleep(1 + n)
         return False
@@ -206,6 +206,8 @@ class Lender:
                         if not self.part(number, hold):
                             return None                  # stopped by the visitor
                         hold, sent = b'', time.monotonic()
+                if not quiet:
+                    self.speed = home.reading_speed(self.ai)      # a slow AI gets less to read next time
                 self.part(number, hold, done=True)
             if not quiet:
                 say(f'  {time.strftime("%H:%M")}  worked on a question for {time.monotonic() - t:.0f} s')

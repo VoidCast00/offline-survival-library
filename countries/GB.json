@@ -47,14 +47,21 @@
       "number": "0800 002 001",
       "for": "Gas leak (Northern Ireland)",
       "local": ""
+    },
+    {
+      "number": "116 123",
+      "for": "Crisis line: despair, suicidal thoughts. Free, day and night (Samaritans)",
+      "local": ""
     }
   ],
-  "numbers_from": "[2] [3] [4] [5] [6]",
+  "numbers_from": "[2] [3] [4] [5] [6] [8] [9]",
   "call": {
     "ambulance": "999 or 112",
     "fire": "999 or 112",
     "police": "999 or 112",
-    "gas": "0800 111 999 (Northern Ireland: 0800 002 001)"
+    "gas": "0800 111 999 (Northern Ireland: 0800 002 001)",
+    "poison": "NHS 111",
+    "crisis": "116 123"
   },
   "sirens": [
     {
@@ -103,6 +110,16 @@
       "title": "GOV.UK: Emergency Alerts",
       "url": "https://www.gov.uk/alerts",
       "checked": "29 December 2026"
+    },
+    {
+      "title": "Samaritans: contact",
+      "url": "https://www.samaritans.org/how-we-can-help/contact-samaritan/",
+      "checked": "30 December 2026"
+    },
+    {
+      "title": "NHS: poisoning (when to call 999 or 111)",
+      "url": "https://www.nhs.uk/conditions/poisoning/",
+      "checked": "30 December 2026"
     }
   ],
   "maps": [

@@ -32,14 +32,21 @@
       "number": "104",
       "for": "Gas leak",
       "local": "газова служба (hazova sluzhba)"
+    },
+    {
+      "number": "7333",
+      "for": "Crisis line: despair, suicidal thoughts. Free, day and night (Lifeline Ukraine)",
+      "local": "лінія запобігання самогубствам"
     }
   ],
-  "numbers_from": "[2] [3]",
+  "numbers_from": "[2] [3] [6]",
   "call": {
     "ambulance": "103 or 112",
     "fire": "101 or 112",
     "police": "102 or 112",
-    "gas": "104 or 101"
+    "gas": "104 or 101",
+    "poison": "a doctor",
+    "crisis": "7333"
   },
   "sirens": [
     {
@@ -135,6 +142,11 @@
       "title": "Lviv regional administration: air raid and all clear",
       "url": "https://old.loda.gov.ua/news?id=65750",
       "checked": "29 December 2026"
+    },
+    {
+      "title": "Lifeline Ukraine: about us",
+      "url": "https://lifelineukraine.com/en/about",
+      "checked": "30 December 2026"
     }
   ],
   "maps": [],

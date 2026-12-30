@@ -1,9 +1,13 @@
 """Small helpers for both ends: which addresses this computer has at home, and where it may keep its own few files."""
+import json
 import os
 import re
 import socket
 import subprocess
+import urllib.request
 from pathlib import Path
+
+DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def home_addresses():
@@ -25,6 +29,17 @@ def home_addresses():
         pass
     home = re.compile(r'(10|192\.168|172\.(1[6-9]|2\d|3[01]))\.')
     return list(dict.fromkeys(a for a in found if home.match(a)))
+
+
+def reading_speed(ai):
+    """How many tokens per second KoboldCpp read the last time. 0: not known, or the text was too short to say."""
+    try:
+        with DIRECT.open(ai + '/api/extra/perf', timeout=3) as r:
+            d = json.loads(r.read(5000))
+        speed = float(d['last_process_speed'])
+        return max(1, min(999999, round(speed))) if speed * float(d['last_process_time']) > 200 else 0
+    except Exception:                       # noqa: BLE001 - an older version, or busy
+        return 0
 
 
 def own_folder(given=None):

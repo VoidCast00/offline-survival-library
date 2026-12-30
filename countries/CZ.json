@@ -32,14 +32,26 @@
       "number": "156",
       "for": "City police",
       "local": "městská policie"
+    },
+    {
+      "number": "116 123",
+      "for": "Crisis line: despair, suicidal thoughts. Free, day and night",
+      "local": "Linka první psychické pomoci"
+    },
+    {
+      "number": "224 91 92 93",
+      "for": "Poison centre, day and night",
+      "local": "Toxikologické informační středisko"
     }
   ],
-  "numbers_from": "[2] [3]",
+  "numbers_from": "[2] [3] [6] [7]",
   "call": {
     "ambulance": "155 or 112",
     "fire": "150 or 112",
     "police": "158 or 112",
-    "gas": "150 or 112"
+    "gas": "150 or 112",
+    "poison": "the poison centre, 224 91 92 93,",
+    "crisis": "116 123"
   },
   "sirens": [
     {
@@ -144,6 +156,16 @@
       "title": "Fire Rescue Service of the Czech Republic: terms, fire alarm",
       "url": "https://hzscr.gov.cz/clanek/pojmy-2-cast.aspx?q=Y2hudW09MTU%3D",
       "checked": "29 December 2026"
+    },
+    {
+      "title": "Linka první psychické pomoci (crisis line)",
+      "url": "https://linkapsychickepomoci.cz/",
+      "checked": "30 December 2026"
+    },
+    {
+      "title": "Czech poison centre (TIS)",
+      "url": "https://www.tis-cz.cz/",
+      "checked": "30 December 2026"
     }
   ],
   "maps": [

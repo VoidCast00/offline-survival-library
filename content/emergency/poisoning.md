@@ -6,7 +6,7 @@ Somebody drank or ate bleach, drain cleaner or another cleaning product, too muc
 
 1. **Take the rest away from them.** Do not touch a leaking package with bare hands. [1: p. 348]
 2. **Not reacting or breathing badly: call {{ambulance}} now.** [1: p. 346] Then follow `unconscious-not-breathing.md`, but **push on the chest only, no breaths**, if poison may be in or around the mouth. [1: p. 348]
-3. **Awake: call a poison centre or {{ambulance}} now**, even if they look well. Do what they say. [1: p. 346] Numbers: `numbers-and-sirens.md`.
+3. **Awake: call {{poison}} or {{ambulance}} now**, even if they look well. Do what they say. [1: p. 346] Numbers: `numbers-and-sirens.md`.
 4. **Tell them:** what it was, how much, when, and how old the person is. Read the label out. [1: p. 346, 348]
 5. **Rinse the mouth with water and spit it out**, only if they are awake. [1: p. 347]
 6. **Lay them on their left side.** Keep watching the breathing. [1: p. 348] If they vomit, keep them on the side so that they do not choke. [1: p. 348]

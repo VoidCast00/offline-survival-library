@@ -78,7 +78,7 @@ class Link:
         self.key = self.name = self.since = ''
         self.kept = True                       # False: this website cannot write, so the connection is lost when it restarts
         self.code, self.until, self.tries, self.view = '', 0.0, 0, ''
-        self.seen, self.ready = 0.0, False
+        self.seen, self.ready, self.speed = 0.0, False, 0        # speed: tokens per second it reads, 0 = not known
         self.todo, self.replies, self.turn = [], {}, 0
         try:
             d = json.loads(self.file.read_text(encoding='utf-8'))
@@ -111,7 +111,7 @@ class Link:
                     self.code = ''
                 return 'wrong'
             key = secrets.token_urlsafe(32)
-            self.key, self.name, self.since, self.code = finger(key), clean(name), time.strftime('%d %B %Y'), ''
+            self.key, self.name, self.since, self.code, self.speed = finger(key), clean(name), time.strftime('%d %B %Y'), '', 0
             self.kept = home.save(self.file, json.dumps({'key': self.key, 'name': self.name, 'since': self.since}))
             self.seen, self.ready = time.monotonic(), False
         return {'key': key}
@@ -164,10 +164,10 @@ class Link:
                     return job
         return None
 
-    def part(self, number, status, data, done):
+    def part(self, number, status, data, done, speed=0):
         """A piece of an answer. False: nobody waits for it any more."""
         with self.news:
-            self.seen = time.monotonic()
+            self.seen, self.speed = time.monotonic(), speed or self.speed
             r = self.replies.get(number)
             if not r:
                 return False

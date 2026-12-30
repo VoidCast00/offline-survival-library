@@ -20,14 +20,56 @@
       "number": "116 117",
       "for": "Doctor on call, not life-threatening",
       "local": "Ärztlicher Bereitschaftsdienst"
+    },
+    {
+      "number": "116 123",
+      "for": "Crisis line: despair, suicidal thoughts. Free, day and night",
+      "local": "TelefonSeelsorge"
+    },
+    {
+      "number": "030 19240",
+      "for": "Poison centre: Berlin, Brandenburg",
+      "local": "Giftnotruf"
+    },
+    {
+      "number": "0228 19240",
+      "for": "Poison centre: North Rhine-Westphalia",
+      "local": "Giftnotruf"
+    },
+    {
+      "number": "0361 730 730",
+      "for": "Poison centre: Mecklenburg-Western Pomerania, Saxony, Saxony-Anhalt, Thuringia",
+      "local": "Giftnotruf"
+    },
+    {
+      "number": "0761 19240",
+      "for": "Poison centre: Baden-Württemberg",
+      "local": "Giftnotruf"
+    },
+    {
+      "number": "0551 19240",
+      "for": "Poison centre: Bremen, Hamburg, Lower Saxony, Schleswig-Holstein",
+      "local": "Giftnotruf"
+    },
+    {
+      "number": "06131 19240",
+      "for": "Poison centre: Rhineland-Palatinate, Hesse, Saarland",
+      "local": "Giftnotruf"
+    },
+    {
+      "number": "089 19240",
+      "for": "Poison centre: Bavaria",
+      "local": "Giftnotruf"
     }
   ],
-  "numbers_from": "[2: p. 38]",
+  "numbers_from": "[2: p. 38] [4] [5]",
   "call": {
     "ambulance": "112",
     "fire": "112",
     "police": "110",
-    "gas": "112"
+    "gas": "112",
+    "poison": "the poison centre of your state (list: `numbers-and-sirens.md`)",
+    "crisis": "116 123"
   },
   "sirens": [
     {
@@ -126,6 +168,16 @@
       "title": "Federal Office of Civil Protection: how warnings work",
       "url": "https://www.bbk.bund.de/DE/Warnung-Vorsorge/Bundesweiter-Warntag/Wie-wird-gewarnt/wie-wird-gewarnt_node.html",
       "checked": "29 December 2026"
+    },
+    {
+      "title": "TelefonSeelsorge (crisis line)",
+      "url": "https://www.telefonseelsorge.de/",
+      "checked": "30 December 2026"
+    },
+    {
+      "title": "Poison centre GIZ-Nord: list of all German poison centres",
+      "url": "https://www.giz-nord.de/informationen/weitere-giz/",
+      "checked": "30 December 2026"
     }
   ],
   "maps": [

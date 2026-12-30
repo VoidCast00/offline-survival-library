@@ -27,14 +27,26 @@
       "for": "Police",
       "local": "rendőrség",
       "short": "Police"
+    },
+    {
+      "number": "116 123",
+      "for": "Crisis line: despair, suicidal thoughts. Free, day and night",
+      "local": "lelki elsősegély"
+    },
+    {
+      "number": "06 80 201 199",
+      "for": "Poison centre, day and night, free",
+      "local": "Egészségügyi Toxikológiai Tájékoztató Szolgálat"
     }
   ],
-  "numbers_from": "[2] [3]",
+  "numbers_from": "[2] [3] [6] [7]",
   "call": {
     "ambulance": "104 or 112",
     "fire": "105 or 112",
     "police": "107 or 112",
-    "gas": "105 or 112"
+    "gas": "105 or 112",
+    "poison": "the poison centre, 06 80 201 199,",
+    "crisis": "116 123"
   },
   "sirens": [
     {
@@ -153,6 +165,16 @@
       "title": "Hungarian Disaster Management: MoLaRi alarm system",
       "url": "https://www.katasztrofavedelem.hu/49/molari-rendszer",
       "checked": "29 December 2026"
+    },
+    {
+      "title": "Hungarian government health portal: crisis lines",
+      "url": "https://egeszsegvonal.gov.hu/maradj-egeszseges/lelki-egeszseg/lelkisegely/lelkisegely-szolgalatok.html",
+      "checked": "30 December 2026"
+    },
+    {
+      "title": "Hungarian public health centre (NNGYK): poison information",
+      "url": "https://nngyk.gov.hu/hu/egeszsegugyi-toxikologiai-tajekoztato-szolgalat/egeszsegugyi-toxikologiai-tajekoztato-szolgalat.html",
+      "checked": "30 December 2026"
     }
   ],
   "maps": [

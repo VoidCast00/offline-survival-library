@@ -28,7 +28,9 @@
     "ambulance": "911",
     "fire": "911",
     "police": "911",
-    "gas": "911"
+    "gas": "911",
+    "poison": "Poison Help, 1-800-222-1222,",
+    "crisis": "988"
   },
   "sirens": [
     {

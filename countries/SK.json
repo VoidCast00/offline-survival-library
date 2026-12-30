@@ -37,14 +37,26 @@
       "number": "18 300",
       "for": "Mountain rescue",
       "local": "horská záchranná služba"
+    },
+    {
+      "number": "0800 800 566",
+      "for": "Crisis line: despair, suicidal thoughts. Free, day and night",
+      "local": "Linka dôvery Nezábudka"
+    },
+    {
+      "number": "02 5477 4166",
+      "for": "Poison centre, day and night",
+      "local": "Národné toxikologické informačné centrum"
     }
   ],
-  "numbers_from": "[3: p. 2, 14, 15, 18]",
+  "numbers_from": "[3: p. 2, 14, 15, 18] [4] [5]",
   "call": {
     "ambulance": "155 or 112",
     "fire": "150 or 112",
     "police": "158 or 112",
-    "gas": "150 or 112"
+    "gas": "150 or 112",
+    "poison": "the poison centre, 02 5477 4166,",
+    "crisis": "0800 800 566"
   },
   "sirens": [
     {
@@ -158,6 +170,16 @@
     {
       "file": "4-global/slovakia/civil-protection-brochure-crisis-or-war-SLOVAK.pdf",
       "title": "Slovak Interior Ministry, in Slovak"
+    },
+    {
+      "title": "Linka dôvery Nezábudka (crisis line)",
+      "url": "https://www.linkanezabudka.sk/",
+      "checked": "30 December 2026"
+    },
+    {
+      "title": "Slovak poison centre (NTIC)",
+      "url": "https://www.ntic.sk/",
+      "checked": "30 December 2026"
     }
   ],
   "maps": [

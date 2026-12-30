@@ -917,7 +917,7 @@ class AskAI(unittest.TestCase):
         if not (LIB / '5-software/ai/tools/ask.py').is_file() or not (LIB / self.DOC).is_file():
             self.skipTest('no AI tools in this library')
         test = self
-        test.seen, test.aborted, test.slow, test.broken, test.plans, test.answers, test.embedded = [], [], 0, False, [], [], []
+        test.seen, test.aborted, test.slow, test.broken, test.plans, test.answers, test.embedded, test.speed = [], [], 0, False, [], [], [], 500
 
         class H(http.server.BaseHTTPRequestHandler):
             def out(self, data):
@@ -926,7 +926,7 @@ class AskAI(unittest.TestCase):
                 self.wfile.write(data)
 
             def do_GET(self):
-                self.out(b'{"result":"KoboldCpp","version":"1"}')
+                self.out(json.dumps({'last_process_speed': test.speed, 'last_process_time': 1000 / test.speed}).encode() if self.path.endswith('/perf') else b'{"result":"KoboldCpp","version":"1"}')
 
             def do_POST(self):
                 b = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
@@ -1010,6 +1010,19 @@ class AskAI(unittest.TestCase):
         self.assertRegex(page, 'value="strict" selected')
         self.assertRegex(self.x.get('/ai')[2], 'value="helper" selected')            # a new chat starts with the helper
         self.assertNotIn('disinfect water', ''.join(self.x.log))
+
+    def test_a_slow_ai_gets_less_to_read(self):
+        """On a processor, choosing pages and reading long ones took more than 7 minutes. Such an AI only plans and answers."""
+        self.speed = 40
+        part = self.wait(self.ask(level='low'))
+        self.assertIn('Sources (', part)
+        self.assertEqual([('response_format' in b, b['stream'] if 'stream' in b else False) for b in self.seen], [(True, False), (False, True)])
+        self.assertLess(len(json.dumps(self.seen[-1]['messages'])), 25000)
+        self.assertEqual(self.seen[-1]['reasoning_effort'], 'off')
+        self.speed = 500
+        n = len(self.seen)
+        self.wait(self.ask())
+        self.assertGreater(len(self.seen), n + 2)                                    # a fast one looks for the pages itself
 
     def test_chat_goes_on(self):
         self.plans = [{'need': 'search', 'question': 'how do I disinfect water', 'searches': ['disinfect water'], 'topic': 'practical'},

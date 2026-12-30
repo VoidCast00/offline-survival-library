@@ -15,7 +15,7 @@ A wrong number or a wrong step can hurt someone. Open an issue and include a lin
 | Field | What goes in |
 |---|---|
 | `numbers` | Number, what for, local name. Give 1 to 4 of them a `short` text: those stand at the top of every page. |
-| `call` | What the pages say after "Call", for example `155 or 112`. For `ambulance`, `fire`, `police` and `gas`. |
+| `call` | What the pages say after "Call", for example `155 or 112`. For `ambulance`, `fire`, `police`, `gas`, `poison` (poison centre) and `crisis` (line for suicidal thoughts). |
 | `sirens`, `siren_note` | Sound, length, meaning. No national sirens? Say so, and describe phone alerts. |
 | `steps` | What the official source says to do, most urgent first. |
 | `words` | Words a visitor needs. Add how to say them if the alphabet is not Latin. |
@@ -29,7 +29,7 @@ A wrong number or a wrong step can hurt someone. Open an issue and include a lin
 - Every medical or safety step needs a source and a page number, like `[1: p. 257]`.
 - Use the newest source: IFRC 2025, TCCC 2026, WHO, MSF, FEMA 2022.
 - Short sentences and plain words. Someone frightened will read it.
-- Never write a phone number in a page. Use `{{ambulance}}`, `{{fire}}`, `{{police}}` or `{{gas}}`.
+- Never write a phone number in a page. Use `{{ambulance}}`, `{{fire}}`, `{{police}}`, `{{gas}}`, `{{poison}}` or `{{crisis}}`.
 
 ## Tests
 

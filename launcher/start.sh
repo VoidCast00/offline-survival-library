@@ -10,7 +10,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
 SOFT="$HERE/5-software"; KEEP="${LIBRARY_STATE:-${XDG_CONFIG_HOME:-$HOME/.config}/offline-library}"; ENGINE="$SOFT/ai/start-ai.sh"
 say(){ printf '%s\n' "$*"; }
 [ -d "$HERE/1-emergency" ] && [ -f "$ENGINE" ] || { say 'This program belongs in the top folder of a library. Open the folder 1-emergency by hand: the pages are plain text.'; exit 1; }
-if [ ! -t 0 ] && [ -z "$LIBRARY_NO_TERMINAL" ]; then      # double-clicked: open a window
+if [ ! -t 0 ] && [ -z "$LIBRARY_NO_TERMINAL" ] && [ -n "$DISPLAY$WAYLAND_DISPLAY" ]; then      # double-clicked: open a window. Without a screen (SSH, started at boot) there is none
   for t in x-terminal-emulator konsole xfce4-terminal kitty alacritty xterm; do command -v $t >/dev/null 2>&1 && LIBRARY_NO_TERMINAL=1 LIBRARY_WINDOW=1 exec $t -e bash "$HERE/start.sh" "$@"; done
   command -v gnome-terminal >/dev/null 2>&1 && LIBRARY_NO_TERMINAL=1 LIBRARY_WINDOW=1 exec gnome-terminal -- bash "$HERE/start.sh" "$@"; fi
 

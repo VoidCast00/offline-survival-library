@@ -280,7 +280,7 @@ ask_style(){ local i=$(part "$1" 1) c=$(part "$1" 4) fast=0; THINK=${M_THINK[$i]
   [ "${M_Q[$i]}" -lt 500 ] && MODE=plain; :; }
 
 # ---------- main ----------
-if [ ! -t 0 ] && [ $DRY = 0 ] && [ $YES = 0 ] && [ $NOAI = 0 ] && [ -z "$LIBRARY_NO_TERMINAL" ]; then   # double-clicked: open a window
+if [ ! -t 0 ] && [ $DRY = 0 ] && [ $YES = 0 ] && [ $NOAI = 0 ] && [ -z "$LIBRARY_NO_TERMINAL" ] && [ -n "$DISPLAY$WAYLAND_DISPLAY" ]; then   # double-clicked: open a window, when there is a screen
   for t in x-terminal-emulator konsole xfce4-terminal kitty alacritty xterm; do have $t && LIBRARY_NO_TERMINAL=1 exec $t -e bash "${BASH_SOURCE[0]}"; done; have gnome-terminal && LIBRARY_NO_TERMINAL=1 exec gnome-terminal -- bash "${BASH_SOURCE[0]}"; fi
 trap 'finish 0' EXIT; trap 'finish 130' INT TERM HUP
 [ -n "$ROLE" ] || { say 'OFFLINE SURVIVAL LIBRARY'; say ''; }; say 'This computer'

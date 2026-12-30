@@ -47,14 +47,41 @@
       "number": "994",
       "for": "Water supply failure",
       "local": "pogotowie wodociągowe"
+    },
+    {
+      "number": "116 123",
+      "for": "Crisis line: despair, suicidal thoughts. Free, day and night",
+      "local": "telefon wsparcia emocjonalnego"
+    },
+    {
+      "number": "607 218 174",
+      "for": "Poison centre: Warsaw and central and eastern Poland",
+      "local": "ośrodek toksykologiczny"
+    },
+    {
+      "number": "58 682 04 04",
+      "for": "Poison centre: Gdańsk and the north",
+      "local": "ośrodek toksykologiczny"
+    },
+    {
+      "number": "61 847 69 46",
+      "for": "Poison centre: Poznań and the west",
+      "local": "ośrodek toksykologiczny"
+    },
+    {
+      "number": "12 411 99 99",
+      "for": "Poison centre: Kraków and the south",
+      "local": "ośrodek toksykologiczny"
     }
   ],
-  "numbers_from": "[2: p. 3] [3]",
+  "numbers_from": "[2: p. 3] [3] [5] [6]",
   "call": {
     "ambulance": "999 or 112",
     "fire": "998 or 112",
     "police": "997 or 112",
-    "gas": "992 or 112"
+    "gas": "992 or 112",
+    "poison": "the poison centre of your region (list: `numbers-and-sirens.md`)",
+    "crisis": "116 123"
   },
   "sirens": [
     {
@@ -153,6 +180,16 @@
       "title": "Government Centre for Security: alarm signals",
       "url": "https://www.gov.pl/web/rcb-en/alarm-signals",
       "checked": "29 December 2026"
+    },
+    {
+      "title": "Polish Health Ministry: help in a mental health crisis",
+      "url": "https://www.gov.pl/web/zdrowie/gdzie-uzyskac-pomoc-psychologiczna-i-psychiatryczna",
+      "checked": "30 December 2026"
+    },
+    {
+      "title": "Polish medicines office: poison information centres",
+      "url": "https://www.gov.pl/web/urpl/adresy-osrodkow-informacji-toksykologicznej",
+      "checked": "30 December 2026"
     }
   ],
   "maps": [

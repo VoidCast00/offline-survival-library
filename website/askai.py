@@ -16,11 +16,13 @@ import urllib.request
 
 import chats
 import fieldmd
+import home
 
 E = lambda s: html.escape(str(s), quote=True)
 MAX_WAITING, MAX_QUESTION = 5, 2000
 WAIT_FOR_AI = 900            # seconds without any sign from the AI; slow computers need minutes to read the sources
 SOURCES, SOURCE_CHARS = 5, 20000      # less than in the terminal: the first words come sooner
+SLOW, SLOW_SOURCES, SLOW_CHARS = 70, 3, 9000      # an AI that reads fewer tokens per second gets less to read: minutes sooner on a processor
 SAVE_SECONDS = 3             # a half answer is saved this often
 LEVELS, STYLES = ('off', 'low', 'high', 'xhigh'), ('helper', 'strict')
 LINK = 'link'                # instead of an address: the AI computer that is connected with a code
@@ -53,6 +55,7 @@ class Desk:
         self.token = self.chats.last('token') or secrets.token_urlsafe(18)       # in our own forms only: other websites cannot ask in the visitor's name
         self.chats.remember('token', self.token)
         self.seen, self.found, self.worker, self.mod = 0.0, None, None, None
+        self.slow = {}                          # address of an AI -> does it read slowly?
 
     def ready(self):
         return (self.tools / 'ask.py').is_file() and (self.library / 'INDEX.md').is_file()
@@ -191,6 +194,13 @@ class Desk:
             with self.lock:
                 self.jobs.pop(job.n, None)
 
+    def is_slow(self, base):
+        """KoboldCpp says how fast it read last time. If that is not known, the last known answer counts."""
+        speed = self.link.speed if base == LINK else home.reading_speed(base)
+        if speed:
+            self.slow[base] = speed < SLOW
+        return self.slow.get(base, False)
+
     def answer(self, job):
         ask, base = self.load(), self.ai(fresh=True)
         if not base:
@@ -222,8 +232,16 @@ class Desk:
 
             def tell(self, what, text):
                 job.steps.append(('Read: ' if what == 'read' else 'Searched: ') + text[:160])
+        def slow():
+            if not self.is_slow(base):
+                return False
+            ask.MAX_SOURCES, ask.SRC_CHARS = SLOW_SOURCES, SLOW_CHARS
+            job.level = 'off' if job.level == 'low' else job.level
+            job.steps.append('This AI reads slowly, so it gets only the best pages.')
+            return True
+        ask.MAX_SOURCES, ask.SRC_CHARS = SOURCES, SOURCE_CHARS
         f = Finder()
-        ask.gather(f, job.question, job.history)
+        ask.gather(f, job.question, job.history, slow=slow)
         if job.stop:
             raise Stopped
         src, messages = ask.prompt(f, job.question, job.history, job.style)

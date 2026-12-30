@@ -42,6 +42,16 @@
       "number": "141",
       "for": "Doctor on call, not life-threatening",
       "local": "Ärztenotdienst"
+    },
+    {
+      "number": "142",
+      "for": "Crisis line: despair, suicidal thoughts. Free, day and night",
+      "local": "Telefonseelsorge"
+    },
+    {
+      "number": "01 406 43 43",
+      "for": "Poison centre, day and night",
+      "local": "Vergiftungsinformationszentrale"
     }
   ],
   "numbers_from": "[2]",
@@ -49,7 +59,9 @@
     "ambulance": "144 or 112",
     "fire": "122 or 112",
     "police": "133 or 112",
-    "gas": "128 or 122"
+    "gas": "128 or 122",
+    "poison": "the poison centre, 01 406 43 43,",
+    "crisis": "142"
   },
   "sirens": [
     {

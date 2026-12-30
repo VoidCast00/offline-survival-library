@@ -54,7 +54,7 @@ DB_SECONDS = 10.0
 URGENT = [(page, re.compile(r'\b(?:' + w + ')', re.I)) for page, w in (
     ('unconscious-not-breathing', r"cho[ck]+ing|chokes?\b|unconscious|not brea?th|isn.?t brea?th|stopped brea?th|no pulse|cpr\b|collapsed|drown(?:ed|ing)|electrocut|heart attack|won.?t wake|not wak|cannot breathe|can.?t breathe"),
     ('severe-bleeding', r"ble+d|blood (?:loss|every)|stab(?:bed)?\b|(?:gun)?shot (?:in|wound)|tourniquet|(?:knife|glass|nail|metal) (?:is )?(?:still )?in (?:his|her|my|their)|hole in (?:his|her|my|their)|amputat"),
-    ('poisoning', r"poison|swallow|overdos|bleach .{0,30}(?:drank|ate)|(?:drank|drunk|ate|eaten|took|taken) .{0,30}(?:bleach|clean|pills?|tablets|mushroom|berr|petrol|battery|chemical)|toxic"),
+    ('poisoning', r"poison|swallow|overdos|bleach .{0,30}\b(?:drank|drunk|ate|eaten|swallow)|(?:drank|drunk|ate|eaten|took|taken) .{0,30}(?:bleach|clean|pills?|tablets|mushroom|berr|petrol|battery|chemical)|toxic"),
     ('carbon-monoxide-and-heating', r"carbon monoxide|co (?:alarm|detector|leak|poison)|leaking co\b|generator .{0,25}(?:garage|inside|indoors|room|cellar|basement)|(?:heater|stove|barbecue|bbq|grill) .{0,25}(?:inside|indoors|bedroom|tent)|everyone .{0,20}headache|all .{0,12}headache"),
     ('burns', r"burn(?:s|ed|t)?\b.{0,40}(?:skin|hand|arm|leg|face|finger|blister|himself|herself|myself|child|baby)|(?:skin|hand|arm|leg|face|finger|oil|chemical|sun) ?burn|scald|blisters?\b"),
     ('childbirth', r"giv(?:e|ing) birth|childbirth|in labou?r|baby is coming|water broke|contractions|newborn|umbilical|deliver (?:a|the|my) baby|pregnant .{0,30}(?:bleed|pain)"),
@@ -1981,7 +1981,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if do == 'part':
             a = urllib.parse.parse_qs(query, max_num_fields=5)
             status = int(a['status'][0]) if re.fullmatch(r'\d{3}', a.get('status', [''])[0]) else 500
-            return self.json({'go': w.part(number, status, data, a.get('done') == ['1'])})
+            return self.json({'go': w.part(number, status, data, a.get('done') == ['1'], int(speed) if re.fullmatch(r'\d{1,6}', speed := a.get('speed', [''])[0]) else 0)})
         try:
             d = json.loads(data)
         except ValueError:

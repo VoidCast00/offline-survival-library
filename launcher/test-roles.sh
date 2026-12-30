@@ -30,6 +30,7 @@ none(){ ! pgrep -f "$T/" >/dev/null; }
 run < <(echo q); c 'asks what to do, can be left' '[[ $out == *"1) Everything here"*"2) The library for everyone"*"3) Lend its AI"* ]] && [ ! -e "$T/state/role" ]'
 run --yes < <(printf '7\n1\n5\n'); c 'everything here: website first, then the AI' '[[ $out == *"Please type 1, 2 or 3"*"The library is at http://127.0.0.1:"*ready.*MENU*Stopping* ]] && none'
 c 'website stays private' '[[ $out != *"0.0.0.0"* && $out != *"On a phone"* ]] && [ "$(cat "$T/state/role")" = all ]'
+out=$(LIBRARY_NO_TERMINAL='' DISPLAY='' WAYLAND_DISPLAY='' limit 60 bash "$L/start.sh" < <(echo q) 2>&1); c 'without a screen it opens no window' '[[ $out == *"As last time"* || $out == *"What should this computer do"* ]]'
 run --yes < <(printf '\n5\n'); c 'remembers it' '[[ $out == *"As last time: Everything here"*ready.* && $out != *"What should"* ]] && none'
 run --ask < <(echo q); c '--ask asks again' '[[ $out == *"What should this computer do"* ]]'
 run < <(printf 'c\nq\n'); c 'c = change' '[[ $out == *"As last time"*"What should this computer do"* ]]'

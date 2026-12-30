@@ -84,5 +84,5 @@ if old.exists() and not mine.exists():                        # the owner's addr
     try: keep = {k: v for k, v in json.loads(old.read_text(encoding='utf-8')).items() if k in ('ai', 'kiwix')}
     except (ValueError, AttributeError): keep = {}
     if keep: mine.write_text(json.dumps(keep, indent=1) + '\n', encoding='utf-8'); print('  your addresses are now in settings.json')
-old.write_text(json.dumps({'code': C['code'], 'name': C['name'], 'numbers': [[n['number'], n['short']] for n in C['numbers'] if n.get('short')]}, ensure_ascii=False), encoding='utf-8')
+old.write_text(json.dumps({'code': C['code'], 'name': C['name'], 'numbers': [[n['number'], n['short']] for n in C['numbers'] if n.get('short')], 'poison': C['call']['poison'].strip(',').replace('`', ''), 'crisis': C['call']['crisis']}, ensure_ascii=False), encoding='utf-8')
 print(f'  {len(allf)} files listed'); undesc and print('  without a description:', undesc)

@@ -41,7 +41,7 @@ This does not remove the fear. It keeps you steady until it passes. [2: p. 43]
 
 ## Get help if
 
-- **They talk about suicide or hurting themselves.** Take it seriously. Stay with them. Ask about it openly. Remove weapons, pills and other means. Call {{ambulance}}. [1: p. 494, 495]
+- **They talk about suicide or hurting themselves.** Take it seriously. Stay with them. Ask about it openly. Remove weapons, pills and other means. In danger now: call {{ambulance}}. To talk, day and night: crisis line **{{crisis}}**. [1: p. 494, 495]
 - They may hurt someone else. [1: p. 132]
 - They cannot sleep for about a week and are confused. [1: p. 132]
 - They cannot look after themselves or their children. [1: p. 132]
