@@ -50,6 +50,29 @@ BOOKS = 5                    # manuals shown at once; the others are folded
 MAX_ARTICLE = 6_000_000      # bytes of HTML; bigger pages open in the archive server
 DB_SECONDS = 10.0
 
+# Words in a question to the AI that mean: this emergency page now. It is shown at once, the AI needs a minute or more.
+URGENT = [(page, re.compile(r'\b(?:' + w + ')', re.I)) for page, w in (
+    ('unconscious-not-breathing', r"cho[ck]+ing|chokes?\b|unconscious|not brea?th|isn.?t brea?th|stopped brea?th|no pulse|cpr\b|collapsed|drown(?:ed|ing)|electrocut|heart attack|won.?t wake|not wak|cannot breathe|can.?t breathe"),
+    ('severe-bleeding', r"ble+d|blood (?:loss|every)|stab(?:bed)?\b|(?:gun)?shot (?:in|wound)|tourniquet|(?:knife|glass|nail|metal) (?:is )?(?:still )?in (?:his|her|my|their)|hole in (?:his|her|my|their)|amputat"),
+    ('poisoning', r"poison|swallow|overdos|bleach .{0,30}(?:drank|ate)|(?:drank|drunk|ate|eaten|took|taken) .{0,30}(?:bleach|clean|pills?|tablets|mushroom|berr|petrol|battery|chemical)|toxic"),
+    ('carbon-monoxide-and-heating', r"carbon monoxide|co (?:alarm|detector|leak|poison)|leaking co\b|generator .{0,25}(?:garage|inside|indoors|room|cellar|basement)|(?:heater|stove|barbecue|bbq|grill) .{0,25}(?:inside|indoors|bedroom|tent)|everyone .{0,20}headache|all .{0,12}headache"),
+    ('burns', r"burn(?:s|ed|t)?\b.{0,40}(?:skin|hand|arm|leg|face|finger|blister|himself|herself|myself|child|baby)|(?:skin|hand|arm|leg|face|finger|oil|chemical|sun) ?burn|scald|blisters?\b"),
+    ('childbirth', r"giv(?:e|ing) birth|childbirth|in labou?r|baby is coming|water broke|contractions|newborn|umbilical|deliver (?:a|the|my) baby|pregnant .{0,30}(?:bleed|pain)"),
+    ('cold-and-hypothermia', r"h[yi]pothe?rmi|frostbit|freezing (?:to|cold)|fell .{0,20}(?:ice|cold water)|(?:toes?|fingers?|feet|ears?|nose) .{0,20}(?:white|numb|frozen)"),
+    ('dehydration-and-diarrhoea', r"diarr?h|dehydrat|vomit|throwing up|cholera"),
+    ('wounds-and-infection', r"infected|sepsis|(?:dog|cat|animal|bat) .{0,8}bit|bitten|rabies|red streak|\bpus\b|stitch|tetanus"),
+    ('stress-and-panic', r"panic|suicid|kill myself|(?:don.?t|not) want to live|want to die"),
+    ('nuclear-fallout', r"nuclear|nuke|fallout|radioactiv|radiation|potassium iod|iodine (?:tablet|pill)"),
+    ('chemical-or-biological', r"nerve (?:gas|agent)|chemical (?:attack|weapon)|tear gas|chlorine gas|anthrax|sarin"),
+    ('air-raid-and-shelling', r"air ?raid|shelling|missile|bomb(?:s|ing|ed)?\b|drone attack|phosphorus|sirens?\b"),
+    ('mines-and-unexploded', r"landmine|mine ?field|unexploded|grenade|found a (?:shell|bomb|mine)"),
+    ('evacuation', r"evacuat|flee(?:ing)?\b"),
+    ('danger-from-people', r"break(?:ing)? in(?:to)?\b|intruder|looters?|looting|robb|attack(?:ed|ing) (?:me|us)|follow(?:ing|ed) me"),
+    ('own-well', r"\bwells?\b.{0,40}(?:water|flood|disinfect|clean|dug|litre|liter)|(?:dug|water|my|our|from the|in the) well\b"),
+    ('no-clean-water', r"(?:clean|dirty|purif|disinfect|filter|boil|safe|drinking|store|chlorin|bleach).{0,25}wat+er|wat+er.{0,25}(?:clean|purif|disinfect|filter|boil|safe|chlorin|bleach|drink)"),
+    ('food-without-fridge', r"without (?:a )?(?:fridge|refrigerator)|fridge (?:is|stopped|broke|off)|insulin .{0,20}(?:cold|cool|fridge)"),
+    ('blackout', r"black ?out|power (?:cut|is out|outage|went)|no (?:power|electricity)|(?:plug|connect|wire|run) .{0,20}generator"),
+    ('toilet-and-hygiene', r"toilet|sewage|no running water"))]
 # Emergency pages: groups in order, most life-threatening first. New pages that are not named here
 # still appear, in a group of their own. The short hints only help people find the page.
 START = [('first-hour', 'Something big happened and you do not know what'),
@@ -1615,6 +1638,12 @@ class Site:
             return (self.href(p[1]) if p[1].endswith('.md') else self.at_page(p[1], p[2] or 1) or self.href(p[1])), page
         return None, where
 
+    def near(self, job):
+        """The one or two emergency pages that fit a question. The AI needs a minute or more, these are there at once."""
+        if job.near is None:
+            job.near = [f'1-emergency/{n}.md' for n, w in URGENT if w.search(job.question) and self.lib.has(f'1-emergency/{n}.md')][:2]
+        return job.near
+
     def ai_part(self, m, job=None, last=False):
         """One answer. The newest one changes while the AI works."""
         live = job and job.n == m['n']
@@ -1631,6 +1660,8 @@ class Site:
             out.append(f'<div class="note{" busy" if live else ""}"><b>{E(now)}</b>{f" {secs // 60}:{secs % 60:02d}" if live else ""}{retry}</div>')
         if steps and not text:
             out.append('<ul class="did">' + ''.join(f'<li>{E(x)}</li>' for x in steps[-8:]) + '</ul>')
+        if live and not text and (near := self.near(job)):
+            out.append('<div class="note now"><b>Is it urgent? Do not wait for the AI.</b> Read now: ' + ' '.join(f'<a class="btn two" href="{self.href(p)}">{E(self.lib.title(p))}</a>' for p in near) + '</div>')
         links, li = [], []
         for i, (title, where) in enumerate(sources, 1):
             u, more = self.source_link(where)

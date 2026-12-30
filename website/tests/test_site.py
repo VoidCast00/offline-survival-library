@@ -379,6 +379,21 @@ class Main(unittest.TestCase):
         self.assertIn('</html>', page)
         self.assertEqual([x for x in re.findall(r'<a\b[^>]*?\shref="([^"]*)', page) if not re.match('#|https?:|mailto:|tel:', x)], [], 'links that lead nowhere here')
 
+    def test_urgent_questions_name_their_page(self):
+        """While the AI thinks, the fitting emergency page is offered. Every page in the list exists, and harmless questions get none."""
+        code = ('import sys, json; sys.path.insert(0, sys.argv[1]); import server; '
+                'print(json.dumps([[n for n, _ in server.URGENT], [[n for n, w in server.URGENT if w.search(q)][:2] for q in sys.argv[2:]]]))')
+        ask = {'BABY NOT BREATHING': 'unconscious-not-breathing', 'friend is choking he cant talk': 'unconscious-not-breathing', 'how too stop bleding on arm': 'severe-bleeding',
+               'she swallowed a button battery': 'poisoning', 'he took 20 paracetamol tablets 2 hours ago': 'poisoning', 'the co alarm is beeping': 'carbon-monoxide-and-heating',
+               'potassium iodide for a child': 'nuclear-fallout', 'i dont want to live anymore': 'stress-and-panic', 'hot oil burn with blisters': 'burns', 'hypothermia': 'cold-and-hypothermia',
+               'who are you': None, 'how do i burn a cd': None, 'write a poem about rain': None, 'how do i sharpen a knife': None, 'is it safe': None, 'co-op game for two': None}
+        r = subprocess.run([sys.executable, '-B', '-c', code, str(SERVER.parent), *ask], capture_output=True, text=True, timeout=20)
+        pages, found = json.loads(r.stdout)
+        for n in pages:
+            self.assertTrue((LIB / f'1-emergency/{n}.md').is_file(), n)
+        for (q, want), got in zip(ask.items(), found):
+            self.assertEqual(got[:1], [want] if want else [], q)
+
     def test_a_request_without_any_headers(self):
         with socket.create_connection(('127.0.0.1', self.s.port), 10) as c:
             c.sendall(b'GET /\r\n\r\n')
@@ -445,6 +460,7 @@ class Main(unittest.TestCase):
         for p, code in (('1', 200), ('2', 200), ('3', 404), ('0', 404), ('-1', 404), ('x', 404), ('9999999', 404), ('', 200)):
             self.assertEqual(self.s.get(u + p)[0], code, p)
 
+    @unittest.skipUnless((LIB / '3-knowledge').is_dir(), 'the smallest library has no archives')
     def test_without_archive_server(self):
         for u in ('/archives', '/archives?q=burn&topic=medical', '/', '/emergency/burns', '/ai'):
             t = time.monotonic()
@@ -631,6 +647,7 @@ class Archive(unittest.TestCase):
         finally:
             x.stop()
 
+    @unittest.skipUnless((LIB / '3-knowledge').is_dir(), 'the smallest library has no archives')
     def test_one_search(self):
         x = Site(kiwix=self.url)
         try:
@@ -678,6 +695,7 @@ class Archive(unittest.TestCase):
         finally:
             x.stop()
 
+    @unittest.skipUnless((LIB / '3-knowledge').is_dir(), 'the smallest library has no archives')
     def test_slow_archives_say_so(self):
         x = Site(kiwix=self.url)
         try:
@@ -690,6 +708,7 @@ class Archive(unittest.TestCase):
         finally:
             x.stop()
 
+    @unittest.skipUnless((LIB / '3-knowledge').is_dir(), 'the smallest library has no archives')
     def test_stopped_is_not_slow(self):
         x = Site(kiwix=self.url)
         try:

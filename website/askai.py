@@ -38,6 +38,7 @@ class Job:
         self.chat, self.n, self.question, self.history, self.level, self.style, self.who = chat, n, question, history, level, style, who
         self.state, self.steps, self.answer, self.sources, self.problems = 'waiting', [], '', [], []
         self.made, self.started, self.saved = time.monotonic(), 0.0, 0.0
+        self.near = None                  # emergency pages to read while waiting
         self.stop, self.key = False, 'web' + secrets.token_hex(6)
 
 
