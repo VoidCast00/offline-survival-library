@@ -1482,6 +1482,14 @@ class Words(unittest.TestCase):
         self.assertRegex(got, r'(?s)Age.*500 mg.*9 years.*&lt;b&gt;</span>')
         self.assertNotIn('grid', server.columns('One line.\nTwo   words only.\nThree.'))
 
+    def test_tables_in_an_answer(self):
+        import askai
+        got = askai.show('1. Add this:\n\n| Water | 6% | 5% |\n|---|:-:|---|\n| 1 litre | **2** drops | 3 <b> [1] |\n| 5 litres | 11 drops |\n\n[2]\n2. Wait | stir', ['#a', '#b'])
+        rows = [[re.sub('<[^>]+>', '', c) for c in re.findall(r'<t[hd][^>]*>(.*?)</t[hd]>', r)] for r in re.findall('<tr>(.*?)</tr>', got)]
+        self.assertEqual(rows, [['Water', '6%', '5%'], ['1 litre', '2 drops', '3 &lt;b&gt; [1]'], ['5 litres', '11 drops', '']])
+        self.assertIn('<a href="#a">1</a>', got); self.assertIn('<ol start="2"><li>Wait | stir', got); self.assertNotIn('---', got)
+        self.assertNotIn('<table', askai.show('this | that\nand more\n\n- a | b\n- c | d'))
+
     def test_previews_have_no_table_marks(self):
         got = server.Library.mark('Bleach table\n| Clear water | 6% bleach |\n|---|---|\n| 1 litre | 2 drops |')
         self.assertNotIn('|', got)

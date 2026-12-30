@@ -132,12 +132,13 @@ def get_one(job, lib):
 
 
 def run(jobs, lib, workers):
-    done = 0; todo = sum(still(lib, j) for j in jobs); over = threading.Event(); start = time.monotonic(); GOT[0] = 0
+    done = 0; todo = sum(still(lib, j) for j in jobs); over = threading.Event(); GOT[0] = 0; seen = [(time.monotonic(), 0)]
 
     def progress():
         while not over.wait(15):
-            speed = GOT[0] / (time.monotonic() - start); left = max(0, todo - GOT[0])
-            if GOT[0] and left: say(f"  ... {min(99, GOT[0] * 100 // todo)} %, {size(GOT[0])} of {size(todo)}, {choose.duration(left, speed * 8)} left. Ctrl+C stops, and next time it goes on from here.")
+            seen.append((time.monotonic(), GOT[0])); del seen[:-9]          # the speed of the last two minutes: at the end only the slow sites are left
+            speed = (seen[-1][1] - seen[0][1]) / (seen[-1][0] - seen[0][0]); left = max(0, todo - GOT[0])
+            if GOT[0] and left: say(f"  ... {min(99, GOT[0] * 100 // todo)} %, {size(GOT[0])} of {size(todo)}, {len(jobs) - done} files to go, {choose.duration(left, speed * 8) + ' left' if speed > 1000 else 'waiting for a slow site'}. Ctrl+C stops, and next time it goes on from here.")
     if todo > 50e6: threading.Thread(target=progress, daemon=True).start()
 
     def one(j):
@@ -161,8 +162,8 @@ def copy_tools(lib, tidy=True):
     for f in ('LICENSE', 'LICENSE-CONTENT.md'): shutil.copy2(REPO / f, lib)
     if INSIDE: return                                          # started from the copy in this library
     b = lib / '5-software/builder'; b.mkdir(exist_ok=True)      # so that the library can be repaired and enlarged without looking for this project
-    for d in ('ai', 'build', 'content', 'countries', 'launcher', 'lists', 'website'): shutil.copytree(REPO / d, b / d, dirs_exist_ok=True, ignore=skip)
-    for f in ('build.sh', 'README.md', 'SOURCES.md', 'LICENSE', 'LICENSE-CONTENT.md'): shutil.copy2(REPO / f, b)
+    for d in ('ai', 'build', 'content', 'countries', 'docs', 'launcher', 'lists', 'website'): shutil.copytree(REPO / d, b / d, dirs_exist_ok=True, ignore=skip)
+    for f in ('build.sh', 'README.md', 'CONTRIBUTING.md', 'SOURCES.md', 'LICENSE', 'LICENSE-CONTENT.md'): shutil.copy2(REPO / f, b)
 
 
 def with_kiwix(lib, work):

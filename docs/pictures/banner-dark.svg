@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 480" width="1000" height="480" role="img" aria-label="Offline Survival Library. No internet needed." font-family="system-ui,-apple-system,&quot;Segoe UI&quot;,Roboto,&quot;Noto Sans&quot;,&quot;Liberation Sans&quot;,Arial,sans-serif">
+<rect x="1" y="1" width="998" height="478" rx="28" fill="#11291c" stroke="#28503a" stroke-width="2"/>
+<circle cx="746" cy="81" r="68" fill="#5a4a1c" opacity=".55"/>
+<text x="56" y="142" font-size="102" fill="#c4ecca" font-weight="700" letter-spacing="-3">Offline</text>
+<text x="56" y="242" font-size="102" fill="#c4ecca" font-weight="700" letter-spacing="-3">Survival</text>
+<text x="56" y="342" font-size="102" fill="#c4ecca" font-weight="700" letter-spacing="-3">Library</text>
+<text x="60" y="412" font-size="38" fill="#a4c1ad">No internet needed.</text>
+<rect x="556" y="375" width="388" height="50" rx="7" fill="#137547"/>
+<rect x="572" y="375" width="7" height="50" rx="0" fill="#fff" opacity=".35"/>
+<rect x="921" y="375" width="7" height="50" rx="0" fill="#fff" opacity=".35"/>
+<text x="750.0" y="412" font-size="33" fill="#fff" font-weight="700" letter-spacing="3" text-anchor="middle">WIKIPEDIA</text>
+<rect x="582" y="323" width="346" height="50" rx="7" fill="#2a9134"/>
+<rect x="598" y="323" width="7" height="50" rx="0" fill="#fff" opacity=".35"/>
+<rect x="905" y="323" width="7" height="50" rx="0" fill="#fff" opacity=".35"/>
+<text x="755.0" y="360" font-size="33" fill="#fff" font-weight="700" letter-spacing="3" text-anchor="middle">MAPS</text>
+<rect x="566" y="271" width="354" height="50" rx="7" fill="#3fa34d"/>
+<rect x="582" y="271" width="7" height="50" rx="0" fill="#04240f" opacity=".35"/>
+<rect x="897" y="271" width="7" height="50" rx="0" fill="#04240f" opacity=".35"/>
+<text x="743.0" y="308" font-size="33" fill="#04240f" font-weight="700" letter-spacing="3" text-anchor="middle">REPAIR</text>
+<rect x="592" y="219" width="318" height="50" rx="7" fill="#5bba6f"/>
+<rect x="608" y="219" width="7" height="50" rx="0" fill="#04240f" opacity=".35"/>
+<rect x="887" y="219" width="7" height="50" rx="0" fill="#04240f" opacity=".35"/>
+<text x="751.0" y="256" font-size="33" fill="#04240f" font-weight="700" letter-spacing="3" text-anchor="middle">POWER</text>
+<rect x="574" y="167" width="330" height="50" rx="7" fill="#7fd090"/>
+<rect x="590" y="167" width="7" height="50" rx="0" fill="#04240f" opacity=".35"/>
+<rect x="881" y="167" width="7" height="50" rx="0" fill="#04240f" opacity=".35"/>
+<text x="739.0" y="204" font-size="33" fill="#04240f" font-weight="700" letter-spacing="3" text-anchor="middle">WATER</text>
+<rect x="598" y="115" width="296" height="50" rx="7" fill="#ad2831"/>
+<path fill="#fff" d="M628 127h10v8h8v10h-8v8h-10v-8h-8v-10h8z"/>
+<text x="762" y="152" font-size="33" fill="#fff" font-weight="700" letter-spacing="2" text-anchor="middle">FIRST AID</text>
+<rect x="530" y="426" width="440" height="8" rx="4" fill="#a4c1ad"/>
+<rect x="724" y="105" width="44" height="10" rx="3" fill="#a4c1ad"/>
+<rect x="729" y="63" width="34" height="42" rx="6" fill="#5a4a1c" stroke="#a4c1ad" stroke-width="4"/>
+<rect x="725" y="53" width="42" height="10" rx="3" fill="#a4c1ad"/>
+<path d="M732 53a14 15 0 0 1 28 0" fill="none" stroke="#a4c1ad" stroke-width="4"/>
+<path d="M746 71c9 11 9 25 0 29c-9-4-9-18 0-29z" fill="#ffd873"/>
+</svg>

@@ -15,6 +15,7 @@ import urllib.parse
 import urllib.request
 
 import chats
+import fieldmd
 
 E = lambda s: html.escape(str(s), quote=True)
 MAX_WAITING, MAX_QUESTION = 5, 2000
@@ -245,6 +246,15 @@ class Desk:
 
 
 # ---------------------------------------------------------------- text of the AI -> safe HTML
+def table(rows, line):
+    """The first row is the heading. A short row gets empty cells, so that no number moves to another column."""
+    wide = max(len(r) for r in rows)
+    rows = [r + [''] * (wide - len(r)) for r in rows]
+    head = ''.join(f'<th scope="col">{line(c)}</th>' for c in rows[0])
+    body = ''.join(f'<tr><th scope="row">{line(r[0])}</th>' + ''.join(f'<td>{line(c)}</td>' for c in r[1:]) + '</tr>' for r in rows[1:])
+    return f'<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>'
+
+
 def show(text, links=()):
     """A few Markdown signs become HTML, everything else is plain text. [2] becomes a link to the second of `links`."""
     def line(s):
@@ -266,9 +276,20 @@ def show(text, links=()):
     def close(depth=0):
         while len(stack) > depth:
             out.append(f'</li></{stack.pop()[0]}>')
-    for raw in text.splitlines():
+    rows = text.splitlines()
+    skip = 0
+    for n, raw in enumerate(rows):
+        if n < skip:
+            continue
         m = re.match(r'(\s*)([-*•]|\d{1,3}[.)])\s+(.*)', raw)
-        if not raw.strip():
+        if '|' in raw and not m and n + 1 < len(rows) and '|' in rows[n + 1] and re.fullmatch(r'[\s|:-]*-[\s|:-]*', rows[n + 1]):
+            flush()
+            close()
+            skip = n + 2
+            while skip < len(rows) and rows[skip].strip() and '|' in rows[skip]:
+                skip += 1
+            out.append(table([fieldmd.split_row(x) for x in [raw, *rows[n + 2:skip]]], line))
+        elif not raw.strip():
             flush()
         elif re.fullmatch(r'\s*([-*_]\s*){3,}', raw):
             flush()

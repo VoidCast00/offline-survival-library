@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1050" width="1000" height="1050" role="img" aria-label="The list to tick" font-family="system-ui,-apple-system,&quot;Segoe UI&quot;,Roboto,&quot;Noto Sans&quot;,&quot;Liberation Sans&quot;,Arial,sans-serif">
+<rect x="1" y="1" width="998" height="1048" rx="22" fill="#0a1c13" stroke="#28503a" stroke-width="2"/>
+<circle cx="44" cy="36" r="10" fill="#ad2831"/>
+<circle cx="78" cy="36" r="10" fill="#d9a83c"/>
+<circle cx="112" cy="36" r="10" fill="#3fa34d"/>
+<g font-family="ui-monospace,Consolas,&quot;Liberation Mono&quot;,&quot;DejaVu Sans Mono&quot;,monospace">
+<text x="36" y="104" font-size="30" xml:space="preserve"><tspan fill="#7fd090">$ </tspan><tspan fill="#fff">./build.sh</tspan></text>
+<text x="36" y="168" font-size="30" xml:space="preserve" fill="#7fd090" font-weight="700">Medicine</text>
+<text x="36" y="212" font-size="30" xml:space="preserve" fill="#ffffff">10  <tspan fill="#7fd090" font-weight="700">[x]  </tspan> 2.4 GB  Medical encyclopedia</text>
+<text x="36" y="256" font-size="30" xml:space="preserve" fill="#a4c1ad">12  <tspan fill="#a4c1ad" font-weight="700">[ ]  </tspan> 1.9 GB  Medical Wikipedia</text>
+<text x="36" y="320" font-size="30" xml:space="preserve" fill="#7fd090" font-weight="700">Making and repairing</text>
+<text x="36" y="364" font-size="30" xml:space="preserve" fill="#ffffff">15  <tspan fill="#7fd090" font-weight="700">[x]  </tspan> 1.5 GB  Energy</text>
+<text x="36" y="408" font-size="30" xml:space="preserve" fill="#a4c1ad">16  <tspan fill="#a4c1ad" font-weight="700">[ ]  </tspan> 4.3 GB  Repair guides</text>
+<text x="36" y="472" font-size="30" xml:space="preserve" fill="#7fd090" font-weight="700">General knowledge</text>
+<text x="36" y="516" font-size="30" xml:space="preserve" fill="#a4c1ad">21  <tspan fill="#a4c1ad" font-weight="700">[ ]  </tspan> 7.7 GB  Wikipedia, most-read articles</text>
+<text x="36" y="560" font-size="30" xml:space="preserve" fill="#a4c1ad">23  <tspan fill="#a4c1ad" font-weight="700">[ ]  </tspan>52.7 GB  Wikipedia, all of it</text>
+<text x="36" y="624" font-size="30" xml:space="preserve" fill="#7fd090" font-weight="700">Maps and programs</text>
+<text x="36" y="668" font-size="30" xml:space="preserve" fill="#ffffff">25  <tspan fill="#7fd090" font-weight="700">[x]  </tspan> 1.9 GB  Map of your country</text>
+<text x="36" y="712" font-size="30" xml:space="preserve" fill="#ffffff">26  <tspan fill="#7fd090" font-weight="700">[x]  </tspan> 169 MB  Apps for Android phones</text>
+<text x="36" y="776" font-size="30" xml:space="preserve" fill="#7fd090" font-weight="700">AI that answers from the library</text>
+<text x="36" y="820" font-size="30" xml:space="preserve" fill="#a4c1ad">29  <tspan fill="#a4c1ad" font-weight="700">[ ]  </tspan> 1.3 GB  Small AI</text>
+<text x="36" y="864" font-size="30" xml:space="preserve" fill="#a4c1ad">30  <tspan fill="#a4c1ad" font-weight="700">[ ]  </tspan> 2.7 GB  Medium AI</text>
+<text x="36" y="928" font-size="30" xml:space="preserve" fill="#c4ecca" font-weight="700">Total: 8.2 GB</text>
+<text x="36" y="972" font-size="30" xml:space="preserve" fill="#dcebe0">To download: 8.2 GB, about 22 minutes at 50 Mbit/s.</text>
+<text x="36" y="1016" font-size="30" fill="#7fd090">&gt; <tspan fill="#fff">_</tspan></text>
+</g>
+</svg>

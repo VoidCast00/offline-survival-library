@@ -198,11 +198,22 @@ except KeyboardInterrupt: print('stopped', flush=True); os._exit(130)'''
             for x in (lib, lib / '5-software', lib / '5-software/ai'): (x / 'INDEX.md').write_text('# x')
             r = subprocess.run([sys.executable, '-B', '-c', 'import sys; sys.path[:0] = sys.argv[1:]; import libtools; print(libtools.root())', str(t), str(t / 'vendor')], capture_output=True, text=True, env={k: v for k, v in os.environ.items() if k != 'LIBRARY_DIR'}); self.assertEqual(r.stdout.strip(), str(lib.resolve()), r.stderr)
 
+    def test_the_front_page_has_all_its_links_and_pictures(self):
+        """Here, and in the copy inside every library."""
+        with tempfile.TemporaryDirectory() as d:
+            lib = Path(d); [(lib / x).mkdir(parents=True) for x in ('5-software/ai', '2-survival')]; build.copy_tools(lib)
+            for top in (R, lib / '5-software/builder'):
+                for p in [top / 'README.md', *(top / 'docs').glob('*.md')]:
+                    links = re.findall(r'\]\(([^)\s]+)\)|(?:src|srcset|href)="([^"]+)"', p.read_text(encoding='utf-8')); self.assertTrue(links, p)
+                    for x in (a or b for a, b in links):
+                        if not x.startswith(('https://', '#')): self.assertTrue((p.parent / x.split('#')[0]).exists(), f'{p}: {x}')
+        self.assertLess(sum(f.stat().st_size for f in (R / 'docs/pictures').iterdir()), 1.5e6)        # many people have slow internet
+
     def test_nothing_private(self):
         """No home folders, e-mail addresses, private network addresses or machine names."""
         bad = re.compile(r'/home/(?!me\b)\w+|/mnt/\w+|[\w.+-]+@(?:gmail|outlook|proton|yahoo)[\w.]*|\b192\.168\.(?!1\.10\b)\d+\.\d+|\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.(?!0\.9\b)\d+\.\d+|\w+\.ts\.net', re.I)
         for p in R.rglob('*'):
-            if p.is_file() and '.git' not in p.parts and 'vendor' not in p.parts and not any(x.startswith('library-') for x in p.parts) and p != Path(__file__).resolve():
+            if p.is_file() and '.git' not in p.relative_to(R).parts and 'vendor' not in p.parts and not any(x.startswith('library-') for x in p.relative_to(R).parts) and p != Path(__file__).resolve():
                 self.assertEqual(bad.findall(p.read_text(encoding='utf-8', errors='replace')), [], p)
 
     @unittest.skipIf(sys.version_info < (3, 12), 'this Python would not start such a file anyway')
