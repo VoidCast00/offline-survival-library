@@ -30,7 +30,7 @@ def run(name, scr, fin, cond, q='how do I disinfect water', plan=(), history=(),
     seen.clear(); script[:] = scr; final[:] = fin; plans[:] = plan; r = ask.ask(q, list(history), opt(**o)); ok = bool(cond(r))
     print(('PASS ' if ok else 'FAIL ') + name, '' if ok else r, file=sys.stderr); return ok
 R = [
- run('native tools', [tc('read_document', {'path': EPA})], [('hm', GOOD, 'stop')], lambda r: r['mode'] == 'tools' and not r['problems'] and len(r['sources']) == 1 and seen[-1]['reasoning_effort'] == 'high' and seen[0]['reasoning_effort'] == 'low'),
+ run('native tools', [tc('read_document', {'path': EPA})], [('hm', GOOD, 'stop')], lambda r: r['mode'] == 'tools' and not r['problems'] and r['sources'][0] == '1-emergency/no-clean-water.md' and len(r['sources']) == 2 and seen[-1]['reasoning_effort'] == 'high' and seen[0]['reasoning_effort'] == 'low'),
  run('bad calls switch to json', [tc('read_document', '{bad'), tc('nope', {}), js('read_document', target=EPA), js('done')], [('', GOOD, 'stop')], lambda r: r['mode'] == 'json' and 'response_format' in seen[2] and seen[2]['chat_template_kwargs'] == {'enable_thinking': False} and r['sources']),
  run('no calls, then plain search', [{'content': 'I know this'}]*2 + [{'content': 'x'}]*2, [('', GOOD, 'stop')], lambda r: r['mode'] == 'plain' and r['sources']),
  run('loop is stopped', [tc('read_index', {'path': ''})]*20, [('', 'Not found in the library.', 'stop')], lambda r: r['steps'].count('repeat') >= 5 and len(seen) <= 10),

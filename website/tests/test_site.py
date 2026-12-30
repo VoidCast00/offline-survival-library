@@ -380,14 +380,17 @@ class Main(unittest.TestCase):
         self.assertEqual([x for x in re.findall(r'<a\b[^>]*?\shref="([^"]*)', page) if not re.match('#|https?:|mailto:|tel:', x)], [], 'links that lead nowhere here')
 
     def test_urgent_questions_name_their_page(self):
-        """While the AI thinks, the fitting emergency page is offered. Every page in the list exists, and harmless questions get none."""
-        code = ('import sys, json; sys.path.insert(0, sys.argv[1]); import server; '
-                'print(json.dumps([[n for n, _ in server.URGENT], [[n for n, w in server.URGENT if w.search(q)][:2] for q in sys.argv[2:]]]))')
+        """While the AI thinks, the fitting emergency page is offered, and the AI always reads it. Every page in the list exists, and harmless questions get none."""
+        code = ('import sys, json; sys.path[:0] = [sys.argv[1], sys.argv[1] + "/vendor"]; import libtools as L; '
+                'print(json.dumps([[n for n, _ in L.URGENT], [[n for n, w in L.URGENT if w.search(q)][:2] for q in sys.argv[2:]]]))')
         ask = {'BABY NOT BREATHING': 'unconscious-not-breathing', 'friend is choking he cant talk': 'unconscious-not-breathing', 'how too stop bleding on arm': 'severe-bleeding',
                'she swallowed a button battery': 'poisoning', 'he took 20 paracetamol tablets 2 hours ago': 'poisoning', 'the co alarm is beeping': 'carbon-monoxide-and-heating',
                'potassium iodide for a child': 'nuclear-fallout', 'i dont want to live anymore': 'stress-and-panic', 'hot oil burn with blisters': 'burns', 'hypothermia': 'cold-and-hypothermia',
-               'who are you': None, 'how do i burn a cd': None, 'write a poem about rain': None, 'how do i sharpen a knife': None, 'is it safe': None, 'co-op game for two': None}
-        r = subprocess.run([sys.executable, '-B', '-c', code, str(SERVER.parent), *ask], capture_output=True, text=True, timeout=20)
+               'how much bleach for 20 liters of water': 'no-clean-water', 'bleach, my son drank it': 'poisoning', 'a dog bit me': 'wounds-and-infection',
+               'stung by a wasp and my face is swelling': 'sudden-illness', 'diabetic dad is sweating and talking nonsense': 'sudden-illness', 'dad has chest pain': 'sudden-illness',
+               'her mouth is hanging and she slurs': 'sudden-illness', 'I think i broke my arm': 'broken-bones', 'he fell off the roof': 'broken-bones',
+               'who are you': None, 'how do i burn a cd': None, 'write a poem about rain': None, 'how do i sharpen a knife': None, 'is it safe': None, 'co-op game for two': None, 'how does a two stroke engine work': None, 'the back door is broken': None}
+        r = subprocess.run([sys.executable, '-B', '-c', code, str(LIB / '5-software/ai/tools'), *ask], capture_output=True, text=True, timeout=20)
         pages, found = json.loads(r.stdout)
         for n in pages:
             self.assertTrue((LIB / f'1-emergency/{n}.md').is_file(), n)
@@ -992,7 +995,7 @@ class AskAI(unittest.TestCase):
     def test_answer(self):
         u = self.ask(level='xhigh', style='strict')
         part = self.wait(u)
-        for good in ('<h3>Steps</h3>', '<ol><li><strong>Boil</strong> it [<a href="/', '&lt;script&gt;', 'Sources (1)', 'Quote not found', '9973 minutes', 'do not exist', self.DOC):
+        for good in ('<h3>Steps</h3>', '<ol><li><strong>Boil</strong> it [<a href="/', '&lt;script&gt;', 'Sources (2)', '<b>[1]</b> <a href="/emergency/no-clean-water', 'Quote not found', '9973 minutes', 'do not exist', self.DOC):
             self.assertIn(good, part)
         for bad in ('<script', 'href="javascript', 'secret thoughts'):
             self.assertNotIn(bad, part)
