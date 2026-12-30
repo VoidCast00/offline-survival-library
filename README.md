@@ -71,12 +71,26 @@ It asks once what this computer should do: **be the library**, **share it with e
 
 No computer program works? The pages are plain text and the books are PDFs. Print the important ones.
 
+## How it finds the right page
+
+1. **Index.** Every folder has a list that says what each file is good for.
+2. **Words.** "bleach" finds every page with "bleach".
+3. **Meaning.** A small AI model turned each piece of text into numbers (vectors). So "kid ate cleaning stuff" finds the page about poisoning, although it uses other words.
+
+The AI uses both searches together, opens the best pages and answers from them. [How it works, and how to add your own documents](docs/add-documents.md)
+
+## Something is missing?
+
+> [!TIP]
+> **[Open an issue](https://github.com/VoidCast00/offline-survival-library/issues/new/choose).** A link, a file or the name of a book is enough. You do not need to write code. You found a mistake? Tell us the same way.
+
 ## Read more
 
 - [Build it](docs/build.md): install, choose, stop and go on, update, all options
 - [Use it](docs/use.md): phones, home server, AI, chats, privacy
+- [Add your own documents](docs/add-documents.md): for people and for coding agents
 - [What is checked](docs/checked.md): sources, downloads, and what was never tested
-- [Help](CONTRIBUTING.md): report a mistake, add a country
+- [Help](CONTRIBUTING.md): report a mistake, add a country or a document
 
 ## Who made this
 

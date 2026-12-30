@@ -150,6 +150,23 @@ class Repo(unittest.TestCase):
             self.assertIn('eats hay', (book.parent / 'goats.txt').read_text()); self.assertIn('goats', (lib / '2-survival/food/x/INDEX.md').read_text())
         for k, c in C.items(): self.assertIn('`air-raid-and-shelling.md`', pages.numbers_page(c), k)
 
+    def test_own_documents(self):
+        """What docs/add-documents.md promises: own files in own folders are listed, described and found, and nothing is passed over without a word."""
+        with tempfile.TemporaryDirectory() as d:
+            lib = Path(d) / 'my library'; bees = lib / '2-survival/bees'; bees.mkdir(parents=True); (lib / '1-emergency').mkdir(); build.remember(lib, C['PL'], set(), 'none', [])
+            (bees / 'hive.md').write_text('# Hive book\n\n' + 'The zorblat frame keeps the honey dry in winter. ' * 9); (bees / 'plain.txt').write_text('Bees like clover. ' * 20)
+            for n in ('SCAN.PDF', 'old.htm', 'letter.docx'): (bees / n).write_text('x')
+            mine = '\ufeff# My books\n\n## `2-survival/bees/hive.md`\n**Title:** Hive book (Bee Club, 2020)\n- About: How to build a hive,\n  board by board.\nCaution: Only for cold countries.\n\nNot part of it.\n\n## ./2-survival/bees/\nAbout: Keeping bees.\n\n## 2-survival/bees/gone.pdf\nTitle: Gone\n'; (lib / 'MY-BOOKS.md').write_text(mine, encoding='utf-8')
+            r = subprocess.run([sys.executable, str(R / 'build/build.py'), '--update', '--out', str(lib)], capture_output=True, text=True); self.assertEqual(r.returncode, 0, r.stderr)
+            for n, do in (('SCAN.PDF', '.pdf, in small letters'), ('old.htm', '.html'), ('letter.docx', 'as a PDF'), ('plain.txt', '.md')): self.assertRegex(r.stdout, re.escape(f'2-survival/bees/{n} cannot be searched: ') + '.*' + re.escape(do))
+            self.assertIn('there is no 2-survival/bees/gone.pdf', r.stdout); self.assertRegex(r.stdout, r'nobody has said what is in them: .*plain\.txt'); self.assertNotIn('hive.md cannot', r.stdout)
+            index = (bees / 'INDEX.md').read_text(); self.assertIn('Keeping bees.', index); self.assertRegex(index, r'hive\.md` \(1 KB\): Hive book \(Bee Club, 2020\)\. How to build a hive, board by board\.\n'); self.assertNotIn('Not part', index)
+            for f in ('INDEX.md', '2-survival/INDEX.md'): self.assertIn('`2-survival/bees`: Keeping bees.', (lib / f).read_text())
+            self.assertEqual((lib / 'MY-BOOKS.md').read_text(encoding='utf-8'), mine); self.assertNotIn('MY-BOOKS', (lib / 'CHECKSUMS.sha256').read_text())
+            guide = (lib / '5-software/builder/docs/add-documents.md').read_text(); proof = re.search(r'^LIBRARY_DIR=.+$', guide, re.M)[0]; self.assertIn("'sand filter family'", proof)
+            see = lambda c: subprocess.run(['bash', '-c', c], cwd=lib, capture_output=True, text=True).stdout
+            self.assertIn('path="2-survival/bees/hive.md"', see(proof.replace('sand filter family', 'zorblat'))); self.assertIn('CAUTION ABOUT THIS SOURCE: Only for cold countries.', see(proof.replace("search_documents('sand filter family')", "read_document('2-survival/bees/hive.md')")))
+
     def test_the_library_has_its_own_builder(self):
         with tempfile.TemporaryDirectory() as d:
             lib = Path(d) / 'my library'; (lib / '1-emergency').mkdir(parents=True); build.remember(lib, C['PL'], {'repair'}, 'none', []); (lib / 'MY-NOTES.md').write_text('Red box.\n')

@@ -1,0 +1,17 @@
+name: Something does not work
+description: The builder, the website or the AI does not do what it should.
+title: "Problem: "
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, and what happened?
+      description: Copy the last lines from the terminal, if there are any. **Everyone can see this**, so remove names, addresses and passwords.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Your computer
+      placeholder: "For example: Ubuntu 26.04, Python 3.12"

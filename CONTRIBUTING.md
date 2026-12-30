@@ -2,7 +2,22 @@
 
 ## Fix a mistake
 
-A wrong number or a wrong step can hurt someone. Open an issue and include a link to an official source. This comes before everything else.
+A wrong number or a wrong step can hurt someone. [Open an issue](https://github.com/VoidCast00/offline-survival-library/issues/new/choose) and include a link to an official source. This comes before everything else.
+
+## Something is missing
+
+[Open an issue](https://github.com/VoidCast00/offline-survival-library/issues/new/choose). A link, a file or the name of a book is enough. Attach only files that may be shared freely.
+
+## Add a document for everyone
+
+Only for your own library? Then see [Add your own documents](docs/add-documents.md), it is easier.
+
+The project keeps no books, only their addresses. Two lines are needed. Between the columns stands a tab:
+
+1. `lists/documents.tsv`: path in the library, size in bytes, SHA-256, address. The address must be the publisher's own or the Internet Archive.
+2. `lists/descriptions.tsv`: the same path, title with publisher and year, what it answers, caution (`-` if none).
+3. Put it into a topic folder that is already there, like `2-survival/water`. A new topic also needs a line in `lists/parts.tsv`.
+4. Run `python3 tests/test_repo.py`, then open a pull request. Say what the document has that the library lacks, and what its licence is.
 
 ## Add a country
 

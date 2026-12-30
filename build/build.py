@@ -221,7 +221,7 @@ def checksums(lib):
     """CHECKSUMS.sha256 for every file. Big files that did not change are not read again."""
     f = lib / 'CHECKSUMS.sha256'; old, when = {}, 0
     if f.is_file(): when = f.stat().st_mtime; old = {l[66:].removeprefix('./'): l[:64] for l in f.read_text(encoding='utf-8').splitlines()}
-    OWN = {lib / x for x in ('settings.json', 'MY-NOTES.md')}                   # the owner may change these at any time
+    OWN = {lib / x for x in ('settings.json', 'MY-NOTES.md', 'MY-BOOKS.md')}                   # the owner may change these at any time
     names = sorted(p.relative_to(lib).as_posix() for p in lib.rglob('*') if p.is_file() and '.build' not in p.parts and '__pycache__' not in p.parts and p != f and p.suffix != '.part' and p not in OWN)
     def one(n):
         s = (lib / n).stat(); return old[n] if n in old and s.st_size > 50e6 and max(s.st_mtime, s.st_ctime) < when else sha256(lib / n)

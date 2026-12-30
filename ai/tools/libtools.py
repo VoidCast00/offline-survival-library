@@ -142,12 +142,17 @@ def pages_of(text):
     parts = re.split(r'^=== page (\d+) ===\n', text, flags=re.M)
     return {int(parts[i]): parts[i+1] for i in range(1, len(parts), 2)}
 
+def caution(path):
+    try: warn = json.loads((root()/'.index/warnings.json').read_text(encoding='utf-8')).get(path, '')
+    except (OSError, ValueError): warn = ''
+    return f'CAUTION ABOUT THIS SOURCE: {warn}\n' if warn else ''
+
 def read_document(path, page=1):
     p = safe(path)
     if p.suffix in ('.pdf', '.epub', '.html'): p = p.with_suffix('.txt')
     if not p.is_file() or p.suffix not in ('.txt', '.md'): raise ToolError(f'No readable document "{path}". Copy the path from a search result or index.')
     rel = p.relative_to(root()); t = p.read_text(encoding='utf-8', errors='replace')
-    if p.suffix == '.md': return clip(t, page), {'title': (re.search(r'^# (.+)', t, re.M) or [0, rel.stem])[1], 'where': rel.as_posix(), 'text': t}
+    if p.suffix == '.md': return caution(rel.as_posix()) + clip(t, page), {'title': (re.search(r'^# (.+)', t, re.M) or [0, rel.stem])[1], 'where': rel.as_posix(), 'text': t}
     pg = pages_of(t); ns = sorted(pg)
     if not ns: raise ToolError('That document has no text.')
     start = next((n for n in ns if n >= page), ns[-1]); out, used = '', []
@@ -159,11 +164,8 @@ def read_document(path, page=1):
     title = (re.search(r'^Title: (.+)', t[:500], re.M) or [0, rel.stem.replace('-', ' ')])[1]
     m = re.search(r'^Original: (\S+) :: (.+)', t[:900], re.M)
     if m: orig = f'{orig} (original PDF: archive {m[1]}, {urllib.parse.unquote(m[2])})'
-    try: warn = json.loads((root()/'.index/warnings.json').read_text(encoding='utf-8')).get(orig, '')
-    except (OSError, ValueError): warn = ''
-    note = f'CAUTION ABOUT THIS SOURCE: {warn}\n' if warn else ''
     rng = f'page {used[0]}' if len(used) == 1 else f'pages {used[0]}-{used[-1]}'
-    return f'{note}{out}[document has pages up to {ns[-1]}]', {'title': title, 'where': f'{orig}, {rng}', 'text': out}
+    return f'{caution(orig)}{out}[document has pages up to {ns[-1]}]', {'title': title, 'where': f'{orig}, {rng}', 'text': out}
 
 def _search(books, w, n, wait=60):
     q = urllib.parse.urlencode([('books.name', b) for b in books] + [('pattern', ' '.join(w)), ('format', 'xml'), ('pageLength', n)])

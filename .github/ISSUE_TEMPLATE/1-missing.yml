@@ -1,0 +1,25 @@
+name: Something is missing
+description: A book, a guide, a topic, a link. One line is enough.
+title: "Missing: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What is missing?
+      placeholder: "For example: nothing about keeping bees. Or: this link is dead."
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where can we find it?
+      description: |
+        A link, a file, or just the name of a book is enough. You can drag a file into this box.
+        **Everyone can see this.** Attach only files that may be shared freely. For all others, a link is better.
+      placeholder: https://
+  - type: input
+    id: country
+    attributes:
+      label: Only for one country?
+      placeholder: Leave empty if it is useful everywhere

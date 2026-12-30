@@ -44,7 +44,22 @@ def one(f):
 def documents(lib, new=False):
     """new: only the books that have no text at all, for example your own ones."""
     todo = [f for d in ('2-survival', '4-global') for f in sorted((lib / d).rglob('*')) if f.suffix in ('.pdf', '.epub', '.html') and not (new and f.with_suffix('.txt').exists())]
-    return [x for x in together(one, todo, 6) if x]
+    return [x for x in together(one, todo, 6) if x] + unread(lib)
+
+
+def unread(lib):
+    """Own files that the search would pass over without a word, each with what to do."""
+    out = []
+    for f in sorted(p for d in ('2-survival', '4-global') for p in (lib / d).rglob('*') if p.is_file() and not p.name.startswith('.')):
+        end = f.suffix.lower(); do = ''
+        if end in ('.pdf', '.epub', '.html', '.md', '.txt') and f.suffix != end: do = f'change its ending to {end}, in small letters'
+        elif end == '.htm': do = 'change its ending to .html'
+        elif end in ('.doc', '.docx', '.odt', '.rtf', '.mobi', '.azw3', '.djvu'): do = 'save it as a PDF'
+        elif end == '.txt':
+            with open(f, encoding='utf-8', errors='replace') as t:
+                if '=== page ' not in t.read(4000): do = 'change its ending to .md'
+        if do: out.append(f'{f.relative_to(lib).as_posix()} cannot be searched: {do}.')
+    return out
 
 
 def collections(lib, base):

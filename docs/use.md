@@ -34,6 +34,10 @@ It is optional. You chat with it on the website or in the terminal.
 
 **An AI can be wrong and sound sure, also with doses.** In our tests a small one gave the wrong amount of bleach for drinking water. The uncensored models are not more accurate, and they never warn you. Never act on an AI answer alone for medicine, water, wounds, gas, electricity or wild food.
 
+## Your own documents
+
+Copy them into the library, describe them in one file, run one command. [How to do it](add-documents.md), also for coding agents.
+
 ## Private by default
 
 - The builder only talks to the sites it downloads from.

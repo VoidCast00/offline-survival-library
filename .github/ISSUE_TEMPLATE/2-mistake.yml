@@ -1,0 +1,18 @@
+name: Something is wrong
+description: A wrong number, a wrong step, a page that no longer fits its source. This comes before everything else.
+title: "Wrong: "
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong, and on which page?
+      placeholder: "For example: burns.md, step 3 says ..."
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: How do you know?
+      description: A link to an official source is best. If you have none, write it anyway.
+      placeholder: https://

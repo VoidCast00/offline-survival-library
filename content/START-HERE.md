@@ -50,6 +50,10 @@ Where is the second copy? Which disk do you take with you? Write it in a file na
 
 **Everyone who can open the website can read your notes.** Write no passwords there, and nothing that a guest should not know.
 
+## Your own documents
+
+Copy a PDF into the folder that fits, for example `2-survival/water`. Say what it is in a file named `MY-BOOKS.md` in this folder. Then run the same command. The lists and the search are renewed by themselves. The whole guide is a text file: `5-software/builder/docs/add-documents.md`.
+
 ## What is where
 
 - `1-emergency`: short pages for right now

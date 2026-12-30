@@ -70,7 +70,7 @@ Get the new version of this project (`git pull`, or a new ZIP), then:
 ./build.sh --update --out /media/me/usb-disk/library
 ```
 
-This renews the pages, the website and the tools of your library. It downloads no books or archives and deletes nothing. Your settings (`settings.json`) and notes (`MY-NOTES.md`) stay as they are.
+This renews the pages, the website and the tools of your library. It downloads no books or archives and deletes nothing. Your settings (`settings.json`), your notes (`MY-NOTES.md`) and [your own documents](add-documents.md) stay as they are.
 
 ## Without questions
 

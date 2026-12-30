@@ -66,3 +66,16 @@ def problems(c):
     for d in c['documents']:
         if not d['url'].startswith('https://') or '/' in d['path'] or d['path'].startswith('.'): bad.append(f"document {d['path']}: bad address or file name")
     return bad
+
+
+def own_books(lib):
+    """What the owner wrote in MY-BOOKS.md about their own files and folders: {path: {'title', 'about', 'caution'}}. See docs/add-documents.md."""
+    f = lib / 'MY-BOOKS.md'; out, now, field = {}, None, ''
+    for line in f.read_text(encoding='utf-8-sig', errors='replace').splitlines() if f.is_file() else []:
+        head, part = re.match(r'##+ +`?(?:\./|/)?(.+?)/?`? *$', line), re.match(r'[-* ]*(title|about|caution)[* ]*:[* ]*(.*)', line, re.I)
+        if head: now = out.setdefault(head[1], {'title': '', 'about': '', 'caution': ''}); field = ''
+        elif now is None: continue
+        elif part: field = part[1].lower(); now[field] = part[2].strip()
+        elif not line.strip(): field = ''
+        elif field: now[field] = f'{now[field]} {line.strip()}'.strip()         # a long text on more than one line
+    return out
