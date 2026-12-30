@@ -36,7 +36,7 @@ These four points are general advice, not from a book in this library.
 
 ## Disinfect the well after dirt got in
 
-1. Repair the damage and the seal first. Pump until the water is clear. [1: p. 9]
+1. Repair the damage and the seal first. Pump for about an hour, until the water is clear. [1: p. 9]
 2. Work out the water in the well: 3.142 x width x width x depth of water, divided by 4. Measure in metres. Multiply by 1000 to get litres. [1: p. 10]
 3. Mix **0.5 g of high-strength calcium hypochlorite (60 to 80% chlorine) for every 10 litres** of clear water. Make as much as there is water in the well. [1: p. 9, 10]
 4. Pour it in. Run the pump until the water smells of chlorine. [1: p. 10]

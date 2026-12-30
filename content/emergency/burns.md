@@ -33,7 +33,7 @@
 
 ## Care when no help is coming
 
-- After cooling, honey or aloe vera may be used under the dressing. [2: p. 289, 290]
+- After cooling, honey or aloe vera can be put on the burn, also when you have no dressing. [2: p. 289, 290]
 - Clean and re-dress daily with boiled, cooled water. [6: p. 143]
 - Move burned joints several times a day so they do not stiffen. [6: p. 144]
 - Check tetanus vaccination. [5: p. 342] Pain medicine: see [6: p. 143], doses in [7: p. 3].

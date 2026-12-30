@@ -19,7 +19,7 @@ Most births go well by themselves. Your job: keep it clean, keep both warm, do n
 **Not a newborn?** For an older baby or child start CPR now: `unconscious-not-breathing.md`.
 
 1. Rub it dry and tap the soles of the feet. [2: p. 419]
-2. Still not breathing after half a minute, or only gasping: lay it on its back, **head level**. Cover mouth **and** nose with your mouth. Give 3 to 5 slow, small puffs, only the air in your cheeks. The chest should rise. [4: p. 257, 258]
+2. Still not breathing after half a minute, or only gasping: lay it on its back, **face straight up**, a small rolled cloth under the shoulders. Cover mouth **and** nose with your mouth. Give 3 to 5 slow, small puffs, only the air in your cheeks. The chest should rise. [4: p. 257, 258]
 3. No response: baby CPR, 30 pushes and 2 breaths. [2: p. 421, 188]
 
 ## Mother bleeding heavily

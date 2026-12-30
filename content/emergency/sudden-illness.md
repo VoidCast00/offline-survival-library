@@ -58,7 +58,7 @@ Not awake, or not breathing normally: go to `unconscious-not-breathing.md` first
 - Very hot skin and strange behaviour, confusion or a seizure. They may have stopped sweating. [1: p. 447]
 - Call {{ambulance}}. **Cool first, transport second.** [1: p. 448]
 - Put the body in cold water for about 15 minutes. Not possible: wet sheets, fanning, and cold packs on the neck and groin. [1: p. 448]
-- Only weak, sweating and thirsty: rest in a cool place, cool them, give drinks. [1: p. 447, 448]
+- Only weak, sweating and thirsty: rest in a cool place, cool them, give drinks if they are not vomiting. [1: p. 447, 448]
 
 ## Fever with a stiff neck
 
