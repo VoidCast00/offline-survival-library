@@ -1,6 +1,6 @@
 # Poisoning: something swallowed
 
-Somebody drank or ate bleach, drain cleaner or another cleaning product, too much medicine, petrol, a poisonous plant or a button battery. For gas or fumes from a heater or engine see `carbon-monoxide-and-heating.md`.
+Somebody drank or ate bleach, drain cleaner or another cleaning product, too much medicine, petrol, a poisonous plant, a wild mushroom or a button battery. For gas or fumes from a heater or engine see `carbon-monoxide-and-heating.md`.
 
 ## Do this first
 
@@ -19,6 +19,11 @@ Somebody drank or ate bleach, drain cleaner or another cleaning product, too muc
 ## Swallowed a button battery
 
 This is an emergency, also without any signs. A battery stuck in the gullet can cause deadly damage in 2 hours. [1: p. 352] Get medical help at once. Every child needs an X-ray. [1: p. 352]
+
+## Wild mushrooms and berries
+
+- **Do not eat wild mushrooms in an emergency.** Only somebody who knows the exact kind can say that it is edible. Do not try out a small piece. [5: p. 159]
+- **The worst kinds show nothing for days, and then it is too late.** [5: p. 159] Somebody ate one: call now, also when they feel well. Keep a piece of it. [1: p. 346, 348]
 
 ## Do not
 
@@ -52,3 +57,4 @@ Lock away cleaning products and medicines, also bright washing tablets. [1: p. 3
 2. `2-survival/medical/general/where-women-have-no-doctor-2024.pdf`
 3. `2-survival/medical/medicines/msf-essential-drugs.pdf`
 4. `2-survival/medical/general/where-there-is-no-doctor-2025.pdf`
+5. `2-survival/shelter/wilderness/fm-3-05.70-survival-2002.pdf`

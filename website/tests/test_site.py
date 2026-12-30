@@ -384,7 +384,7 @@ class Main(unittest.TestCase):
         code = ('import sys, json; sys.path[:0] = [sys.argv[1], sys.argv[1] + "/vendor"]; import urgent as L; '
                 'print(json.dumps([[n for n, _ in L.URGENT], [[n for n, w in L.URGENT if w.search(q)][:2] for q in sys.argv[2:]]]))')
         ask = {'BABY NOT BREATHING': 'unconscious-not-breathing', 'friend is choking he cant talk': 'unconscious-not-breathing', 'how too stop bleding on arm': 'severe-bleeding',
-               'she swallowed a button battery': 'poisoning', 'he took 20 paracetamol tablets 2 hours ago': 'poisoning', 'the co alarm is beeping': 'carbon-monoxide-and-heating',
+               'she swallowed a button battery': 'poisoning', 'he took 20 paracetamol tablets 2 hours ago': 'poisoning', 'the co alarm is beeping': 'carbon-monoxide-and-heating', 'red mushroom with white dots, can i eat it': 'poisoning', 'how to grow mushrooms': None, 'we smell gas in the kitchen': 'carbon-monoxide-and-heating',
                'potassium iodide for a child': 'nuclear-fallout', 'i dont want to live anymore': 'stress-and-panic', 'hot oil burn with blisters': 'burns', 'hypothermia': 'cold-and-hypothermia',
                'how much bleach for 20 liters of water': 'no-clean-water', 'bleach, my son drank it': 'poisoning', 'a dog bit me': 'wounds-and-infection',
                'stung by a wasp and my face is swelling': 'sudden-illness', 'diabetic dad is sweating and talking nonsense': 'sudden-illness', 'dad has chest pain': 'sudden-illness',

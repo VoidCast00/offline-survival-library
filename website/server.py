@@ -65,7 +65,7 @@ GROUPS = [
         ('severe-bleeding', 'Pressing, tourniquet'),
         ('sudden-illness', 'Chest pain, asthma, low sugar, heatstroke'),
         ('poisoning', 'Swallowed cleaner, medicine, battery'),
-        ('carbon-monoxide-and-heating', 'Headache or dizziness near a heater'),
+        ('carbon-monoxide-and-heating', 'Headache near a heater, or a smell of gas'),
         ('burns', 'Cooling, chemical burns'),
         ('cold-and-hypothermia', 'Freezing, frostbite'),
         ('childbirth', 'Birth, baby not breathing'),

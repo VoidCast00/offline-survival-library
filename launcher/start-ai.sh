@@ -256,7 +256,8 @@ website(){ [ -n "$WEB" ] || { say 'The library website is not on this disk. Use 
   if [ -n "$WEBPORT" ]; then open_url "http://127.0.0.1:$WEBPORT"; return; fi
   WEBPORT=$(free_port 8092) || return; local at=(); [ -n "$PORT" ] && [ "$PORT" != 5001 ] && at=(--ai-url "http://127.0.0.1:$PORT")
   [ "$ROLE" = website ] && { at+=(--share); [ -n "$KIWIX_PORT" ] && at+=(--kiwix-port "$KIWIX_PORT"); }; [ -z "$NOBROWSER" ] && at+=(--open)
-  start "$WORK/website.log" "$PY" "$WEB" --library "$ROOT" --port "$WEBPORT" "${at[@]}"; sleep 2
+  start "$WORK/website.log" "$PY" "$WEB" --library "$ROOT" --port "$WEBPORT" "${at[@]}"; local n=0
+  while kill -0 "$LASTPID" 2>/dev/null && ! grep -q '^The library is at' "$WORK/website.log" 2>/dev/null && [ $n -lt 120 ]; do sleep 0.5; n=$((n+1)); done; sleep 0.5          # an old computer or a USB disk needs its time
   kill -0 "$LASTPID" 2>/dev/null && { say ''; sed -n '/^The library is at/,$p' "$WORK/website.log" | grep -v 'Ctrl+C'; } || { say "The website did not start, see $WORK/website.log"; WEBPORT=''; }; }
 chat(){ if [ -z "$PY" ] || [ -z "$ASK" ]; then say 'The terminal chat needs Python 3 and ask.py. Opening the web page of the AI instead.'; say 'That page does not look things up in the library by itself: paste text into it.'; open_url "$KOBOLD_URL"; return; fi
   trap : INT; "$PY" "$ASK" --think "$THINK" --mode "$MODE"; trap 'finish 130' INT; }

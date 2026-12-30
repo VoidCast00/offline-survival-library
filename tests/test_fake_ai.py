@@ -64,4 +64,8 @@ for a, bad in (('| 10 litres | 2.2 ml (44 drops) | 2.6 ml (52 drops) |', 0), ('|
     ok = bool(ask.invented(a, P)) == bool(bad); R.append(ok)
     if not ok: print('FAIL table', a, ask.invented(a, P), file=sys.stderr)
 R.append('see good-book page 5. Rest.' in ask.for_ai(P[0]) and '[' not in ask.for_ai(P[0]))
+M = ' 6 to < 10 kg   4 ml x 3\n 10 to < 15 kg   6 ml x 3\n 15 to < 20 kg   8 ml x 3\n12 to 24 kg: ½ tablet\n≥ 50 kg   2 tab x 3\nchild: 15 mg/kg'
+for said, want in (('my kid is 12 kg', ['10 to < 15', '12 to 24']), ('15 kg', ['15 to < 20', '12 to 24']), ('he has 9,5 kilos', ['6 to < 10']), ('I weigh 80kg', ['≥ 50']), ('one is 12 kg, one 20 kg', []), ('fever', [])):
+    ok = [l.strip().split(' kg')[0] for l in ask.row_for(M, said).split('\n') if '<==' in l] == want; R.append(ok)
+    if not ok: print('FAIL weight row', said, ask.row_for(M, said), file=sys.stderr)
 print(f'{sum(R)}/{len(R)} passed', file=sys.stderr); sys.exit(0 if all(R) else 1)

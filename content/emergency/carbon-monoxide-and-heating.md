@@ -15,6 +15,13 @@ If the CO alarm sounds or people have these signs:
 5. **Keep them warm, still and quiet.** Do not make them walk around or exercise. [2: p. 52]
 6. **Stay out** until the fire service says it is safe. [1: p. 1]
 
+## You smell gas, or hear it hiss
+
+1. **No flame, no smoking, and do not touch any switch or plug, also not to turn something off.** A spark can light the gas.\* [6: p. 31]
+2. **Open a window if one is near, and leave at once.** Take everyone with you. [6: p. 31]
+3. **Use the phone and a torch only outside.**\* Call {{gas}}.
+4. Do not go back, and do not turn the gas on again yourself. Only professionals do that. [6: p. 31]
+
 ## Heating safely
 
 - First save heat: use one room, blankets over windows, rugs on the floor and warm clothes. [5: p. 16]
@@ -33,7 +40,7 @@ If the CO alarm sounds or people have these signs:
 
 ## Source files
 
-`[1: p. 5]` means source 1, PDF page 5.
+`[1: p. 5]` means source 1, PDF page 5. \* means general knowledge, not from a source.
 
 1. `2-survival/power/outage/cpsc-464-carbon-monoxide.pdf`
 2. `2-survival/shelter/cold-weather/fm-31-70-basic-cold-weather.pdf`

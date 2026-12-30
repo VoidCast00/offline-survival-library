@@ -31,7 +31,7 @@ Life in danger and phones work: {{numbers_line}}.
 
 ## Warning sign: gas
 
-- **Smell gas or hear hissing?** Do not light anything. Open a window, leave immediately, then call {{gas}}. [1: p. 31]
+- **Smell gas or hear hissing?** Do not light anything. Open a window, leave immediately, then call {{gas}}. [1: p. 31] See `carbon-monoxide-and-heating.md`.
 
 ## Do not
 
