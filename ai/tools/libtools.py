@@ -1,8 +1,9 @@
 """Read-only tools over the offline library. Shared by ask.py (terminal) and mcp_server.py (web UI)."""
-import html, json, os, re, sqlite3, time, urllib.error, urllib.parse, urllib.request
+import html, json, os, re, sqlite3, time, urllib.error, urllib.parse, urllib.request, warnings
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from bs4 import BeautifulSoup
+warnings.filterwarnings('ignore', message='The soupsieve')      # not needed, and its new versions do not run on Python 3.10
+from bs4 import BeautifulSoup  # noqa: E402
 import meaning
 try: import lxml; PARSER = 'lxml'
 except ImportError: PARSER = 'html.parser'   # always there, a bit slower
@@ -207,7 +208,7 @@ def read_article(link, part=1):
     s = BeautifulSoup(raw, PARSER)
     title = s.title.get_text(' ', strip=True) if s.title else path
     for x in s(['script', 'style', 'nav', 'header', 'footer', 'noscript', 'sup', 'form']): x.decompose()
-    for x in s.select('.navbox,.reflist,.references,.mw-editsection,.toc,#toc'): x.decompose()
+    for x in s.find_all(lambda x: x.get('id') == 'toc' or {'navbox', 'reflist', 'references', 'mw-editsection', 'toc'} & set(x.get('class') or ())): x.decompose()
     for x in s(['td', 'th']): x.append(' | ')
     for x in s(['p', 'li', 'tr', 'h1', 'h2', 'h3', 'h4', 'br', 'div']): x.append('\n')
     text = '\n'.join(l for l in (re.sub(r'\s+', ' ', y).strip() for y in s.get_text().splitlines()) if l and l != '|')

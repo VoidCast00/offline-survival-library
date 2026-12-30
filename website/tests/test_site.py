@@ -26,7 +26,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 SERVER = HERE.parent / 'server.py'
-LIB = Path(os.environ.get('LIBRARY_DIR') or (sys.argv.pop(1) if len(sys.argv) > 1 and not sys.argv[1].startswith('-') and os.path.isdir(sys.argv[1]) else HERE.parents[2]))
+GIVEN = sys.argv.pop(1) if len(sys.argv) > 1 and not sys.argv[1].startswith('-') and os.path.isdir(sys.argv[1]) else ''
+LIB = Path(GIVEN or os.environ.get('LIBRARY_DIR') or HERE.parents[2])
 COLLECTED = '3-knowledge/collections-text/water/005-water.txt'
 DEAD = 'http://127.0.0.1:9'          # nothing listens there
 COUNTRY = json.loads((LIB / '.index/country.json').read_text(encoding='utf-8'))

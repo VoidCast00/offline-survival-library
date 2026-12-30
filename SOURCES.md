@@ -8,7 +8,7 @@ Nothing below is stored in this repository. The builder fetches each file from i
 
 | Part | Licence |
 |---|---|
-| `ai/tools/vendor`: Beautiful Soup 4.15.0, Soup Sieve 4.1.6 | MIT |
+| `ai/tools/vendor`: Beautiful Soup 4.15.0 | MIT |
 | `ai/tools/vendor`: typing_extensions 4.16.0 | PSF 2.0 |
 
 ## Books and documents

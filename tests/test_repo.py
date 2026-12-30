@@ -221,6 +221,16 @@ except KeyboardInterrupt: print('stopped', flush=True); os._exit(130)'''
             if p.is_file() and '.git' not in p.relative_to(R).parts and 'vendor' not in p.parts and not any(x.startswith('library-') for x in p.relative_to(R).parts) and p != Path(__file__).resolve():
                 self.assertEqual(bad.findall(p.read_text(encoding='utf-8', errors='replace')), [], p)
 
+    def test_an_update_leaves_no_old_libraries_behind(self):
+        with tempfile.TemporaryDirectory() as d:
+            lib = Path(d); (lib / '2-survival').mkdir(); old = [lib / x / 'ai/tools/vendor/gone.py' for x in ('5-software', '5-software/builder')]; mine = lib / '5-software/ai/tools/mine.py'
+            for f in (*old, mine): f.parent.mkdir(parents=True, exist_ok=True); f.write_text('x')
+            build.copy_tools(lib); self.assertEqual([f.exists() for f in (*old, mine)], [False, False, True]); self.assertTrue((old[0].parent / 'bs4').is_dir())
+
+    def test_the_included_libraries_run_on_python_3_10(self):
+        got = {p.parent.name: re.search(r'^Requires-Python: >=3\.(\d+)', p.read_text(encoding='utf-8'), re.M) for p in (R / 'ai/tools/vendor').glob('*/METADATA')}; self.assertTrue(got)
+        for name, m in got.items(): self.assertLessEqual(int(m[1]), 10, name)
+
     @unittest.skipIf(sys.version_info < (3, 12), 'this Python would not start such a file anyway')
     def test_python_3_10_can_read_it(self):
         """Before Python 3.12 an f-string could not use its own quotes, or a backslash, inside its brackets."""

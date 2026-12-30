@@ -156,6 +156,7 @@ def run(jobs, lib, workers):
 def copy_tools(lib, tidy=True):
     skip = shutil.ignore_patterns('__pycache__', '*.pyc')
     shutil.copytree(REPO / 'website', lib / '5-software/website', dirs_exist_ok=True, ignore=skip)
+    for d in ('5-software/ai/tools/vendor', *(() if INSIDE else ('5-software/builder/ai/tools/vendor',))): shutil.rmtree(lib / d, ignore_errors=True)      # included libraries: no leftovers of an older one
     shutil.copytree(REPO / 'ai/tools', lib / '5-software/ai/tools', dirs_exist_ok=True, ignore=skip); shutil.copy2(REPO / 'ai/models.json', lib / '5-software/ai/')
     shutil.copy2(REPO / 'launcher/README.md', lib / '5-software/ai/README.md')
     for f in ('start.sh', 'start-ai.bat'): shutil.copy2(REPO / 'launcher' / f, lib)

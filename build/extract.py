@@ -1,9 +1,10 @@
 """Make plain text beside every PDF, EPUB and saved web page, so that search and the AI can read them."""
-import ast, re, shutil, subprocess, sys, tempfile, urllib.parse, zipfile
+import ast, re, shutil, subprocess, sys, tempfile, urllib.parse, warnings, zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'ai/tools/vendor'))
-from bs4 import BeautifulSoup
+warnings.filterwarnings('ignore', message='The soupsieve')      # not needed, and its new versions do not run on Python 3.10
+from bs4 import BeautifulSoup  # noqa: E402
 from fetch import get, say, together
 
 COLLECTIONS = ('zimgit-water', 'zimgit-food-preparation', 'zimgit-knots', 'zimgit-medicine', 'zimgit-post-disaster', 'usda-2015')
