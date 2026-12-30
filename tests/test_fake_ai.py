@@ -55,7 +55,8 @@ for a, src, bad in (('Take 0.5 mg.', [W, B], 1), ('Take 0.5 mg.', [W], 1), ('Tak
     if not ok: print('FAIL encyclopedia', a, file=sys.stderr)
 S = [{'text': 'Add 10 litres of 1% solution per m³. Use 2 drops per litre, or 0.5 g per 10 litres. Give 10 mg/kg.', 'where': 'x'}]; Q = 'My well holds 3000 litres, the can 20 litres. He weighs 8 kg.'
 for a, bad in (('10 litres per m³ × 3 m³ = **30 litres**', 0), ('2 drops per litre × 20 litres = 40 drops', 0), ('0.5 g per 10 litres × 3000 litres = 150 g', 0), ('0.5 g per 10 litres × 3000 = 1500 g', 1),
-               ('2 drops × 20 = 400 drops', 1), ('5 drops × 20 litres = 100 drops', 1), ('Add 40 drops.', 1), ('10 mg/kg × 8 kg = 80 mg', 1)):
+               ('2 drops × 20 = 400 drops', 1), ('5 drops × 20 litres = 100 drops', 1), ('Add 40 drops.', 1), ('10 mg/kg × 8 kg = 80 mg', 1),
+               ('Dajte 0,5 g na 10 litrov.', 0), ('Dajte 0,7 g na 10 litrov.', 1)):          # a comma is a decimal point in many languages
     ok = bool(ask.check(a, S, Q, 'helper')) == bool(bad); R.append(ok)
     if not ok: print('FAIL calculation', a, ask.check(a, S, Q, 'helper'), file=sys.stderr)
 print(f'{sum(R)}/{len(R)} passed', file=sys.stderr); sys.exit(0 if all(R) else 1)

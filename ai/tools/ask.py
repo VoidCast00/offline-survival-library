@@ -334,7 +334,7 @@ def check(ans, sources, known='', style='strict'):
     cites = [n for g in re.findall(r'\[(\d+(?:\s*[,;:][^\]\n]{0,40})?)\]', ans) for n in re.findall(r'(?:^|[;,])\s*(\d+)(?=\s*(?:[,;:]|$))', g)]
     bad = sorted({int(n) for n in cites if not 1 <= int(n) <= len(sources)})
     if bad: probs.append(f'Source numbers that do not exist: {bad}')
-    plain = lambda t: re.sub(r'(?<=\d),(?=\d{3})', '', t.lower())
+    plain = lambda t: re.sub(r'(?<=\d),(?=\d)', '.', re.sub(r'(?<=\d),(?=\d{3}(?!\d))', '', t.lower()))          # 0,5 is 0.5 in many languages
     allhay = plain(' '.join([s['text'] for s in sources] + [known]))
     units = r'(\d+(?:[.,/]\d+)?)\s*(mg|ml|mL|g|drops?|litres?|liters?|l|L|%|°C|minutes?|hours?|days?' + ('|metres?|meters?|m|km|cm' if style == 'strict' else '') + r')\b'
     right = sums(ans, sources, known)[0]
