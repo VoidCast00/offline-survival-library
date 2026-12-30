@@ -48,4 +48,9 @@ S = [{'text': 'Give 15 mg/kg every 6 hours. Add two drops (0.1 mL) of 5-6% bleac
 for a, bad in (('2 drops', 0), ('8 drops', 1), ('1000 mg', 0), ('0,5 g', 0), ('500 mg', 0), ('⅛ teaspoon', 0), ('1 ½ teaspoons', 1), ('5-6 %', 0), ('5 to 9 %', 1), ('300 mg', 1), ('walk 5 km', 0), ('4000 mg', 0), ('two tablets', 1), ('8.25% bleach', 1)):
     ok = bool(ask.invented(a, S)) == bool(bad); R.append(ok)
     if not ok: print('FAIL amount', a, file=sys.stderr)
+W, B = {'where': 'http://x/content/mdwiki_en_all_maxi_2025-11/Lymphangitis', 'text': 'cephalexin at a dose of 0.5 mg for 7 days'}, {'where': '2-survival/medical/medicines/msf-essential-drugs.pdf, page 40', 'text': 'cefalexin 25 mg/kg'}
+N = {'where': 'http://x/content/nhs.uk_en_medicines_2025-12/cefalexin', 'text': 'The usual dose is 250 mg.'}
+for a, src, bad in (('Take 0.5 mg.', [W, B], 1), ('Take 0.5 mg.', [W], 1), ('Take 25 mg per kilo.', [W, B], 0), ('Take 250 mg.', [W, N], 0), ('Add 0.5 mg.', [B], 0), ('Give it for 7 days.', [W], 0)):
+    ok = bool(ask.only_encyclopedia(a, src)) == bool(bad) and any(x.startswith('Only an encyclopedia') for x in ask.check(a, src)) == bool(bad); R.append(ok)
+    if not ok: print('FAIL encyclopedia', a, file=sys.stderr)
 print(f'{sum(R)}/{len(R)} passed', file=sys.stderr); sys.exit(0 if all(R) else 1)

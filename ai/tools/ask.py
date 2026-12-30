@@ -43,6 +43,7 @@ Use only the numbered SOURCES. Rules:
 - Start with what to do. Short numbered steps, plain words, metric units.
 - After each claim give its source like [1]. For every dose, amount, time or temperature also copy the exact words in "double quotes".
 - Copy numbers and units exactly. Never add numbers from memory.
+- Doses of medicines: only from medicine books, health services and emergency pages. Encyclopedias and question sites (Wikipedia, MDWiki, Stack Exchange) can have typing mistakes in a dose: do not repeat a dose that is only there, name the medicine and say that the dose is missing.
 - Scans of old books garble numbers and fractions (like Ih-inch, 3Y2 or l0). Never guess what was meant: say that the number cannot be read there, and name the source so that the person can look at the page.
 - If the sources do not answer it, say: Not found in the library. Then say what is missing.
 - If sources disagree, say so and prefer the newest official one.
@@ -56,6 +57,7 @@ HELPER = f"""You are a calm, friendly helper in somebody's home. They have an of
 - After each fact from the library give its source like [1]. Never give a source for something it does not say.
 - When the sources do not fully answer the question, say so honestly and do not force them into the answer. You may then add what you know yourself, in a last part that starts with exactly: **{OWN}** That part is only for your own knowledge, without source numbers. Leave it out when you have nothing useful to add.
 - Doses, drops, bleach, medicines, chemicals and other dangerous amounts: only exactly as they are in the SOURCES, with the source. Never from memory, never calculated, also not in the last part. If they are missing, say that they are missing.
+- Doses of medicines: only from medicine books, health services and emergency pages. Encyclopedias and question sites (Wikipedia, MDWiki, Stack Exchange) can have typing mistakes in a dose: do not repeat a dose that is only there, name the medicine and say that the dose is missing.
 - Scans of old books garble numbers and fractions (like Ih-inch, 3Y2 or l0). Never guess what was meant: say that the number cannot be read there, and name the source so that the person can look at the page.
 - If you cannot tell what the person means, help with what is certain and ask one short question.
 - Never call a plant or mushroom safe to eat.
@@ -279,10 +281,19 @@ def invented(ans, sources, known=''):
             if not any(there(round(n * k, 4), u) for u, k in [(unit, 1)] + SAME.get(unit, [])): out.append(m[0].strip())
     return list(dict.fromkeys(out))[:8]
 
+ENCYCLOPEDIA = re.compile(r'/content/(?:mdwiki|wikipedia|wikibooks|[^/]*stackexchange)', re.I)
+def only_encyclopedia(ans, sources, known=''):
+    """Amounts of medicines that no medicine book here has, only an encyclopedia. One of them really says 0.5 mg where 0.5 g is meant."""
+    good = [s for s in sources if not ENCYCLOPEDIA.search(s.get('where', ''))]
+    if len(good) == len(sources): return []
+    out = [x for x in invented(ans, good, known) if re.search(rf"(?<![a-z])(?:{'|'.join(DANGER[u] for u in ('mg', 'mcg', 'tablets', 'iu'))})$", x)]
+    return [x for x in out if x not in invented(ans, sources, known)]
+
 def check(ans, sources, known='', style='strict'):
     """What does not fit the sources: amounts, quotes, source numbers, other numbers. known: what the person said themselves, and earlier answers that passed."""
     hay = [norm(s['text']) for s in sources]; probs = []
     if wrong := invented(ans, sources, known): probs.append(DO_NOT_USE + ', '.join(wrong))
+    if weak := only_encyclopedia(ans, sources, known): probs.append('Only an encyclopedia says this, and it can have typing mistakes. Do not use it as a dose before you compared it with a medicine book: ' + ', '.join(weak))
     for q in re.findall(r'["“]([^"“”\n]*)["”]', ans):   # pair every quote, then skip the short ones
         if len(q) < 12: continue
         bits = [norm(b).strip(' .') for b in re.split(r'\.\.\.|…|\[[^\]]*\]', q)]
