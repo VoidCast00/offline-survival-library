@@ -14,7 +14,8 @@ import choose, extract, pages  # noqa: E402
 from fetch import GOT, Failed, fetch, fetch_zim, say, sha256, size, together  # noqa: E402
 
 SIZES = {'pocket': 'emergency pages, books and the website', 'small': '+ medical encyclopedia, how-to and energy guides, map, phone apps',
-         'medium': '+ repair guides, most-read Wikipedia articles, more medicine, questions and answers, Linux on USB', 'full': '+ all of English Wikipedia (text)'}
+         'medium': '+ repair guides, most-read Wikipedia articles, more medicine, questions and answers, Linux on USB', 'max': '+ the introductions of all Wikipedia articles, maps of the countries around you',
+         'xmax': '+ every English Wikipedia article in full, without pictures'}
 ORDER = list(SIZES); BIG_MAP = 5_000_000_000; ALWAYS = 'Emergency pages, the books they name, official advice, website'
 AI = ('none', 'standard', 'uncensored')
 
@@ -35,7 +36,9 @@ def map_size(m):
     except (OSError, ValueError): return 1_500_000_000            # not reachable now, or renamed: a careful guess
 
 
-def preset(name): return {k for k, p in PARTS.items() if p['size'] in ORDER[:ORDER.index(name) + 1]}
+def preset(name):
+    got = {k for k, p in PARTS.items() if p['size'] in ORDER[:ORDER.index(name) + 1]}
+    return got - {'wiki-intro'} if 'wiki-all' in got else got      # whole articles have their introductions
 
 
 def named():
@@ -335,9 +338,9 @@ def main():
     else: chosen = preset('small' if asking else 'pocket')
     ai = o.ai or old.get('ai') or 'none'; kind = choose.DEFAULT_AI if ai == 'none' else ai      # an older library keeps its kind
     if o.ai == 'none': chosen -= {'ai-small', 'ai-medium', 'ai-meaning'}
-    elif o.ai: chosen |= {'ai-meaning', 'ai-small'} | ({'ai-medium'} if o.size in ('medium', 'full') else set())
+    elif o.ai: chosen |= {'ai-meaning', 'ai-small'} | ({'ai-medium'} if o.size in ('medium', 'max', 'xmax') else set())
     big = choose.weigh(cat, 'map') > BIG_MAP and 'map' not in old.get('parts', []) and not o.big_map
-    if big and 'map' in chosen and (o.size or 'small') != 'full': chosen.discard('map'); notes.append(f"The map of {c['name']} is {size(choose.weigh(cat, 'map'))}, so it is left out. Tick it, or add --big-map, to get it.")
+    if big and 'map' in chosen and (o.size or 'small') not in ('max', 'xmax'): chosen.discard('map'); notes.append(f"The map of {c['name']} is {size(choose.weigh(cat, 'map'))}, so it is left out. Tick it, or add --big-map, to get it.")
     names = {key(j) for j in cat if j['part'] and not must(j)}; wrong = [x for x in o.skip if x not in PARTS and x not in names]
     if wrong: sys.exit(f"Unknown part or file: {', '.join(wrong)}. See ./build.sh --list --files")
     chosen = (chosen | set(o.add)) - set(o.skip); skip = ({x for x in old.get('without', []) if x in names} if not o.size else set()) | {x for x in o.skip if x not in PARTS}

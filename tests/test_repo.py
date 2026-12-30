@@ -62,11 +62,16 @@ class Repo(unittest.TestCase):
             for j in self.cat(k): self.assertIn(j['part'], set(build.PARTS) | {'', 'readers', 'ai'}, j['path'])
         used = {j['part'] for k in CODES for j in self.cat(k)}; self.assertEqual(set(build.PARTS) - used, set())
 
+    def test_all_of_wikipedia_only_in_the_biggest_choice(self):
+        self.assertEqual(build.ORDER, ['pocket', 'small', 'medium', 'max', 'xmax']); small, medium, big, all_ = map(build.preset, build.ORDER[1:])
+        self.assertLess(small, medium); self.assertLess(medium, big); self.assertEqual(big - medium, {'wiki-intro', 'neighbours'}); self.assertEqual((all_ - big, big - all_), ({'wiki-all'}, {'wiki-intro'}))
+        self.assertFalse([k for k in all_ if k.startswith('ai-')])                              # an AI is always a choice of its own
+
     def test_only_the_own_country(self):
-        """A map or an official guide of another country must not come along."""
+        """An official guide of another country must never come along, and its map only from max up."""
         for k in CODES:
-            got = {j['path'] for j in build.plan(self.cat(k), build.preset('full'), 'none')}
-            self.assertEqual({Path(p).stem for p in got if '/maps/' in p}, set(C[k]['maps']), k)
+            got = {j['path'] for j in build.plan(self.cat(k), build.preset('xmax'), 'none')}; maps = lambda s: {Path(j['path']).stem for j in build.plan(self.cat(k), build.preset(s), 'none') if '/maps/' in j['path']}
+            self.assertEqual(maps('medium'), set(C[k]['maps']), k); self.assertEqual(maps('max'), {m for x in (k, *C[k]['neighbours']) if x in C for m in C[x]['maps']}, k)
             self.assertEqual({p.split('/')[1] for p in got if p.startswith('4-global/') and '/maps/' not in p} - {pages.slug(C[k])}, set(), k)
 
     def test_nothing_ticked_still_has_every_source(self):
@@ -90,7 +95,7 @@ class Repo(unittest.TestCase):
         self.assertEqual(self.tick('')[0], build.preset('pocket')); self.assertEqual(self.tick(str(n), '')[0], build.preset('pocket') | {'repair'}); self.assertEqual(self.tick(str(n), str(n), '')[0], build.preset('pocket'))
         self.assertEqual(self.tick('medium', '')[0], build.preset('medium')); self.assertIsNone(self.tick('q')[0]); self.assertEqual(self.tick('1-3, 5', '')[0], build.preset('pocket') - set(ids[:3]) - {ids[4]})
         got, text = self.tick('99', '0', 'abc', '3-1', ''); self.assertEqual((got, text.count('I did not understand')), (build.preset('pocket'), 4))
-        got, text = self.tick('full', '', 'pocket', '', free=5 * 10**9); self.assertEqual(got, build.preset('pocket')); self.assertIn('NOT ENOUGH SPACE', text); self.assertIn('does not fit', text)
+        got, text = self.tick('xmax', '', 'pocket', '', free=5 * 10**9); self.assertEqual(got, build.preset('pocket')); self.assertIn('NOT ENOUGH SPACE', text); self.assertIn('does not fit', text)
         self.assertIn('Total: 34', self.tick('medium', '')[1])
 
     def test_single_files(self):

@@ -45,7 +45,7 @@ cd offline-survival-library
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/sizes-dark.svg">
-    <img src="docs/pictures/sizes-light.svg" width="100%" alt="Pocket, 0.5 GB: 26 emergency pages, 63 books and the website with search. Small, 6 to 10 GB: also a medical encyclopedia, a map, how-to guides and phone apps. Medium, 34 to 40 GB: also repair guides, the most-read Wikipedia articles, more medicine and Linux on USB. Full, 87 to 105 GB: also all of English Wikipedia, without pictures.">
+    <img src="docs/pictures/sizes-light.svg" width="100%" alt="Pocket, 0.5 GB: 26 emergency pages, 63 books and the website with search. Small, 6 to 10 GB: also a medical encyclopedia, a map, how-to guides and phone apps. Medium, 34 to 40 GB: also repair guides, the most-read Wikipedia articles, more medicine and Linux on USB. Max, 50 to 65 GB: also the introductions of all Wikipedia articles and maps of the countries around you. Xmax, 89 to 105 GB: also every English Wikipedia article in full, without pictures.">
   </picture>
 </p>
 

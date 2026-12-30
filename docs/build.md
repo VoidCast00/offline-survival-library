@@ -27,7 +27,7 @@ cd offline-survival-library
 | `3 10 14-16` | Ticks or unticks these parts |
 | `c` | Customize: every book, archive and program gets its own box, the biggest first |
 | `c 18` | The same, only for part 18 |
-| `pocket`, `small`, `medium`, `full` | Ticks a ready-made choice |
+| `pocket`, `small`, `medium`, `max`, `xmax` | Ticks a ready-made choice |
 | Enter | Go on |
 | `q` | Stop |
 
@@ -40,11 +40,12 @@ Nothing is downloaded before you say yes.
 | `pocket` | about 0.5 GB | 26 emergency pages, 63 manuals and books, the website with search |
 | `small` | 6 to 10 GB, depending on the map | + medical encyclopedia, how-to and energy guides, map of your country, phone apps |
 | `medium` | 34 to 40 GB | + repair guides, most-read Wikipedia articles, more medicine, questions and answers, Linux on USB |
-| `full` | 87 to 105 GB | + all of English Wikipedia (text) |
+| `max` | 50 to 65 GB | + the introductions of all Wikipedia articles, maps of the countries around you |
+| `xmax` | 89 to 105 GB | + every English Wikipedia article in full, without pictures |
 
 - **Always there:** the emergency pages, the books they name and the website, about 260 MB.
-- **Maps** differ: Hungary 0.6 GB, Germany 3.9 GB, the USA 16.6 GB. A map above 5 GB is not ticked by itself, except in `full`.
-- **All of Wikipedia is too much?** It is more than half of `full`. Leave it out and tick "Wikipedia, introductions only" (14 GB): the first lines of every article. The most-read articles are a part of their own, whole and with pictures.
+- **Maps** differ: Hungary 0.6 GB, Germany 3.9 GB, the USA 16.6 GB. A map above 5 GB is not ticked by itself, except in `max` and `xmax`.
+- **Which one?** `max` has everything except the whole of Wikipedia, which alone is 53 GB. It has the first lines of every article, and the most-read articles whole and with pictures. Most people will not need more.
 - **An AI** goes with any choice. It adds 2.2 GB (small) or 4.9 GB (small and medium). That includes a small extra model that finds pages by their meaning.
 
 ## How long it takes
