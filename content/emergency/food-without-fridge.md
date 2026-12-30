@@ -22,6 +22,20 @@
 - **Swollen can, loose lid, spurting liquid, mould or odd smell: do not taste it.** Even a taste of food with botulism poison can kill. [6: p. 5, 38-39]
 - **Home-canned vegetables, meat, fish or tomatoes, if you are not sure they were canned by a tested method:** boil for 10 minutes before eating, even if they look good. Above 300 m, add 1 more minute for each further 300 m, or part of it. This does not make spoiled food safe. [6: p. 3, 5]
 
+## Canning vegetables or meat yourself
+
+**Only in a pressure canner, never just in boiling water.** Too little pressure leaves botulism poison alive. The higher you live, the more pressure you need. [6: p. 5, 32, 35]
+
+| Height above the sea | Canner with a dial | Canner with weights |
+|---|---|---|
+| Up to 300 m (1,000 ft) | 11 lb (PSI) | 10 lb (PSI) |
+| 300 to 600 m (2,000 ft) | 11 lb | **15 lb** |
+| 600 to 1,200 m (4,000 ft) | 12 lb | 15 lb |
+| 1,200 to 1,800 m (6,000 ft) | 13 lb | 15 lb |
+| 1,800 to 2,400 m (8,000 ft) | 14 lb | 15 lb |
+
+This is for most vegetables and meat. [6: p. 122, 123, 140-144] The minutes are different for every food and jar: take them from the book, source 6.
+
 ## Do not
 
 - **Do not taste food to test it.** When in doubt, throw it out. [6: p. 38] [1: p. 1]
