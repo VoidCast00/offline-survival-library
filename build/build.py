@@ -153,6 +153,32 @@ def run(jobs, lib, workers):
     finally: over.set()
 
 
+def damaged(lib, jobs):
+    """Books and archives that changed on the disk since the last run, for example after a power cut or on a dying disk. They are put aside, so that
+    they are fetched again: {file: where it was put}. The checksums of very big files would take too long; an archive says itself how long it must be."""
+    for p in lib.rglob('*.damaged'):                       # stopped in the middle of a repair last time
+        if not (q := p.with_suffix('')).exists(): p.rename(q)
+        else: p.unlink()
+    f = lib / 'CHECKSUMS.sha256'; old = {l[66:].removeprefix('./'): l[:64] for l in f.read_text(encoding='utf-8').splitlines()} if f.is_file() else {}
+    def bad(j):
+        p = lib / j['path']
+        if not p.is_file() or not p.stat().st_size: return False
+        if p.suffix == '.zim':
+            with open(p, 'rb') as z: head = z.read(80)
+            return len(head) < 80 or int.from_bytes(head[72:80], 'little') + 16 != p.stat().st_size
+        return j['path'] in old and p.stat().st_size <= 50e6 and sha256(p) != old[j['path']]
+    out = {lib / j['path']: (lib / j['path']).with_name(Path(j['path']).name + '.damaged') for j, x in zip(jobs, together(bad, jobs, 3)) if x}
+    for p, q in out.items(): say(f'  {p.name} is damaged and will be fetched again'); p.rename(q)
+    return out
+
+
+def repaired(lib, aside):
+    """After the downloads: the new copies stay. Where there is none, the damaged one comes back, it may still be readable."""
+    for p, q in aside.items():
+        if there(lib, {'kind': 'zim' if p.suffix == '.zim' else 'doc', 'path': str(p.relative_to(lib))}): q.unlink(); p.suffix == '.zim' or p.with_suffix('.txt').unlink(missing_ok=True)       # its text is made again too
+        else: q.rename(p); say(f'  {p.name} is damaged, and there is no new copy yet')
+
+
 def copy_tools(lib, tidy=True):
     skip = shutil.ignore_patterns('__pycache__', '*.pyc')
     shutil.copytree(REPO / 'website', lib / '5-software/website', dirs_exist_ok=True, ignore=skip)
@@ -366,7 +392,9 @@ def main():
     remember(lib, c, chosen, ai, extra, skip)
 
     say('\n1. Writing the emergency pages'); n = pages.render(REPO / 'content', lib, c); copy_tools(lib); say(f"  {n} pages for {c['name']}")
-    say('\n2. Downloading'); run(sorted(jobs, key=lambda j: j['bytes']), lib, max(1, min(o.parallel, 8)))
+    say('\n2. Downloading'); aside = damaged(lib, jobs)
+    try: run(sorted(jobs, key=lambda j: j['bytes']), lib, max(1, min(o.parallel, 8)))
+    finally: repaired(lib, aside)
     say('\n3. Making everything searchable'); bad = extract.documents(lib) + with_kiwix(lib, lambda base: extract.collections(lib, base))
     for x in bad: say('  ' + x)
     miss = report(lib, c, chosen, ai, jobs, notes + bad, [j['name'] for j in cat if key(j) in skip and j['part'] in chosen | {'readers', 'ai'}])

@@ -189,6 +189,21 @@ except KeyboardInterrupt: print('stopped', flush=True); os._exit(130)'''
             r = subprocess.run([sys.executable, '-B', '-c', code, d], capture_output=True, text=True, timeout=20); self.assertLess(int(r.stdout.split()[0]), len(body)); self.assertEqual(Path(d, 'a.pdf').read_bytes(), body)
         s.shutdown(); s.server_close()
 
+    def test_damaged_files_are_fetched_again(self):
+        """A dying disk or a power cut: the next run finds it. Without a new copy the old one stays."""
+        import build, hashlib
+        with tempfile.TemporaryDirectory() as d:
+            lib = Path(d); good = {n: b'%PDF ' + n.encode() * 50 for n in 'abc'}; jobs = [{'kind': 'doc', 'path': f'2/{n}.pdf'} for n in 'abc'] + [{'kind': 'zim', 'path': f'3/{n}_2026-01.zim'} for n in 'xy']
+            (lib / '2').mkdir(); (lib / '3').mkdir(); zim = bytearray(b'ZIM\x04' + bytes(996)); zim[72:80] = (1000 - 16).to_bytes(8, 'little')
+            for n, b in good.items(): (lib / f'2/{n}.pdf').write_bytes(b); (lib / f'2/{n}.txt').write_text('text')
+            (lib / 'CHECKSUMS.sha256').write_text(''.join(f'{hashlib.sha256(b).hexdigest()}  2/{n}.pdf\n' for n, b in good.items()))
+            (lib / '3/x_2026-01.zim').write_bytes(zim); (lib / '3/y_2026-01.zim').write_bytes(zim[:700]); (lib / '2/a.pdf').write_bytes(good['a'][:20]); (lib / '2/b.pdf').write_bytes(b'x' * 99)
+            aside = build.damaged(lib, jobs); self.assertEqual({p.name for p in aside}, {'a.pdf', 'b.pdf', 'y_2026-01.zim'})
+            (lib / '2/a.pdf').write_bytes(good['a']); (lib / '3/y_2026-02.zim').write_bytes(zim); build.repaired(lib, aside)        # a comes back, b does not, y comes in a newer edition
+            self.assertEqual({p.name for p in lib.rglob('*.*')}, {'a.pdf', 'b.pdf', 'b.txt', 'c.pdf', 'c.txt', 'CHECKSUMS.sha256', 'x_2026-01.zim', 'y_2026-02.zim'})
+            aside = build.damaged(lib, jobs[:3]); self.assertEqual({p.name for p in aside}, {'b.pdf'})
+            self.assertEqual({p.name for p in build.damaged(lib, jobs[:3])}, {'b.pdf'}); self.assertFalse((lib / '2/b.pdf').exists())                # stopped in the middle: nothing is lost
+
     def test_a_strange_certificate_needs_the_right_checksum(self):
         """Some old computers do not know the certificate of a site. The checksum then decides alone, and without one nothing is taken."""
         if not shutil.which('openssl'): self.skipTest('no openssl')

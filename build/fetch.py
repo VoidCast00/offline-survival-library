@@ -81,10 +81,13 @@ def download(url, target, tries=5, known=False):
 def fetch(url, target, sha='', strict=True, tries=5):
     """Download and check. Returns 'have', 'ok' or 'changed' (a document that the publisher has replaced)."""
     if target.is_file() and target.stat().st_size: return 'have'
-    known = bool(sha and sha != '-'); part, proven = download(url, target, tries, known)
-    if not looks_right(part): part.unlink(); raise Failed('the site sent something else than the file')
+    known = bool(sha and sha != '-'); half = target.with_name(target.name + '.part').exists()
+    part, proven = download(url, target, tries, known); good, same = looks_right(part), not known or sha256(part) == sha
+    if half and not (good and same):             # the half file from last time was damaged: once more from the start
+        part.unlink(); part, proven = download(url, target, tries, known); good, same = looks_right(part), not known or sha256(part) == sha
+    if not good: part.unlink(); raise Failed('the site sent something else than the file')
     state = 'ok'
-    if known and sha256(part) != sha:
+    if not same:
         if strict or not proven: part.unlink(); raise Failed('the checksum is wrong, so the file was thrown away')
         state = 'changed'
     part.rename(target); return state
