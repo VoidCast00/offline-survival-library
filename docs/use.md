@@ -28,6 +28,7 @@ It is optional. You chat with it on the website or in the terminal.
 
 - It searches the library first, answers from what it found, and names the page.
 - **Helper** talks like a person and marks what does not come from the library. **Strict** only uses the library.
+- **Plain AI** is a button for everything else: just the AI, without the library and without instructions. Nothing is checked.
 - The program checks every dose and other dangerous amount against the opened pages.
 - `start.sh` looks for an AI in the library, and also for KoboldCpp and model files that you already have in your home folder or on other disks. Type `n` for no AI.
 - The builder can get Qwen3.5 2B (small) and 4B (medium). The default is a version whose refusals were removed by third parties. `--ai standard` gets the makers' original, `--ai none` gets no AI.
@@ -43,4 +44,5 @@ Copy them into the library, describe them in one file, run one command. [How to 
 - The builder only talks to the sites it downloads from.
 - The website and the AI run on your own computer, and only that computer can open them. Nothing goes to the internet.
 - If you choose 2, everyone in your home network can read the library, also your notes and your chats with the AI.
-- Chats are saved on the computer with the website until you delete them. `{"chats": "off"}` in `settings.json` turns saving off.
+- A **temporary chat** is not saved, and is deleted when you leave its page.
+- Other chats are saved on the computer with the website until you delete them. `{"chats": "off"}` in `settings.json` turns saving off.

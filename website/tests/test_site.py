@@ -1065,6 +1065,62 @@ class AskAI(unittest.TestCase):
             self.assertIn('caution red', part)
             self.assertIn('Do not use these amounts', part)
 
+    def test_plain_ai(self):
+        self.answers = ['Take 77 drops of bleach. Why did the chicken...']
+        u = self.ask('tell me a joke', plain='1', style='strict')
+        part = self.wait(u)
+        self.assertIn('77 drops', part)
+        self.assertNotIn('caution', part)
+        self.assertNotIn('Sources (', part)
+        self.assertEqual([b['messages'] for b in self.seen], [[{'role': 'user', 'content': 'tell me a joke'}]])        # nothing of ours, and only one call
+        page = self.x.get(u)[2]
+        self.assertRegex(page, 'name="plain" value="1" checked')
+        self.assertIn('nothing was checked', page)
+        self.assertNotRegex(self.x.get('/ai')[2], 'name="plain" value="1" checked')                                     # a new chat starts with the library
+        self.wait(self.ask('another', chat=u.split('/')[3], plain='1'))
+        self.assertEqual([m['role'] for m in self.seen[-1]['messages']], ['user', 'assistant', 'user'])
+        self.answers = ['Take 77 drops of bleach.'] * 2                                                                 # what the plain AI said is not a source
+        self.assertIn('Do not use these amounts', self.wait(self.ask('how do I disinfect water', chat=u.split('/')[3])))
+
+    def test_temporary_chat(self):
+        view = lambda u: re.search('data-view="([^"]+)"', self.x.get(u)[2])[1]
+        u, v = self.ask('my secret question', temp='1'), None
+        self.assertIn('class="answer', self.wait(u))
+        for p in ('/ai', '/ai/chats'):
+            self.assertNotIn(u, self.x.get(p)[2])
+        code, h, page = self.x.get(u)
+        self.assertEqual(h['Cache-Control'], 'no-store')
+        self.assertNotIn('my secret', page.split('<main')[0])                        # not in the title, which browsers remember
+        self.assertNotIn(b'secret', (Path(self.state()) / 'chats.db').read_bytes())
+        a = view(u)
+        self.assertEqual(self.ask('and more', chat=u.split('/')[3], temp='1'), u)    # the next question: the new page opens, then the old one closes
+        b = view(u)
+        self.assertEqual(self.x.post(u + '/leave', token=self.token, view=a)[0], 204)
+        self.x.post(u + '/leave', token='wrong', view=b)
+        self.x.post(u + '/leave', token=self.token, view='x')
+        self.wait(u)
+        time.sleep(server.chats.LEFT + 2)
+        self.assertEqual(self.x.get(u, method='HEAD')[0], 200)
+        views = [b, *[re.search('data-view="([^"]+)"', page)[1]]]
+        self.slow = .5
+        self.ask('long one', chat=u.split('/')[3], temp='1')
+        for x in views:
+            self.x.post(u + '/leave', token=self.token, view=x)
+        self.assertEqual(json.loads(self.x.get('/ai/busy')[2]), {'busy': 1})
+        time.sleep(server.chats.LEFT + 3)
+        code, _, page = self.x.get(u)
+        self.assertEqual(code, 404)
+        self.assertEqual(json.loads(self.x.get('/ai/busy')[2]), {'busy': 0})         # the AI does not go on for nobody
+        self.slow = 0
+        code, page = self.ask('typed too late', chat=u.split('/')[3], temp='1')
+        self.assertIn('was deleted', page)
+        self.assertIn('>typed too late</textarea>', page)
+        self.assertRegex(page, 'name="temp" value="1" checked')                      # sent again, it is still not saved
+        u = self.ask('short', temp='1')
+        self.wait(u)
+        self.x.post(u + '/delete', token=self.token)
+        self.assertEqual(self.x.get(u)[0], 404)
+
     def test_chats_stay(self):
         u = self.ask('how do I disinfect <b>water</b>')
         self.wait(u)

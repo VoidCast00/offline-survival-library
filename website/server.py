@@ -1493,14 +1493,17 @@ class Site:
     THINKING = (('off', 'Off (fastest)'), ('low', 'Low'), ('high', 'High (slow)'), ('xhigh', 'Extra high (very slow)'))
     STYLES = (('helper', 'Helper: talks like a person'), ('strict', 'Strict: only the library'))
 
-    def ask_form(self, text='', chat='', style='helper', label='Your question', rows=3, busy=False):
+    def ask_form(self, text='', chat='', style='helper', label='Your question', rows=3, busy=False, temp=False):
         """The box for a question. The last thinking level is remembered for everybody, the way of answering for each chat."""
+        def tick(name, title, on):
+            return f'<label class="tick"><input type="checkbox" name="{name}" value="1"{" checked" if on else ""}><span>{title}</span></label>'
         def pick(name, title, choices, now):
             return f'<label><span>{title}</span> <select name="{name}">' + ''.join(f'<option value="{k}"{" selected" if k == now else ""}>{v}</option>' for k, v in choices) + '</select></label>'
         return f'''<form class="ask" action="/ai" method="post"{" hidden" if busy else ""}><label class="hide" for="question">{label}</label>
 <textarea id="question" name="question" placeholder="{label}" rows="{rows}" maxlength="{askai.MAX_QUESTION}" required>{E(text)}</textarea>
+<div class="ticks">{tick("plain", "Plain AI", style == "plain")}{"" if chat else tick("temp", "Temporary chat", temp)}</div>
 <div class="how">{pick("style", "Answer", self.STYLES, style)}{pick("level", "Thinking", self.THINKING, self.desk.chats.last("level", "low"))}<button type="submit">{icons.draw("send")}Ask</button></div>
-<input type="hidden" name="token" value="{self.desk.token}"><input type="hidden" name="chat" value="{E(chat)}"></form>'''
+<input type="hidden" name="token" value="{self.desk.token}"><input type="hidden" name="chat" value="{E(chat)}">{'<input type="hidden" name="temp" value="1">' if chat and temp else ""}</form>'''
 
     def button(self, to, text, css='btn two', more=''):
         return f'<form class="stop" action="/ai{"/" + to if to else ""}" method="post"><input type="hidden" name="token" value="{self.desk.token}">{more}<button class="{css}" type="submit">{text}</button></form>'
@@ -1525,12 +1528,13 @@ class Site:
             return 'off', 'The AI is off.', 'It runs on another computer. That computer must be on, with the AI started. Its address is in <code>settings.json</code>.', ''
         return 'none', 'The AI is off.', 'This copy of the library has none.', f'<p><b>This copy has no AI.</b> {MORE}</p>'
 
-    def ai_page(self, problem='', text=''):
+    def ai_page(self, problem='', text='', style='helper', temp=False):
         state, head, why, how = self.ai_state()
         note = f'<p class="note" role="alert"><b>{E(problem)}</b></p>' if problem else ''
         note += ''.join(f'<p class="note" role="alert"><b>Needs repair:</b> {E(x)}</p>' for x in self.lib.problems)
         if state == 'on':
-            body = f'''{note}{self.ask_form(text)}{self.AI_CAUTION}
+            body = f'''{note}{self.ask_form(text, style=style, temp=temp)}
+<p class="meta"><b>Plain AI:</b> just the AI. No library, no instructions, nothing is checked. <b>Temporary chat:</b> it is not saved, and deleted when you leave it.</p>{self.AI_CAUTION}
 <p class="meta">{head} {why} It looks in the library first and shows its sources. An answer takes a few minutes. You can leave this page and come back.</p>
 <p class="meta">{self.who_reads()}</p>'''
         else:
@@ -1577,25 +1581,28 @@ class Site:
     def chats_page(self):
         return self.frame('All chats', f'<h1>All chats</h1><p><a class="btn" href="/ai">{icons.draw("plus")}New chat</a></p><nav class="chats own" aria-label="Chats">{self.chat_list() or "<p>There are no saved chats.</p>"}</nav><p class="meta">{self.who_reads()}</p>', '/ai')
 
-    def chat_page(self, c, problem='', text=''):
-        """One chat: what was said, and the box for the next question below."""
-        here = self.desk.chats.messages(c['id'])
+    def chat_page(self, c, problem='', text='', style='', view=''):
+        """One chat: what was said, and the box for the next question below. view: the number of this page, for a temporary chat."""
+        store = self.desk.of(c['id'])
+        here, temp = store.messages(c['id']), store is self.desk.temp
         job, i = self.desk.running(c['id']), c['id']
         said = ''.join(f'<div class="you" id="m{m["n"]}"><p>{"<br>".join(E(x) for x in m["text"].split(chr(10)))}</p></div>' if m['who'] == 'you' else self.ai_part(m, job, m is here[-1]) for m in here)
         stop = self.button(f'chat/{i}/stop', 'Stop') if job else ''
         note = f'<p class="note" role="alert"><b>{E(problem)}</b></p>' if problem else ''
         if self.desk.ai() or job:
-            box = self.ask_form(text, i, c['style'], 'Next question' if here else 'Your question', 2, bool(job))
+            box = self.ask_form(text, i, style or c['style'], 'Next question' if here else 'Your question', 2, bool(job), temp)
         else:
             box = f'<p class="note"><b>{self.ai_state()[1]}</b> You can still read this chat. <a href="/ai">How to start the AI</a></p>'
         token = f'<input type="hidden" name="token" value="{self.desk.token}">'
         change = f'''<details class="change"><summary>Rename or delete</summary>
 <form action="/ai/chat/{i}/rename" method="post">{token}<label for="title">New name</label> <input id="title" name="title" maxlength="80" value="{E(c["title"])}" required> <button class="btn two" type="submit">Rename</button></form>
-<p>Deleting removes this chat for everybody. It cannot be brought back here.</p><form action="/ai/chat/{i}/delete" method="post">{token}<button class="btn two danger" type="submit">Delete this chat</button></form></details>''' if self.desk.chats.kept else ''
-        return self.beside(c['title'], f'''{'<noscript><meta http-equiv="refresh" content="5"></noscript>' if job else ''}<div class="chat"><p class="allchats"><a class="btn two" href="/ai">{icons.draw("plus")}New chat</a> <a class="btn two" href="/ai/chats">{icons.draw("chat")}All chats</a></p>
+<p>Deleting removes this chat for everybody. It cannot be brought back here.</p><form action="/ai/chat/{i}/delete" method="post">{token}<button class="btn two danger" type="submit">Delete this chat</button></form></details>''' if store.kept else self.button(f'chat/{i}/delete', 'Delete now') if temp else ''
+        first = '<p class="note temp">This chat is not saved. It is deleted when you leave this page, at the latest after an hour without use.</p>' if temp else ''
+        hint = 'Plain AI: it did not look in the library, and nothing was checked.' if here and here[-1]['style'] == 'plain' else 'Open the source before you use a dose, bleach, gas, a wild plant or a mushroom.'
+        return self.beside(c['title'], f'''{'<noscript><meta http-equiv="refresh" content="5"></noscript>' if job else ''}<div class="chat"{f' data-view="{E(view)}"' if view else ''}><p class="allchats"><a class="btn two" href="/ai">{icons.draw("plus")}New chat</a> <a class="btn two" href="/ai/chats">{icons.draw("chat")}All chats</a></p>
 <div class="head"><h1>{E(c["title"])}</h1>{change}</div>
-<div class="said">{said}</div>
-<p class="meta">Open the source before you use a dose, bleach, gas, a wild plant or a mushroom.</p>
+{first}<div class="said">{said}</div>
+<p class="meta">{hint}</p>
 <div class="box">{note}{stop}{box}<p class="meta">The AI can be confidently wrong. In danger use <a href="/">the emergency pages</a>.</p></div></div>''', i, foot=False)
 
     def other_ai(self):
@@ -1648,7 +1655,7 @@ class Site:
         st = job.state if live else m['state']
         steps, text, sources, problems = (list(job.steps), job.answer, list(job.sources), job.problems) if live else (m['steps'], m['text'], m['sources'], m['problems'])
         n = self.desk.place(job) if live and st == 'waiting' else 0
-        now = {'waiting': f'Waiting. {n} question{"" if n == 1 else "s"} before yours.', 'looking': 'Looking in the library...', 'thinking': 'Reading the sources and thinking...', 'writing': 'Writing...',
+        now = {'waiting': f'Waiting. {n} question{"" if n == 1 else "s"} before yours.', 'looking': 'Looking in the library...', 'thinking': 'Thinking...' if m['style'] == 'plain' else 'Reading the sources and thinking...', 'writing': 'Writing...',
                'again': 'An amount was not in the library pages. Writing it once more...', 'stopped': 'Stopped.', 'cut': 'The website was restarted before this answer was finished.', 'done': '',
                'gone': 'The AI stopped answering. It may have been closed, or the computer went to sleep.'}.get(st, 'Something went wrong.')
         out = [f'<div class="ai" id="m{m["n"]}">' if not live else f'<div class="ai" id="job" data-n="{m["n"]}" aria-live="off">']
@@ -1736,7 +1743,7 @@ class Site:
         zoom = 'Spread two fingers on the screen, or make the text bigger in the menu of the browser.' if self.phone else 'Press Ctrl and + or Ctrl and -. On a Mac: Cmd.'
         then = f', then the archives ({self.archive_kinds()})' if self.there('/archives') else ''
         paper = len(self.lib.emergencies())
-        ask = f'<h2>Asking the AI</h2><p><a href="/ai">Ask in normal words</a> and ask on in the same chat. <b>Helper</b> talks like a person and says what is not from the library. <b>Strict</b> only uses the library. {self.who_reads()}</p>\n' if self.ai_known() else ''
+        ask = f'<h2>Asking the AI</h2><p><a href="/ai">Ask in normal words</a> and ask on in the same chat. <b>Helper</b> talks like a person and says what is not from the library. <b>Strict</b> only uses the library. <b>Plain AI</b> does not look in the library, and nothing is checked. {self.who_reads()} A <b>temporary chat</b> is not saved, and deleted when you leave it.</p>\n' if self.ai_known() else ''
         return self.frame('Help', f'''<h1>Help</h1>{bad}
 <h2>Something does not work?</h2>
 <p><a href="/status">What works right now</a> tests everything, says what is off and what to do. It also lists what is in this copy.</p>
@@ -1905,10 +1912,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
     do_HEAD = do_GET
 
     def do_POST(self):
-        """Only for the AI: a new question, stop, rename and delete a chat."""
+        """Only for the AI: a new question, stop, rename and delete a chat, and leave a temporary one."""
         if self.path.startswith('/link/'):
             return self.wire()
-        m = re.fullmatch(r'/ai(?:/(connect|disconnect)|/chat/(' + chats.ID + r')/(stop|rename|delete))?', self.path)
+        m = re.fullmatch(r'/ai(?:/(connect|disconnect)|/chat/(' + chats.ID + r')/(stop|rename|delete|leave))?', self.path)
         if not m:
             return self.send_error(501, 'Not supported')
         if not self.host_name():
@@ -1932,24 +1939,30 @@ class Handler(http.server.BaseHTTPRequestHandler):
             to = f'/ai/connect?view={site.wire.view}' if ok and m[1] == 'connect' and not site.wire.key else '/ai'
         elif m[2]:
             job, to = site.desk.running(m[2]), f'/ai/chat/{m[2]}'
+            if m[3] == 'leave':                         # the page says goodbye by itself, nobody waits for an answer
+                if ok:
+                    site.desk.temp.leave(m[2], form.get('view', ''))
+                return self.start(204, 'text/plain', 0)
             if ok and job and m[3] in ('stop', 'delete'):
                 site.desk.cancel(job)
             if ok and m[3] == 'rename':
                 site.desk.chats.rename(m[2], form.get('title', ''))
             if ok and m[3] == 'delete':
-                site.desk.chats.delete(m[2])
+                site.desk.of(m[2]).delete(m[2])
                 to = '/ai'
         else:
             text, chat, again = form.get('question', ''), form.get('chat', ''), form.get('again', '')
-            old = site.desk.chats.chat(chat) if chat else None
+            store = site.desk.of(chat) if chat else None
+            old, temp = store and store.chat(chat), store is site.desk.temp or form.get('temp') == '1'
+            style = 'plain' if form.get('plain') == '1' else form.get('style', '')
 
             def no(why, code):
-                return self.html(site.chat_page(old, why, text) if old else site.ai_page(why, text), code)
+                return self.html(site.chat_page(old, why, text, style, site.desk.temp.view(chat) if temp else '') if old else site.ai_page(why, text, style, temp), code, {'Cache-Control': 'no-store'} if temp else ())
             if not ok:
                 return no('The page was too old. Please send the question again.', 403)
             if not site.desk.ready() or not site.desk.ai(fresh=True):
                 return no('The AI does not answer.', 503)
-            job = site.desk.add(text, form.get('level', ''), form.get('style', ''), self.client_address[0], chat, int(again) if again.isdecimal() and len(again) < 16 else 0)
+            job = site.desk.add(text, form.get('level', ''), style, self.client_address[0], chat, int(again) if again.isdecimal() and len(again) < 16 else 0, temp)
             if isinstance(job, str):
                 return no(job, 429 if text.strip() else 400)
             to = f'/ai/chat/{job.chat}#m{job.n - 1}'          # the question on top, the answer grows below it
@@ -2030,13 +2043,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path == '/ai/chats':
             return self.html(site.chats_page())
         if m := re.fullmatch('/ai/chat/(' + chats.ID + ')', path):
-            chat = site.desk.chats.chat(m[1])
+            store = site.desk.of(m[1])
+            chat, temp = store.chat(m[1]), store is site.desk.temp
             if not chat:
-                return self.html(site.error(404, 'This chat is gone', 'It was deleted, or it was too old.'), 404)
+                return self.html(site.error(404, 'This chat is gone', 'It was deleted, it was too old, or it was a temporary chat.'), 404)
+            extra = {'Cache-Control': 'no-store'} if temp else ()
             if 'part' in args:
-                here, job = site.desk.chats.messages(m[1]), site.desk.running(m[1])
-                return self.html(site.ai_part(here[-1], job, True) if here else '')
-            return self.html(site.chat_page(chat))
+                if temp:
+                    store.touch(m[1])
+                here, job = store.messages(m[1]), site.desk.running(m[1])
+                return self.html(site.ai_part(here[-1], job, True) if here else '', 200, extra)
+            return self.html(site.chat_page(chat, view=store.view(m[1]) if temp and self.command == 'GET' else ''), 200, extra)
         if head == 'a':
             return self.archive_page(site, rest)
         if head == 'static':

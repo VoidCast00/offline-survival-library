@@ -1,6 +1,7 @@
 """The chats with the AI. They are kept in one small file in the website's own folder (--state), never inside the library.
 
 Everybody who can open the website can read, rename and delete them. Nothing is deleted by itself.
+A temporary chat (class Temporary) is never written to a file and is deleted when its page is closed.
 With "chats": "off" in settings.json, or without a folder to write to, they are only in memory: not listed, and forgotten after an hour.
 """
 import json
@@ -16,6 +17,7 @@ import home
 
 FILE = 'chats.db'
 FORGET = 3600                # seconds, only for chats in memory
+LEFT = 10                    # seconds a temporary chat waits after its page was closed: a reload or the next question opens it again
 OPEN = ('waiting', 'looking', 'thinking', 'writing', 'again')
 FIELDS = ('text', 'state', 'level', 'style', 'steps', 'sources', 'problems')
 LISTS = ('steps', 'sources', 'problems')
@@ -86,7 +88,8 @@ create table if not exists own(k text primary key, v text not null);''')
 
     def new(self, title, style):
         if not self.kept:
-            self.do('delete from chats where changed < ?', time.time() - FORGET)
+            for r in self.rows('select id from chats where changed < ?', time.time() - FORGET):
+                self.delete(r['id'])
         c = secrets.token_urlsafe(9)
         self.do('insert into chats values(?,?,?,?)', c, clean(title) or 'Chat', style, time.time())
         return c
@@ -138,6 +141,50 @@ create table if not exists own(k text primary key, v text not null);''')
             if m['who'] == 'you':
                 asked = m['text']
             elif asked and m['text'] and m['state'] == 'done':
-                out.append((asked, m['text'], not any(p.startswith('Do not use') for p in m['problems'])))
+                out.append((asked, m['text'], m['style'] != 'plain' and not any(p.startswith('Do not use') for p in m['problems'])))
                 asked = None
         return out
+
+
+class Temporary(Chats):
+    """Chats in memory only. Every opened page of a chat is a view. When the last view is closed, the chat is over.
+    A page without JavaScript, or a phone that is switched off, cannot say that it was closed: then the chat is over after an hour without use."""
+
+    def __init__(self):
+        super().__init__(on=False)
+        self.views, self.left = {}, {}
+
+    def touch(self, c):
+        self.do('update chats set changed=? where id=?', time.time(), c)
+
+    def view(self, c):
+        """A page of this chat was opened."""
+        v = secrets.token_urlsafe(9)
+        with self.lock:
+            self.views.setdefault(c, set()).add(v)
+            self.left.pop(c, None)
+            self.touch(c)
+        return v
+
+    def leave(self, c, v):
+        """A page of this chat was closed. The next page of the same chat may already be open."""
+        with self.lock:
+            mine = self.views.get(c, set())
+            if v in mine:
+                mine.remove(v)
+                if not mine:
+                    self.left[c] = time.monotonic()
+
+    def over(self):
+        with self.lock:
+            now, old = time.monotonic(), time.time() - FORGET
+            return [r['id'] for r in self.rows('select id, changed from chats') if r['changed'] < old or now - self.left.get(r['id'], now) > LEFT]
+
+    def empty(self):
+        return not self.rows('select 1 from chats limit 1')
+
+    def delete(self, c):
+        with self.lock:
+            super().delete(c)
+            self.views.pop(c, None)
+            self.left.pop(c, None)

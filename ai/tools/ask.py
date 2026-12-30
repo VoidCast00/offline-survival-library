@@ -4,7 +4,8 @@
   ask.py                          chat
   ask.py "how do I clean water"   one question
 Options: --think off|low|high|xhigh   thinking for the answer (default low)
-         --style helper|strict   helper: talks like a person and may add its own knowledge, marked as such. strict: only the library, short steps
+         --style helper|strict|plain   helper: talks like a person and may add its own knowledge, marked as such. strict: only the library, short steps.
+                 plain: just the AI. No library, no instructions, nothing is checked
          --mode auto|tools|json|plain   how the AI looks things up
          --hide-thinking   --steps   --no-ai (search only)
 In chat: /think LEVEL  /style STYLE  /mode MODE  /hide  /show  /new  /help  /quit
@@ -13,7 +14,7 @@ import argparse, json, os, re, sys, threading, time, urllib.error, urllib.reques
 import libtools as L
 
 API = os.environ.get('KOBOLD_URL', 'http://127.0.0.1:5001')
-LEVELS, STYLES = ('off', 'low', 'high', 'xhigh'), ('helper', 'strict')
+LEVELS, STYLES = ('off', 'low', 'high', 'xhigh'), ('helper', 'strict', 'plain')
 OUT = {'off': 1200, 'low': 2400, 'high': 6000, 'xhigh': 10000}
 MAX_STEPS = 8   # start-ai sets smaller source limits on weak computers
 MAX_SOURCES, SRC_CHARS = int(os.environ.get('LIBRARY_MAX_SOURCES') or 6), int(os.environ.get('LIBRARY_SRC_CHARS') or 34000)
@@ -88,6 +89,8 @@ Reply with one JSON action at a time: {"action","target","query","topic","page"}
 read_index: target=folder. search_documents: query. read_document: target=path, page. search_archives: query, topic. read_article: target=link, page=part. done: finished.
 """
 
+CUT = 'The answer was cut off.'
+
 class AIError(Exception): pass
 
 def think_args(level):
@@ -128,10 +131,10 @@ def events(messages, level, **kw):
 def replies(messages, src, known, level, style):
     """The answer as it is written: ('think' | 'text', text), ('level', a lower one) after thinking without an answer, ('again', amounts) when it is
     written once more because of amounts that are in no source, and at last ('end', problems)."""
-    tried = False
+    tried, more = False, {'temperature': 0.7, 'max_tokens': max(4000, OUT[level])} if style == 'plain' else {}
     while True:
         ans, why = '', None
-        for kind, t in events(messages, level):
+        for kind, t in events(messages, level, **more):
             if kind == 'end': why = t
             else:
                 if kind == 'text': ans += t
@@ -139,11 +142,12 @@ def replies(messages, src, known, level, style):
         if not ans.strip():
             if level == 'off': yield 'end', []; return
             level = LEVELS[LEVELS.index(level) - 1]; yield 'level', level; continue          # the thinking used up all the space: think less
+        if style == 'plain': yield 'end', [CUT] * (why == 'length'); return          # nothing was looked up, so there is nothing to compare with
         bad = invented(ans, src, known)
         if not bad or tried: break
         tried = True; yield 'again', bad
         messages = messages + [{'role': 'assistant', 'content': ans}, {'role': 'user', 'content': f'These amounts are not in the SOURCES like this: {", ".join(bad)}. Write the whole answer again. Copy amounts exactly from the SOURCES or leave them out and say that the library pages do not give them. Do not mention this correction.'}]
-    yield 'end', check(ans, src, known, style) + (['The answer was cut off.'] if why == 'length' else [])
+    yield 'end', check(ans, src, known, style) + [CUT] * (why == 'length')
 
 class Finder:
     """Collects sources for one question."""
@@ -398,6 +402,15 @@ def earlier(history, room):
         size += len(h[0]) + len(a); out[:0] = [{'role': 'user', 'content': h[0]}, {'role': 'assistant', 'content': re.sub(r'\s?\[\d[\d,; ]*\]', '', a)}]      # its source numbers meant other sources
     return out
 
+def plain(q, history):
+    """Messages for the AI alone: only what was said, no instructions of ours. Long chats lose their beginning."""
+    out, room = [], SRC_CHARS // 2
+    for h in reversed(history):
+        if out and len(h[0]) + len(h[1]) > room: break
+        a = h[1][:max(room, 500)]; room -= len(h[0]) + len(a)
+        out[:0] = [{'role': 'user', 'content': h[0]}, {'role': 'assistant', 'content': a}]
+    return [*out, {'role': 'user', 'content': q}]
+
 def call_first():
     """A rule with the emergency numbers of this library's country. Not every danger has an emergency page that names them."""
     try:
@@ -426,10 +439,10 @@ def known(q, history):
 
 def ask(q, history, opt):
     """Answer one question. Returns a dict used by the tests."""
-    t0 = time.time(); f = Finder(opt.steps)
-    print(dim('Looking in the library...'))
-    used = gather(f, q, history, opt.mode); t1 = time.time(); src, msgs = prompt(f, q, history, opt.style)
-    lvl, ans, probs, thinking = opt.think, '', [], False; print(dim(f'Answering from {len(src)} source(s), thinking: {lvl}\n'))
+    t0 = time.time(); f = Finder(opt.steps); alone = opt.style == 'plain'
+    if not alone: print(dim('Looking in the library...'))
+    used = 'no library' if alone else gather(f, q, history, opt.mode); t1 = time.time(); src, msgs = ([], plain(q, history)) if alone else prompt(f, q, history, opt.style)
+    lvl, ans, probs, thinking = opt.think, '', [], False; print(dim(f'Plain AI: no library, nothing is checked. Thinking: {lvl}\n' if alone else f'Answering from {len(src)} source(s), thinking: {lvl}\n'))
     for kind, x in replies(msgs, src, known(q, history), lvl, opt.style):
         if kind == 'think':
             if not opt.hide: print(dim(x), end='', flush=True)
@@ -448,7 +461,7 @@ def ask(q, history, opt):
     for w in [s['where'] for s in src if s['where'].startswith('1-emergency/')][:2]: print(bold(f'  Check every amount on the page itself: {w}'))
     if ans and src: print(dim('  The AI can be wrong. Open the source before acting on doses, water chemicals, wounds, gas, electricity or wild food.'))
     print(dim(f'  {used}, search {t1-t0:.0f}s, answer {time.time()-t1:.0f}s'))
-    if ans: history.append((q, ans, not any(p.startswith(DO_NOT_USE) for p in probs)))
+    if ans: history.append((q, ans, not alone and not any(p.startswith(DO_NOT_USE) for p in probs)))          # amounts from the plain AI are never "known"
     return {'q': q, 'mode': used, 'think': lvl, 'steps': f.log, 'plan': [f.question, *f.searches], 'sources': [s['where'] for s in src], 'answer': ans, 'problems': probs, 'find_s': round(t1-t0), 'answer_s': round(time.time()-t1)}
 
 def main():

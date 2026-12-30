@@ -105,6 +105,21 @@
         if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && q.form.requestSubmit) { e.preventDefault(); q.form.requestSubmit(); }
       });
     })();
+    (function () {                                         // a temporary chat: say when this page is closed, then the website deletes it
+      var chat = document.querySelector('.chat[data-view]'), token = document.querySelector('.chat input[name=token]'), a;
+      if (!chat || !token) return;
+      window.addEventListener('pagehide', function () {
+        var d = 'token=' + encodeURIComponent(token.value) + '&view=' + encodeURIComponent(chat.getAttribute('data-view')), type = 'application/x-www-form-urlencoded';
+        if (navigator.sendBeacon) navigator.sendBeacon(location.pathname + '/leave', new Blob([d], {type: type}));
+      });
+      window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+      chat.addEventListener('click', function (e) {        // sources and emergency pages open beside the chat, so that it stays
+        for (a = e.target; a && a !== chat; a = a.parentNode) if (a.tagName === 'A') break;
+        if (!a || a === chat || a.parentNode.className === 'allchats' || /^#/.test(a.getAttribute('href'))) return;
+        a.target = '_blank';
+        a.rel = 'noopener';
+      });
+    })();
     // the search page: fetch the archives one group after the other, so the server is never flooded
     (function next() {
       var box = document.querySelector('.group-hits[data-from]'), x;

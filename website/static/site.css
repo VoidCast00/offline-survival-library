@@ -167,6 +167,15 @@ main>h2,main>section>h2,.cover h2{margin-top:2.2rem}
 .ask select{min-width:0;max-width:100%;min-height:2.6rem;padding:.2rem .4rem;border:0;border-radius:.75rem;background:var(--field);color:var(--ink);font:.92rem var(--sans)}
 .ask select:hover{background:var(--tint)}
 .ask button{margin-left:auto}
+.ask .ticks{display:flex;flex-wrap:wrap;gap:.4rem;margin:.4rem 0 .1rem -.3rem}
+.ask .ticks .tick{position:relative;flex:none;cursor:pointer}
+.tick input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.ask .tick span{position:static;padding:.45rem .95rem;border:1px solid var(--rule);border-radius:99px;color:var(--link);font-size:.9rem;line-height:1.3}
+.tick:hover span{background:var(--tint)}
+.ask .tick input:checked+span{border-color:var(--num);background:var(--num);color:var(--onnum)}
+.tick input:focus-visible+span{outline:3px solid var(--link);outline-offset:2px}
+.ask:has([name=plain]:checked) .how label:first-child{display:none}          /* helper or strict: not for the plain AI */
+.temp{margin:.9rem 0 0;font-size:.92rem}
 
 /* ---- tiles: start page, folders, archives */
 .group{margin-top:2rem}
@@ -358,6 +367,7 @@ h1.small a:hover{text-decoration:underline}
 .head summary,.src summary{color:var(--soft);font-size:.9rem;font-weight:400}
 .change[open]{flex-basis:100%}
 .change form{margin:.6rem 0}
+.head>.stop{margin:0 0 .5rem}
 .you{width:fit-content;max-width:85%;margin:1.6rem 0 1.4rem auto;padding:.1rem 1.15rem;border-radius:1.4rem 1.4rem .4rem 1.4rem;background:var(--tint);overflow-wrap:anywhere;scroll-margin-top:1rem}
 .you p{margin:.6rem 0}
 .said .ai{margin:0 0 1.4rem;overflow-wrap:anywhere}
