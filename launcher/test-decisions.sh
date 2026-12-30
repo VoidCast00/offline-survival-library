@@ -7,9 +7,10 @@ cp "$HERE/start-ai.sh" "$AI/"; cp "$HERE/../ai/models.json" "$AI/"
 touch "$AI/koboldcpp-1.127.1-linux-x64-nocuda" "$AI/koboldcpp-1.127.1-windows-nocuda.exe" "$AI/koboldcpp-1.127.1-mac-arm64"
 mk(){ mkdir -p "$(dirname "$1")"; printf GGUF > "$1"; truncate -s "$2" "$1"; }   # sparse: takes no space
 S4=2707514688 S2=1270809024 S35=37449203072
-SMALL="$T/small"; mk "$SMALL/Qwen3.5-4B-heretic-Q4_K_M.gguf" $S4; mk "$SMALL/Huihui-Qwen3.5-2B-abliterated.Q4_K_M.gguf" $S2
-BIG="$T/big"; cp -R --sparse=always "$SMALL" "$BIG"; mk "$BIG/Qwen4-35B-A3B-Q4_K_M.gguf" $S35
-TWO="$T/two"; cp -R --sparse=always "$SMALL" "$TWO"; mk "$TWO/Qwen3.5-4B-Q4_K_M.gguf" 2740937888
+two(){ mk "$1/Qwen3.5-4B-heretic-Q4_K_M.gguf" $S4; mk "$1/Huihui-Qwen3.5-2B-abliterated.Q4_K_M.gguf" $S2; }
+SMALL="$T/small"; two "$SMALL"
+BIG="$T/big"; two "$BIG"; mk "$BIG/Qwen4-35B-A3B-Q4_K_M.gguf" $S35
+TWO="$T/two"; two "$TWO"; mk "$TWO/Qwen3.5-4B-Q4_K_M.gguf" 2740937888
 UNK="$T/unk"; mk "$UNK/Mistral-Nemo-12B.Q4_K_M.gguf" 7477206976; mk "$UNK/mmproj-x.gguf" 900000000; echo junk > "$UNK/broken.gguf"; truncate -s 900000000 "$UNK/broken.gguf"
 ok=0 bad=0
 t(){ # name | expected text (several with &&) | environment...
@@ -39,6 +40,6 @@ t 'unknown model'               'Choice: Mistral-Nemo-12B.Q4_K_M' FAKE_RAM=32000
 t 'port taken'                  'Port 5001 is used by another program&&Port: 5003' FAKE_RAM=16000 FAKE_BUSY='5001 5002' LIBRARY_SEARCH="$SMALL"
 t 'AI already running'          'An AI is already running here on port 5001' FAKE_RAM=16000 FAKE_KOBOLD=5001 LIBRARY_SEARCH="$SMALL"
 t 'temp disk full'              'No AI: the temporary disk' FAKE_RAM=16000 FAKE_DISK=300 LIBRARY_SEARCH="$SMALL"
-cp --sparse=always "$SMALL"/*.gguf "$AI/models/"; chmod -R a-w "$LIB"
+two "$AI/models"; chmod -R a-w "$LIB"
 t 'read-only, spaces in path'   "File: $AI/models/" FAKE_RAM=16000 FAKE_CORES=4 HOME="$T/empty"
 echo "$ok passed, $bad failed"; [ $bad = 0 ]

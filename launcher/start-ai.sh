@@ -84,6 +84,7 @@ specs_fake(){ local n m u; OS=${FAKE_OS:-Linux} ARCH=${FAKE_ARCH:-x64} CORES=${F
   [ "$OS$ARCH" = macOSarm64 ] && { UNIFIED=1; GPUS+=("Apple graphics, shares the memory"); }; }
 
 if [ -n "$FAKE_RAM" ]; then specs_fake; elif [ "$(uname -s)" = Darwin ]; then specs_mac; else specs_linux; fi
+CORES=${FAKE_CORES:-$CORES} FREE=${FAKE_FREE:-$FREE}        # for the tests
 
 # ---------- a folder for unpacked programs: writable, may run programs, enough room ----------
 WORK=''

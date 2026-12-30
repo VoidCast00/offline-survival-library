@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Tests start.sh and its three roles with a pretend KoboldCpp and a tiny library. Asks nothing in your network.
 HERE=$(cd "$(dirname "$0")" && pwd -P); T=$(mktemp -d) || exit 1; trap 'rm -rf "$T"' EXIT; L="$T/a library"; AI="$L/5-software/ai"; mkdir -p "$L/1-emergency" "$AI/models" "$T/tmp" "$T/web"
+case $(uname -s)-$(uname -m) in Darwin-arm64) SYS=mac-arm64;; Darwin-*) SYS=mac-x64;; *-aarch64|*-arm64) SYS=linux-arm64;; *) SYS=linux-x64;; esac
+limit(){ perl -e 'alarm shift; exec @ARGV' "$@"; }        # macOS has no "timeout"
+export FAKE_FREE=12000 FAKE_CORES=8         # the same choice on every computer
 printf '# Burns\nCool the burn.\n' > "$L/1-emergency/burns.md"; echo '# Index' > "$L/INDEX.md"; cp "$HERE/start.sh" "$L/"; cp "$HERE/start-ai.sh" "$HERE/../ai/models.json" "$AI/"; cp -R "$HERE/../ai/tools" "$AI/"; cp -R "$HERE/../website" "$L/5-software/"
 f="$AI/models/Qwen3.5-2B-abliterated.gguf"; printf GGUF > "$f"; truncate -s 1270809024 "$f"
-cat > "$AI/koboldcpp-9-linux-x64" <<'P'
+cat > "$AI/koboldcpp-9-$SYS" <<'P'
 #!/usr/bin/env python3
 import sys,os,json,http.server
 a=sys.argv
@@ -18,10 +21,10 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(s,*a): pass
 http.server.HTTPServer((a[a.index('--host')+1],int(a[a.index('--port')+1])),H).serve_forever()
 P
-chmod +x "$AI/koboldcpp-9-linux-x64"; ok=0 bad=0
+chmod +x "$AI/koboldcpp-9-$SYS"; ok=0 bad=0
 export STUBLOG="$T/log" LIBRARY_SEARCH="$AI/models" TMPDIR="$T/tmp" LIBRARY_NO_TERMINAL=1 LIBRARY_KIWIX=127.0.0.1:9 NOBROWSER=1 LIBRARY_STATE="$T/state" LIBRARY_AI_PORT=5061 PYTHONDONTWRITEBYTECODE=1
 c(){ if eval "$2"; then ok=$((ok+1)); echo "ok    $1"; else bad=$((bad+1)); echo "FAIL  $1"; echo "$out" | tail -40; cat "$T/log"; fi; }
-run(){ : > "$T/log"; out=$(timeout 120 bash "$L/start.sh" "$@" 2>&1); rc=$?; }
+run(){ : > "$T/log"; out=$(limit 120 bash "$L/start.sh" "$@" 2>&1); rc=$?; }
 none(){ ! pgrep -f "$T/" >/dev/null; }
 run < <(echo q); c 'asks what to do, can be left' '[[ $out == *"1) Everything here"*"2) The library for everyone"*"3) Lend its AI"* ]] && [ ! -e "$T/state/role" ]'
 run --yes < <(printf '7\n1\n5\n'); c 'everything here: website first, then the AI' '[[ $out == *"Please type 1, 2 or 3"*"The library is at http://127.0.0.1:"*ready.*MENU*Stopping* ]] && none'
