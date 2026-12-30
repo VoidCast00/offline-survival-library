@@ -3,7 +3,8 @@
   var root = document.documentElement, key = 'library-theme', colors = 'library-colors', saved = null,
     moon = 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z', sun = 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4';
   try { saved = localStorage.getItem(key); } catch (e) {}
-  var sets = [['green', 'Green'], ['blue', 'Blue'], ['teal', 'Teal and orange'], ['lime', 'Black and lime']],
+  var sets = [['green', 'Green'], ['blue', 'Blue'], ['teal', 'Teal and orange'], ['lime', 'Black and lime'],
+      ['purple', 'Purple and pink']],
     night = window.matchMedia && matchMedia('(prefers-color-scheme: dark)');
   function follow() { root.setAttribute('data-theme', saved === 'dark' || saved === 'light' ? saved : night && night.matches ? 'dark' : 'light'); }
   follow();                                                // light or dark like the device, until somebody chooses
