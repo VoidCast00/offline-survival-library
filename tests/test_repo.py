@@ -162,7 +162,8 @@ class Repo(unittest.TestCase):
                 except OSError: pass
             def log_message(self, *a): pass
         s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Slow); s.daemon_threads = True; threading.Thread(target=s.serve_forever, daemon=True).start()
-        code = f'''import os, sys; from pathlib import Path; sys.path.insert(0, {str(R / 'build')!r}); import build
+        code = f'''import os, signal, sys; signal.signal(signal.SIGINT, signal.default_int_handler)   # a shell turns Ctrl+C off for what it starts with &
+from pathlib import Path; sys.path.insert(0, {str(R / 'build')!r}); import build
 j = {{'kind': 'doc', 'path': 'a.pdf', 'bytes': {len(body)}, 'sha': '-', 'urls': ['http://127.0.0.1:{s.server_port}/a.pdf']}}; lib = Path(sys.argv[1]); print(build.still(lib, j), flush=True)
 try: build.run([j], lib, 2)
 except KeyboardInterrupt: print('stopped', flush=True); os._exit(130)'''
