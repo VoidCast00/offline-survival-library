@@ -23,7 +23,7 @@ URGENT = [(page, re.compile(r'\b(?:' + w + ')', re.I)) for page, w in (
     ('danger-from-people', r"break(?:ing)? in(?:to)?\b|intruder|burglar|being followed|looters?|looting|robb|attack(?:ed|ing) (?:me|us)|follow(?:ing|ed) me"),
     ('own-well', r"\bwells?\b.{0,40}(?:water|flood|disinfect|clean|dug|litre|liter)|(?:dug|water|my|our|from the|in the) well\b"),
     ('no-clean-water', r"(?:clean|dirty|purif|disinfect|filter|boil|safe|drinking|store|chlorin|bleach).{0,25}wat+er|wat+er.{0,25}(?:clean|purif|disinfect|filter|boil|safe|chlorin|bleach|drink)"),
-    ('food-without-fridge', r"\bcann(?:ing|er)\b|home.?canned|(?:how|to|i|we) can (?:green |fresh )?(?:beans|corn|vegetables|meat|fish|tomatoes)|(?:without|no) (?:a )?(?:fridge|refrigerator)|(?:fridge|freezer) (?:is|not|stopped|broke|off)|(?:meat|food|milk|eggs?) .{0,12}(?:still good|spoil|gone bad|cold\b)|insulin .{0,20}(?:cold|cool|fridge)"),
+    ('food-without-fridge', r"\bcann(?:ing|er)\b|home.?canned|pressure.can\b|(?:how|to|i|we) can (?:green |fresh )?(?:beans|corn|vegetables|meat|fish|tomatoes)|(?:without|no) (?:a )?(?:fridge|refrigerator)|(?:fridge|freezer) (?:is|not|stopped|broke|off)|(?:meat|food|milk|eggs?) .{0,12}(?:still good|spoil|gone bad|cold\b)|insulin .{0,20}(?:cold|cool|fridge)"),
     ('blackout', r"black ?out|power (?:cut|is out|outage|went)|no (?:power|electricity)|electricity (?:is|went|gone)|generator|(?:plug|connect|wire|run) .{0,20}generator"),
     ('toilet-and-hygiene', r"toilet|sewage|no running water"),
     ('radio-and-news', r"emergency radio|radio (?:station|frequenc|channel)|no (?:internet|phone signal|signal|network)\b"),
