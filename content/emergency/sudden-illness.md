@@ -1,4 +1,4 @@
-# Sudden illness: heart, stroke, seizure, allergy, asthma, heat
+# Sudden illness: heart, stroke, seizure, allergy
 
 Not awake, or not breathing normally: go to `unconscious-not-breathing.md` first.
 

@@ -58,7 +58,7 @@ GROUPS = [
     ('Life in danger now', 'now', [
         ('unconscious-not-breathing', 'CPR, choking, recovery position'),
         ('severe-bleeding', 'Pressing, tourniquet'),
-        ('sudden-illness', 'Chest pain, stroke, seizure, allergy, asthma'),
+        ('sudden-illness', 'Chest pain, asthma, low sugar, heatstroke'),
         ('poisoning', 'Swallowed cleaner, medicine, battery'),
         ('carbon-monoxide-and-heating', 'Headache or dizziness near a heater'),
         ('burns', 'Cooling, chemical burns'),
