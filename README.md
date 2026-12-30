@@ -34,8 +34,8 @@ cd offline-survival-library
 - **Your own AI**, if you tick it. It answers from the books and names the page. Uncensored by default. `--ai standard` gets the makers' original model.
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/page-dark.png"><img src="docs/pictures/page-light.png" width="400" alt="The emergency page about severe bleeding on a phone. Numbered steps start with calling for help and pressing on the wound. Each step names its source and page."></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/ai-dark.png"><img src="docs/pictures/ai-light.png" width="400" alt="A chat with the AI on a phone. The question is: power is out since this morning, is the food in my fridge still ok? The answer is a short list, with numbers that link to the sources."></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/page-dark.png"><img src="docs/pictures/page-light.png" width="365" alt="The emergency page about severe bleeding on a phone. Numbered steps start with calling for help and pressing on the wound. Each step names its source and page."></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/ai-dark.png"><img src="docs/pictures/ai-light.png" width="365" alt="A chat with the AI on a phone. The question is: power is out since this morning, is the food in my fridge still ok? The answer is a short list, with numbers that link to the sources."></picture>
   <br>
   <sub>Real pages from the website. This answer came from a big 35B model. The ones the builder gets are smaller and weaker.</sub>
 </p>
