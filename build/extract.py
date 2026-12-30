@@ -41,8 +41,9 @@ def one(f):
     o.write_text(t, encoding='utf-8'); return None
 
 
-def documents(lib):
-    todo = [f for d in ('2-survival', '4-global') for f in sorted((lib / d).rglob('*')) if f.suffix in ('.pdf', '.epub', '.html')]
+def documents(lib, new=False):
+    """new: only the books that have no text at all, for example your own ones."""
+    todo = [f for d in ('2-survival', '4-global') for f in sorted((lib / d).rglob('*')) if f.suffix in ('.pdf', '.epub', '.html') and not (new and f.with_suffix('.txt').exists())]
     return [x for x in together(one, todo, 6) if x]
 
 

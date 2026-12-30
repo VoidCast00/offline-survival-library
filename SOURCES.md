@@ -2,7 +2,18 @@
 
 Nothing below is stored in this repository. The builder fetches each file from its address in `lists/`.
 
-**Before you share copies of a built library:** the terms differ. US government works are mostly free to copy. WHO, MSF, Hesperian and others allow copying with conditions, often **not for sale**. Wikipedia and Stack Exchange need credit and the same licence. Some files have no clear licence. Ask the publisher, or share this builder instead of a disk.
+## May I give copies to others?
+
+For yourself: yes. For others it depends on the book. This is what the books say themselves (checked in December 2026). It is not legal advice.
+
+| | Which |
+|---|---|
+| **Free to copy** | Works of the US government: Army and Marine Corps manuals, FEMA, Ready.gov, EPA, CPSC, OSHA, CISA, USDA, the Joint Trauma System guidelines (some pictures in them belong to others). The old books of 1881, 1913, 1914, 1917 and 1942. The CAWST filter manual, with its name (CC BY 3.0). Kearny, with the two sentences on its page 3 |
+| **Yes, but not for sale, and name the source** | WHO: Basic Emergency Care, Doing What Matters, Drinking-water Guidelines, Iodine Thyroid Blocking (CC BY-NC-SA 3.0 IGO). All Hesperian books. The Red Cross (IFRC) first aid guidelines. The SODIS manual. The seed saving guide (CC BY-NC-SA). The IARU handbook. Wikipedia, Wikibooks and Stack Exchange may even be sold, but only with credit and under the same licence |
+| **Ask first: "All rights reserved"** | The four books of Doctors Without Borders (MSF), FAO, the WHO/WEDC technical notes of 2011, the UN landmine handbook, the FSEC battery report |
+| **The book does not say it clearly, so ask first** | Everything else |
+
+**The simple way:** give your friend this project instead of a copy. The builder then fetches every book from its publisher. Some files have no clear licence. Ask the publisher, or share this builder instead of a disk.
 
 ## Included in this repository
 

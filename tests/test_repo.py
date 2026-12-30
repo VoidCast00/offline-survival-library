@@ -138,6 +138,7 @@ class Repo(unittest.TestCase):
             lib = Path(d) / 'my library'; run = lambda: subprocess.run([sys.executable, str(R / 'build/build.py'), '--update', '--out', str(lib)], capture_output=True, text=True)
             r = run(); self.assertNotEqual(r.returncode, 0); self.assertIn('no library', r.stderr); self.assertFalse(lib.exists())
             book = lib / '2-survival/food/x/mine.txt'; book.parent.mkdir(parents=True); book.write_text('=== page 1 ===\nmy own turnip book\n'); (lib / '1-emergency').mkdir(); (lib / '1-emergency/burns.md').write_text('old'); (lib / '.index').mkdir()
+            (book.parent / 'goats.html').write_text('<p>' + 'A goat eats hay. ' * 40 + '</p>')          # an own book that has no text yet
             (lib / '.index/country.json').write_text('{"code": "SK", "ai": ["http://192.168.1.10:5001"]}'); (lib / 'start-ai.sh').write_text('old'); notes = '# My notes\n\n## The second copy\n\nIn the **red** box.\n'; (lib / 'MY-NOTES.md').write_text(notes)
             zim = lib / '3-knowledge/repair/ifixit_en_all_2020-01.zim'; ifixit = next(j['path'] for j in self.cat('SK') if 'ifixit' in j['path']); zim = lib / Path(ifixit).parent / 'ifixit_en_all_2020-01.zim'; zim.parent.mkdir(parents=True, exist_ok=True); zim.write_text('z')
             for _ in range(2):
@@ -146,6 +147,7 @@ class Repo(unittest.TestCase):
             self.assertEqual(((lib / 'MY-NOTES.md').read_text(), book.read_text()[-5:], (lib / 'start-ai.sh').read_text(), zim.read_text()), (notes, 'book\n', 'old', 'z')); self.assertIn('Cool', (lib / '1-emergency/burns.md').read_text())
             self.assertIn('192.168.1.10', (lib / 'settings.json').read_text()); self.assertEqual(build.recall(lib)['parts'], ['repair']); self.assertTrue((lib / '5-software/website/server.py').is_file())
             sums = (lib / 'CHECKSUMS.sha256').read_text(); self.assertNotIn('MY-NOTES', sums); self.assertNotIn('settings.json', sums); self.assertIn('  START-HERE.md\n', sums); self.assertFalse(list(lib.rglob('*.pdf')))
+            self.assertIn('eats hay', (book.parent / 'goats.txt').read_text()); self.assertIn('goats', (lib / '2-survival/food/x/INDEX.md').read_text())
         for k, c in C.items(): self.assertIn('`air-raid-and-shelling.md`', pages.numbers_page(c), k)
 
     def test_the_library_has_its_own_builder(self):
