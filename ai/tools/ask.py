@@ -258,7 +258,9 @@ class Finder:
 def for_ai(s):
     """Emergency pages carry their own [2: p. 5] numbers; remove them so they cannot be mixed up with our source numbers."""
     if not s['where'].startswith('1-emergency/'): return s['text']
-    t = re.sub(r'\n## Source files\b.*', '', s['text'], flags=re.S)
+    t = re.sub(r'\n## Source files\b.*', '', s['text'], flags=re.S); books = dict(re.findall(r'^(\d+)\. `[^`]*?([^/`]+)\.\w+`', s['text'], re.M))
+    named = lambda m: m[1] + ' and '.join(f'{books.get(n, "another book")} page {p.strip()}' for n, p in re.findall(r'(\d+): p\.([^;\]]*)', m[2]))          # "see [2: p. 5]" would be half a sentence without it
+    t = re.sub(r'(\b(?:in|see|by|and|with|from) )(\[\d+: p\.[^\]]*\])', named, t)
     return re.sub(r'[ \t]*\[\d+(?:: p\.[^\]]*)?\]', '', t)
 
 DO_NOT_USE = 'Do not use these amounts, they are in none of the opened pages: '
@@ -296,6 +298,15 @@ def sums(ans, sources, known=''):
         elif has(fits[0]) and has(b) and not re.search(r'\bkg|\bmg|tablet', m[2] + m[3] + m[5]): good.add(c)
     return good, bad
 
+def table_rows(ans, sources):
+    """Rows of a table that were copied wrongly from an emergency page: one amount slipped in from another row."""
+    nums = lambda l: set(re.findall(r'\d+(?:\.\d+)?', plain_numbers(l))); row = lambda t: [l for l in t.splitlines() if l.count('|') > 2 and nums(l)]; out = []
+    real = [nums(l) for s in sources if s.get('where', '').startswith('1-emergency/') for l in row(for_ai(s))]
+    for l in row(ans):
+        n = nums(re.sub(r'\[\d+\]', '', l)); like = [r for r in real if len(n & r) >= max(2, .6 * len(n))]
+        if like and not any(n <= r for r in like): out.append(f'the table row "{l.strip(" |").split("|")[0].strip()[:40]}"')
+    return out
+
 def invented(ans, sources, known=''):
     """Amounts of medicines, chemicals and the like that no source has with this unit close to it."""
     hay, out = [plain_numbers(s['text']) for s in sources] + [plain_numbers(known)], []
@@ -303,7 +314,7 @@ def invented(ans, sources, known=''):
         for m in (m for h in hay for m in re.finditer(rf'(?<![\d.]){re.escape(f"{n:g}")}(?:\.0+)?(?!\.?\d)', h)):
             if re.search(rf'(?<![a-z])(?:{DANGER[unit]})(?![a-z])', m.string[max(0, m.start() - 200):m.end() + 60]): return True
         return False
-    right, wrong = sums(ans, sources, known); out += wrong
+    right, wrong = sums(ans, sources, known); out += wrong + table_rows(ans, sources)
     for m in AMOUNT.finditer(plain_numbers(ans)):
         unit = list(DANGER)[next(i for i in range(len(DANGER)) if m[f'u{i}'])]
         for n in (float(x) for x in m.groups()[:2] if x):

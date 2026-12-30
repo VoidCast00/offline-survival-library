@@ -59,4 +59,9 @@ for a, bad in (('10 litres per m³ × 3 m³ = **30 litres**', 0), ('2 drops per 
                ('Dajte 0,5 g na 10 litrov.', 0), ('Dajte 0,7 g na 10 litrov.', 1)):          # a comma is a decimal point in many languages
     ok = bool(ask.check(a, S, Q, 'helper')) == bool(bad); R.append(ok)
     if not ok: print('FAIL calculation', a, ask.check(a, S, Q, 'helper'), file=sys.stderr)
+P = [{'where': '1-emergency/w.md', 'text': '| Water | 6% | 5% |\n|---|---|---|\n| 1 litre | 2 drops | 3 drops |\n| 10 litres | 2.2 ml (44 drops) | 2.6 ml (52 drops) |\n| 20 litres | 4.4 ml (88 drops) | 5.2 ml (104 drops) |\nDoses: see [2: p. 5]. Rest. [2: p. 6]\n\n## Source files\n\n2. `2-survival/x/good-book.pdf`\n'}]
+for a, bad in (('| 10 litres | 2.2 ml (44 drops) | 2.6 ml (52 drops) |', 0), ('| 10 litres | 2.2 ml (44 drops) | 5.2 ml |', 1), ('| 10 litres | 44 drops | 52 drops |', 0), ('| Rest | 1 | 2 |', 0)):
+    ok = bool(ask.invented(a, P)) == bool(bad); R.append(ok)
+    if not ok: print('FAIL table', a, ask.invented(a, P), file=sys.stderr)
+R.append('see good-book page 5. Rest.' in ask.for_ai(P[0]) and '[' not in ask.for_ai(P[0]))
 print(f'{sum(R)}/{len(R)} passed', file=sys.stderr); sys.exit(0 if all(R) else 1)
